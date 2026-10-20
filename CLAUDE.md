@@ -6,7 +6,7 @@ predictions, a what-if simulator, and a decision-support chatbot — all grounde
 
 ## Status
 
-Phase 1 complete (auth, upload, profiling, app shell); next: Phase 2 — cleaning, data quality, run queue. Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth).
+Phase 1 + 1b + 2 complete (auth, upload, multi-niche profiling, app shell, feature checklist, run queue, cleaning, data quality); next: Phase 3 — KPI engine, chart engine, dashboards. Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth).
 
 ## Fixed decisions (do not change without asking the user)
 
