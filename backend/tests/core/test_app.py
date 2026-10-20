@@ -17,3 +17,14 @@ def test_unknown_route_uses_error_shape(client):
 def test_app_error_shape(client_with_raising_route):
     r = client_with_raising_route.get("/raise")
     assert r.status_code == 418 and r.json()["code"] == "boom"
+
+
+def test_run_workers_must_be_positive(monkeypatch):
+    import pytest
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    monkeypatch.setenv("RUN_WORKERS", "0")
+    with pytest.raises(ValidationError):
+        Settings()

@@ -213,7 +213,8 @@ def test_quality_stage_warns_when_cleaning_failed():
     ctx = _ctx(columns, raw=df, warnings_from={"cleaning": "ValueError: Stage failed."})
     res = quality_stage(df.copy(), ctx)
     assert res.warnings == ["cleaning failed — scored raw data"]
-    assert res.payload["delta"] == 0.0
+    assert res.payload["after"] is None and res.payload["delta"] is None
+    assert res.payload["before"]["overall"] is not None
 
 
 def test_quality_runs_when_cleaning_failed(client, tmp_data_dir, inline_runs, monkeypatch):
@@ -227,7 +228,8 @@ def test_quality_runs_when_cleaning_failed(client, tmp_data_dir, inline_runs, mo
     results = client.get(f"/api/runs/{rid}/results", headers=h).json()
     assert "cleaning" not in results
     assert results["quality"]["warnings"] == ["cleaning failed — scored raw data"]
-    assert 0 <= results["quality"]["after"]["overall"] <= 100
+    assert results["quality"]["after"] is None and results["quality"]["delta"] is None
+    assert 0 <= results["quality"]["before"]["overall"] <= 100
 
 
 def test_end_to_end_delivery_logistics_run(client, tmp_data_dir, inline_runs):
@@ -242,3 +244,25 @@ def test_end_to_end_delivery_logistics_run(client, tmp_data_dir, inline_runs):
     q = results["quality"]
     assert q["after"]["overall"] >= q["before"]["overall"]
     assert results["cleaning"]["rows_after"] <= results["cleaning"]["rows_before"]
+
+
+def test_consistency_handles_pandas_string_dtype():
+    df = pd.DataFrame({"c": pd.array(["Lahore"] * 6 + ["lahore"] * 2 + ["Karachi"] * 2, dtype="string")})
+    res = quality_scores(df, {"c": col("categorical")})
+    assert res["dimensions"]["consistency"] == 80.0
+    assert issues_for(res, "c", "inconsistent")[0]["count"] == 2
+
+
+def test_non_finite_values_are_invalid():
+    df = pd.DataFrame({"x": [1.0, 2.0, np.inf, -np.inf, 3.0, 4.0]})
+    res = quality_scores(df, {"x": col("numeric")})
+    assert issues_for(res, "x", "invalid")[0]["count"] == 2
+    assert res["dimensions"]["validity"] == round(100 * 4 / 6, 1)
+    json.dumps(res, allow_nan=False)
+
+
+def test_quality_stage_payload_is_strict_json():
+    df = _dirty()
+    columns = {"id": col("id"), "status": col("categorical"), "amount": col("numeric"), "when": col("datetime")}
+    res = quality_stage(df.copy(), _ctx(columns, raw=df))
+    json.dumps(res.payload, allow_nan=False)

@@ -123,3 +123,13 @@ def test_integrity_error_with_run_present_fails_run(client, tmp_data_dir, db, ru
     monkeypatch.setattr(executor, "store_encrypted", boom)
     executor.execute_run(run.id, run_session_factory)
     assert _run_status(db, run)[0] == "failed"
+
+
+def test_nan_payload_is_that_stages_failure(client, tmp_data_dir, db, run_session_factory, monkeypatch):
+    _, ds = make_dataset(client)
+    run = _make_run(db, ds)
+    bad = lambda df, ctx: stages.StageResult(payload={"n": float("nan")})  # noqa: E731
+    monkeypatch.setattr(stages, "PIPELINE", [("bad", bad, "Bad")])
+    executor.execute_run(run.id, run_session_factory)
+    db.refresh(run)
+    assert run.status == "partial" and list(run.stage_errors) == ["bad"]

@@ -1,7 +1,7 @@
 from functools import lru_cache
 
 from cryptography.fernet import Fernet
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = True
     # Only enable behind a trusted reverse proxy (dev: the Vite proxy); otherwise clients can spoof their IP.
     TRUST_PROXY_HEADERS: bool = False
-    RUN_WORKERS: int = 2
+    RUN_WORKERS: int = Field(default=2, ge=1)
 
     @field_validator("JWT_SECRET")
     @classmethod

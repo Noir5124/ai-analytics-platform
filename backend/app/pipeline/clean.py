@@ -5,6 +5,7 @@ import pandas as pd
 
 from app.pipeline.parsing import parse_numeric
 from app.pipeline.stages import StageContext, StageResult
+from app.pipeline.variants import variant_spellings
 
 MISSING_FLAG_PCT = 5.0  # below: impute silently; from here: impute and add a `<col>_was_missing` flag
 MISSING_DROP_PCT = 40.0  # above: the column is dropped
@@ -14,6 +15,8 @@ _NO_OUTLIER_ROLES = {"latitude", "longitude"}
 _TRUE_VALUES = ["true", "yes", "y", "1"]
 _FALSE_VALUES = ["false", "no", "n", "0"]
 _NON_PLAIN_NUMBER = r"[^0-9.+\-eE]"
+_ISO_DATE = r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$"
+_WORDY_BOOLEANS = ["yes", "no", "y", "n"]  # the only spellings that change when read as true/false
 
 
 def is_excluded(info: dict | None) -> bool:
@@ -25,23 +28,27 @@ def _action(action: str, column: str | None, rows_affected: int, detail: str) ->
     return {"action": action, "column": column, "rows_affected": int(rows_affected), "detail": detail}
 
 
-def _is_text_like(s: pd.Series) -> bool:
+def is_text_like(s: pd.Series) -> bool:
     return s.dtype == object or pd.api.types.is_string_dtype(s)
 
 
 def _all_strings(s: pd.Series) -> bool:
-    return _is_text_like(s) and pd.api.types.infer_dtype(s, skipna=True) in ("string", "empty")
+    return is_text_like(s) and pd.api.types.infer_dtype(s, skipna=True) in ("string", "empty")
 
 
 # ---------------------------------------------------------------- trimming
 
-def _trim(s: pd.Series, drop_empty: bool) -> tuple[pd.Series, int]:
-    if not _is_text_like(s):
-        return s, 0
+def _strip_strings(s: pd.Series) -> pd.Series:
+    """Strip surrounding whitespace; in a mixed object column (e.g. Excel) only the strings are touched."""
     if _all_strings(s):
-        out = s.str.strip()
-    else:  # mixed object column (e.g. Excel): trim only the strings
-        out = s.map(lambda v: v.strip() if isinstance(v, str) else v)
+        return s.str.strip()
+    return s.map(lambda v: v.strip() if isinstance(v, str) else v)
+
+
+def _trim(s: pd.Series, drop_empty: bool) -> tuple[pd.Series, int]:
+    if not is_text_like(s):
+        return s, 0
+    out = _strip_strings(s)
     if drop_empty:
         out = out.mask(out == "")
     changed = s.notna() & (out.isna() | (out != s))
@@ -51,8 +58,10 @@ def _trim(s: pd.Series, drop_empty: bool) -> tuple[pd.Series, int]:
 # ---------------------------------------------------------------- type coercion
 
 def _coerce_numeric(s: pd.Series) -> tuple[pd.Series, int, int]:
+    """Changed = text values that held symbols/separators/surrounding text; plain numbers don't count."""
     if pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s):
-        return s, 0, 0
+        parsed = parse_numeric(s)  # non-finite values become missing
+        return parsed, 0, int((s.notna() & parsed.isna()).sum())
     parsed = parse_numeric(s)
     nulled = int((s.notna() & parsed.isna()).sum())
     ok = s.notna() & parsed.notna()
@@ -61,6 +70,7 @@ def _coerce_numeric(s: pd.Series) -> tuple[pd.Series, int, int]:
 
 
 def _coerce_datetime(s: pd.Series) -> tuple[pd.Series, int, int]:
+    """Changed = parsed values that were not already ISO-8601 (YYYY-MM-DD, optional time)."""
     if pd.api.types.is_datetime64_any_dtype(s):
         return s, 0, 0
     parsed = pd.to_datetime(s, errors="coerce", format="ISO8601", utc=True)  # vectorised fast path
@@ -69,31 +79,32 @@ def _coerce_datetime(s: pd.Series) -> tuple[pd.Series, int, int]:
         parsed[retry] = pd.to_datetime(s[retry], errors="coerce", format="mixed", utc=True)
     parsed = parsed.dt.tz_localize(None)
     nulled = int((s.notna() & parsed.isna()).sum())
-    return parsed, int(parsed.notna().sum()), nulled
+    iso = s.astype("string").str.strip().str.match(_ISO_DATE).fillna(False).astype(bool)
+    return parsed, int((parsed.notna() & ~iso).sum()), nulled
 
 
 def _coerce_boolean(s: pd.Series) -> tuple[pd.Series, int, int]:
+    """Changed = yes/no/y/n spellings; true/false text, 0/1 and bool dtype already mean true/false."""
     if pd.api.types.is_bool_dtype(s):
         return s, 0, 0
     if pd.api.types.is_numeric_dtype(s):
         true_mask, false_mask = s.eq(1), s.eq(0)
-        plain = pd.Series(False, index=s.index)
+        wordy = pd.Series(False, index=s.index)
     else:
-        text = s.astype("string").str.strip()
-        key = text.str.casefold()
+        key = s.astype("string").str.strip().str.casefold()
         true_mask, false_mask = key.isin(_TRUE_VALUES).fillna(False), key.isin(_FALSE_VALUES).fillna(False)
-        plain = text.isin(["True", "False"]).fillna(False)
+        wordy = key.isin(_WORDY_BOOLEANS).fillna(False)
     out = pd.Series(pd.NA, index=s.index, dtype="boolean")
     out[true_mask] = True
     out[false_mask] = False
     nulled = int((s.notna() & out.isna()).sum())
-    return out, int((out.notna() & ~plain).sum()), nulled
+    return out, int((out.notna() & wordy).sum()), nulled
 
 
 _COERCERS = {
-    "numeric": ("numbers", _coerce_numeric),
-    "datetime": ("dates", _coerce_datetime),
-    "boolean": ("true/false values", _coerce_boolean),
+    "numeric": ("numbers (currency, separators, %, or surrounding text removed)", _coerce_numeric),
+    "datetime": ("dates (standardised to ISO format)", _coerce_datetime),
+    "boolean": ("true/false (from yes/no spellings)", _coerce_boolean),
 }
 
 
@@ -102,8 +113,8 @@ def blank_to_nan(df: pd.DataFrame, columns: dict) -> pd.DataFrame:
     series = {}
     for name in df.columns:
         s = df[name]
-        if not is_excluded(columns.get(name)) and _all_strings(s):
-            s = s.mask(s.str.strip() == "")
+        if not is_excluded(columns.get(name)) and is_text_like(s):
+            s = s.mask((_strip_strings(s) == "").fillna(False).astype(bool))
         series[name] = s
     return pd.DataFrame(series, index=df.index)
 
@@ -131,29 +142,17 @@ def coerce_types(df: pd.DataFrame, columns: dict) -> tuple[pd.DataFrame, dict[st
         if nulled:
             unparsed[name] = nulled
         if changed or nulled:
-            detail = f"Converted {changed} values to {label}"
+            parts = []
+            if changed:
+                parts.append(f"Converted {changed} values to {label}")
             if nulled:
-                detail += f"; {nulled} could not be parsed and became missing"
+                parts.append(f"{nulled} could not be parsed and became missing")
+            detail = "; ".join(parts)
             actions.append(_action("coerce_type", name, changed + nulled, detail))
     return pd.DataFrame(series, index=df.index), unparsed, actions
 
 
 # ---------------------------------------------------------------- categories
-
-def variant_spellings(s: pd.Series) -> dict[str, str]:
-    """{spelling: most frequent spelling} for values equal after strip/casefold/whitespace-collapse.
-    Ties go to the alphabetically first spelling so the result is deterministic."""
-    counts = s.value_counts()
-    if counts.empty:
-        return {}
-    uniq = pd.DataFrame({"orig": counts.index.astype(str), "n": counts.to_numpy()})
-    uniq["key"] = uniq["orig"].str.casefold().str.replace(r"\s+", " ", regex=True).str.strip()
-    uniq = uniq.sort_values(["n", "orig"], ascending=[False, True], kind="stable")
-    canonical = uniq.drop_duplicates("key").set_index("key")["orig"]
-    uniq["canon"] = uniq["key"].map(canonical)
-    changed = uniq[uniq["orig"] != uniq["canon"]]
-    return dict(zip(changed["orig"], changed["canon"]))
-
 
 def _normalize_categories(s: pd.Series) -> tuple[pd.Series, int]:
     if not _all_strings(s):

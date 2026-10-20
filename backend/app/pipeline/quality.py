@@ -9,9 +9,11 @@ from app.pipeline.clean import (
     coerce_types,
     iqr_outlier_mask,
     is_excluded,
+    is_text_like,
     outlier_eligible,
 )
 from app.pipeline.stages import StageContext, StageResult
+from app.pipeline.variants import variant_row_count
 
 WEIGHTS = {"completeness": 0.30, "validity": 0.25, "uniqueness": 0.20, "consistency": 0.15, "timeliness": 0.10}
 _MIN_DATE = pd.Timestamp("1900-01-01")
@@ -25,16 +27,6 @@ def _severity(pct: float) -> str:
 def _score(good: int, total: int) -> float | None:
     """None when there is nothing to score: that dimension is then omitted, never reported as 100."""
     return round(100.0 * good / total, 1) if total else None
-
-
-def _variant_rows(s: pd.Series) -> int:
-    """Rows whose spelling has a strictly more frequent different spelling with the same normalised form."""
-    counts = s.dropna().value_counts()
-    if counts.empty:
-        return 0
-    keys = counts.index.astype(str).str.casefold().str.replace(r"\s+", " ", regex=True).str.strip()
-    top = counts.groupby(keys).transform("max")
-    return int(counts[counts < top].sum())
 
 
 def _role_violations(values: pd.Series, role: str | None) -> pd.Series:
@@ -69,9 +61,9 @@ def _column_stats(s: pd.Series, info: dict, unparsed: int, max_date: pd.Timestam
             present = values.dropna()
             stats["dates"] = len(present)
             stats["dates_in_range"] = int(((present >= _MIN_DATE) & (present <= max_date)).sum())
-    elif kind == "categorical" and s.dtype == object:
+    elif kind == "categorical" and is_text_like(s):
         if pd.api.types.infer_dtype(s, skipna=True) == "string":
-            stats["variants"] = _variant_rows(s)
+            stats["variants"] = variant_row_count(s)
     return stats
 
 
@@ -122,7 +114,7 @@ def quality_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     coerced, unparsed, _ = coerce_types(blank_to_nan(raw, ctx.columns), ctx.columns)  # returns a new frame; raw is shared and stays untouched
     before = quality_scores(coerced, ctx.columns, unparsed)
     if "cleaning" in ctx.warnings_from:
-        return StageResult(payload={"before": before, "after": before, "delta": 0.0},
+        return StageResult(payload={"before": before, "after": None, "delta": None},
                            warnings=[CLEANING_FAILED_WARNING])
     after = quality_scores(df, ctx.columns)
     delta = None if after["overall"] is None or before["overall"] is None else round(after["overall"] - before["overall"], 1)

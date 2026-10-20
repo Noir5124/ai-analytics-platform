@@ -218,3 +218,82 @@ def test_payload_has_no_raw_values():
     text = json.dumps(res.payload)
     for needle in ("Zanzibarton", "Quetzalville", "98765", "1234.5", "secretword"):
         assert needle not in text
+
+
+# ---------------------------------------------------------------- final-review regressions
+
+def _both(df, columns):
+    """(cleaning rows_affected for normalize_categories, quality consistency score) on the same frame."""
+    from app.pipeline.quality import quality_scores
+
+    _, actions = clean_unique(df, columns)
+    found = actions_for(actions, "normalize_categories", "c")
+    return (found[0]["rows_affected"] if found else 0), quality_scores(df, columns)["dimensions"]["consistency"]
+
+
+def test_tied_variants_left_alone_by_cleaning_and_quality():
+    df = pd.DataFrame({"c": ["Lahore"] * 5 + ["lahore"] * 5})
+    out, actions = clean_unique(df, {"c": col("categorical")})
+    assert actions_for(actions, "normalize_categories") == []
+    assert set(out["c"]) == {"Lahore", "lahore"}
+    assert _both(df, {"c": col("categorical")}) == (0, 100.0)
+
+
+def test_clear_majority_variants_agree_between_cleaning_and_quality():
+    df = pd.DataFrame({"c": ["Lahore"] * 6 + ["lahore"] * 3 + ["LAHORE"] * 1})
+    rows, consistency = _both(df, {"c": col("categorical")})
+    assert rows == 4 and consistency == 60.0  # same 4 rows counted by both
+
+
+def test_pristine_frame_has_no_coerce_actions():
+    df = pd.DataFrame({
+        "n": ["1", "2.5", "3"], "f": [1.5, 2.0, 3.0],
+        "d": ["2024-01-01", "2024-02-01T10:00:00", "2024-03-01 10:00"],
+        "dt": pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03"]),
+        "b1": ["true", "False", "TRUE"], "b2": [0, 1, 1], "b3": [True, False, True],
+    })
+    cols = {"n": col("numeric"), "f": col("numeric"), "d": col("datetime"), "dt": col("datetime"),
+            "b1": col("boolean"), "b2": col("boolean"), "b3": col("boolean")}
+    _, actions = clean_unique(df, cols)
+    assert actions_for(actions, "coerce_type") == []
+
+
+def test_coerce_counts_only_changed_representations():
+    df = pd.DataFrame({
+        "n": ["$1,200", "5", "10%", "3 units"],
+        "d": ["2024-01-01", "01/02/2024", "March 3, 2024", "2024-04-04"],
+        "b": ["yes", "No", "y", "true"],
+    })
+    cols = {"n": col("numeric"), "d": col("datetime"), "b": col("boolean")}
+    _, actions = clean_unique(df, cols)
+    n = actions_for(actions, "coerce_type", "n")[0]
+    assert n["rows_affected"] == 2 + 1 and "could not be parsed" in n["detail"]  # $1,200 and 10% changed, "3 units" unparsed
+    assert actions_for(actions, "coerce_type", "d")[0]["rows_affected"] == 2
+    b = actions_for(actions, "coerce_type", "b")[0]
+    assert b["rows_affected"] == 3 and "yes/no" in b["detail"]
+
+
+def test_non_finite_numbers_are_unparsed_and_imputed():
+    df = pd.DataFrame({"x": [1.0, 2.0, np.inf, -np.inf, 3.0, 4.0, 5.0, 6.0],
+                       "s": ["1", "Infinity", "-inf", "4", "2", "3", "5", "6"]})
+    out, actions = clean_unique(df, {"x": col("numeric"), "s": col("numeric")})
+    for name in ("x", "s"):
+        assert np.isfinite(out[name]).all()
+        action = actions_for(actions, "coerce_type", name)[0]
+        assert action["rows_affected"] >= 2 and "could not be parsed" in action["detail"]
+
+
+def test_blank_to_nan_handles_mixed_object_columns():
+    from app.pipeline.clean import blank_to_nan
+
+    df = pd.DataFrame({"m": [1, "", "  ", "x", None, 2.5]})
+    out = blank_to_nan(df, {"m": col("numeric")})
+    assert out["m"].isna().tolist() == [False, True, True, False, True, False]
+    assert df["m"].iloc[1] == ""  # input untouched
+
+
+def test_stage_payload_has_no_nan_or_inf():
+    df = pd.DataFrame({"x": [1.0, np.inf, np.nan, 4.0, 5.0, 100.0], "c": ["a", "A", "a", None, "b", "b"]})
+    cols = {"x": col("numeric"), "c": col("categorical")}
+    res = cleaning_stage(df, StageContext(columns=cols, niches=[], run_id=uuid.uuid4(), raw_df=df))
+    json.dumps(res.payload, allow_nan=False)

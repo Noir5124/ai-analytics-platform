@@ -118,7 +118,7 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
                 payload = dict(result.payload)
                 if result.warnings:
                     payload["warnings"] = list(result.warnings)
-                json.dumps(payload)  # a non-serialisable payload is this stage's failure, not the run's
+                json.dumps(payload, allow_nan=False)  # a non-serialisable payload is this stage's failure, not the run's
             except Exception as exc:
                 stage_errors[module] = _describe_error(exc)
                 ctx.warnings_from[module] = stage_errors[module]

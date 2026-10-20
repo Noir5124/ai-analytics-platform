@@ -155,13 +155,17 @@ def _stored_paths(ds: Dataset) -> list[str]:
     return [p for p in (ds.stored_path, ds.cleaned_path) if p]
 
 
-def _run_paths(db: Session, *where) -> list[str]:
-    return list(db.scalars(select(AnalysisRun.cleaned_path).where(AnalysisRun.cleaned_path.is_not(None), *where)))
+def _delete_runs(db: Session, *where) -> list[str]:
+    """Delete run rows first, in the caller's transaction, and return their cleaned files. Deleting before the
+    dataset means a run finishing concurrently either committed its path (returned here) or fails to update
+    its vanished row and cleans up its own file."""
+    paths = db.scalars(delete(AnalysisRun).where(*where).returning(AnalysisRun.cleaned_path))
+    return [p for p in paths if p]
 
 
 def delete_dataset(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID, ip: str | None) -> None:
     ds = get_owned(db, owner_id, dataset_id)
-    paths = _stored_paths(ds) + _run_paths(db, AnalysisRun.dataset_id == ds.id)
+    paths = _stored_paths(ds) + _delete_runs(db, AnalysisRun.dataset_id == ds.id)
     db.delete(ds)  # profile goes via ON DELETE CASCADE
     record_audit(db, actions.DELETE, owner_id, ip, {"dataset_id": str(dataset_id)})
     db.commit()
@@ -171,7 +175,7 @@ def delete_dataset(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID, ip: 
 
 def delete_all(db: Session, owner_id: uuid.UUID, ip: str | None) -> None:
     datasets = db.scalars(select(Dataset).where(Dataset.owner_id == owner_id)).all()
-    paths = [p for ds in datasets for p in _stored_paths(ds)] + _run_paths(db, AnalysisRun.owner_id == owner_id)
+    paths = [p for ds in datasets for p in _stored_paths(ds)] + _delete_runs(db, AnalysisRun.owner_id == owner_id)
     db.execute(delete(Dataset).where(Dataset.owner_id == owner_id))
     record_audit(db, actions.DELETE_ALL, owner_id, ip, {"count": len(datasets)})
     db.commit()

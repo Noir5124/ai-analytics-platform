@@ -149,3 +149,50 @@ def test_delete_all_removes_run_files(client, setup, monkeypatch, tmp_data_dir):
     _run(client, h, ds)
     assert client.delete("/api/datasets", headers=h).status_code == 204
     assert list(tmp_data_dir.rglob("*.bin")) == []
+
+
+def test_submit_failure_marks_run_failed_and_503(client, setup, monkeypatch):
+    h, ds = setup
+
+    def boom(run_id):
+        raise RuntimeError("pool is shut down")
+
+    monkeypatch.setattr("app.runs.service.executor.submit_run", boom)
+    r = _run(client, h, ds)
+    assert r.status_code == 503 and r.json()["code"] == "run_submit_failed"
+    runs = client.get("/api/runs", headers=h).json()
+    assert [x["status"] for x in runs] == ["failed"]
+
+
+def test_active_run_cap_returns_429(client, setup, monkeypatch):
+    h, ds = setup
+    monkeypatch.setattr("app.runs.service.executor.submit_run", lambda run_id: None)  # runs stay queued
+    for _ in range(3):
+        assert _run(client, h, ds).status_code == 201
+    r = _run(client, h, ds)
+    assert r.status_code == 429 and r.json()["code"] == "too_many_active_runs"
+    other, ds2 = make_dataset(client, "other@x.com")  # the cap is per user
+    assert _run(client, other, ds2).status_code == 201
+
+
+def test_finished_runs_do_not_count_toward_cap(client, setup, monkeypatch):
+    h, ds = setup
+    monkeypatch.setattr(stages, "PIPELINE", [("q", ok_stage("q"), "Q")])
+    for _ in range(5):
+        assert _run(client, h, ds).status_code == 201
+
+
+def test_delete_dataset_removes_cleaned_file_of_committed_run(client, setup, tmp_data_dir, db):
+    """A run that committed its cleaned_path just before the delete must not leave an orphan file."""
+    from app.datasets.models import Dataset
+    from app.datasets.storage import store_encrypted
+
+    h, ds = setup
+    row = db.get(Dataset, uuid.UUID(ds))
+    run = AnalysisRun(owner_id=row.owner_id, dataset_id=row.id, features=["data_quality"], status="done",
+                      cleaned_path=store_encrypted(row.owner_id, b"a,b\n1,2\n"))
+    db.add(run)
+    db.commit()
+    assert len(list(tmp_data_dir.rglob("*.bin"))) == 2
+    assert client.delete(f"/api/datasets/{ds}", headers=h).status_code == 204
+    assert list(tmp_data_dir.rglob("*.bin")) == []

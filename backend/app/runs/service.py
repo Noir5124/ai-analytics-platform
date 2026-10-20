@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -9,10 +9,11 @@ from app.datasets.service import get_owned, parse_dataset_id
 from app.pipeline import stages as pipeline_stages
 from app.runs import executor
 from app.runs.features import evaluate_features
-from app.runs.models import AnalysisRun, RunResult
+from app.runs.models import AnalysisRun, RunResult, utcnow
 from app.runs.schemas import FeatureOut, RunOut, RunSummary, StageOut
 
 MAX_LIST = 50
+MAX_ACTIVE_RUNS = 3
 
 
 def _not_found() -> AppError:
@@ -34,10 +35,21 @@ def create_run(db: Session, owner_id: uuid.UUID, dataset_id: str, features: list
     bad = sorted({f for f in features if f not in state or not (state[f]["available"] and state[f]["supported"])})
     if bad:
         raise AppError("feature_unavailable", "Some features are unavailable.", 400, {"features": bad})
+    active = db.scalar(
+        select(func.count()).select_from(AnalysisRun)
+        .where(AnalysisRun.owner_id == owner_id, AnalysisRun.status.in_(("queued", "running")))
+    )
+    if active >= MAX_ACTIVE_RUNS:
+        raise AppError("too_many_active_runs", "Too many runs in progress; wait for one to finish.", 429)
     run = AnalysisRun(owner_id=owner_id, dataset_id=ds.id, features=list(dict.fromkeys(features)))
     db.add(run)
     db.commit()
-    executor.submit_run(run.id)
+    try:
+        executor.submit_run(run.id)
+    except Exception:
+        run.status, run.error, run.finished_at = "failed", "The run could not be started.", utcnow()
+        db.commit()
+        raise AppError("run_submit_failed", "The run could not be started; please try again.", 503) from None
     return to_out(db, run, ds)
 
 

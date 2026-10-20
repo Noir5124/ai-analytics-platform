@@ -15,10 +15,13 @@ def normalize_name(name: object) -> str:
 
 
 def parse_numeric(s: pd.Series) -> pd.Series:
-    """Numeric view of a series (NaN where a value does not parse); tolerates `$1,200` and `45%`."""
+    """Numeric view of a series (NaN where a value does not parse, including inf/-inf);
+    tolerates `$1,200` and `45%`."""
     if pd.api.types.is_bool_dtype(s):
         return pd.to_numeric(s.astype("float64"), errors="coerce")
     if pd.api.types.is_numeric_dtype(s):
-        return pd.to_numeric(s, errors="coerce")
-    cleaned = s.astype("string").str.strip().str.replace(_STRIP_RE, "", regex=True).str.strip()
-    return pd.to_numeric(cleaned.astype(object), errors="coerce")
+        parsed = pd.to_numeric(s, errors="coerce")
+    else:
+        cleaned = s.astype("string").str.strip().str.replace(_STRIP_RE, "", regex=True).str.strip()
+        parsed = pd.to_numeric(cleaned.astype(object), errors="coerce")
+    return parsed.mask(parsed.isin([float("inf"), float("-inf")]))
