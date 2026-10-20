@@ -108,3 +108,20 @@ def test_non_multi_role_still_single():
     df = pd.DataFrame({"revenue": [1, 2], "total_sales": [1, 2]})
     r = detect_roles(df, dict.fromkeys(df, "numeric"), load_synonyms(["sales_retail"]))
     assert r["revenue"]["role"] == "revenue" and r["total_sales"]["role"] is None
+
+
+def test_bare_lat_lon_long_tokens_do_not_map():
+    df = pd.DataFrame({
+        "long_term_debt": [5000.0, 6000.0], "lat_fee": [5000.0, 6000.0], "lon_x": [5000.0, 6000.0],
+        "pickup_lat": [10.0, 20.0], "pickup_latitude": [10.0, 20.0], "dest_longitude": [500.0, 600.0],
+    })
+    r = detect_roles(df, dict.fromkeys(df, "numeric"), load_synonyms(["delivery_logistics"]))
+    for col in ("long_term_debt", "lat_fee", "lon_x", "pickup_lat", "dest_longitude"):
+        assert r[col]["role"] is None, col
+    assert r["pickup_latitude"]["role"] == "latitude"
+
+
+def test_every_role_group_is_known():
+    from app.niches.roles import ROLE_GROUPS, ROLES
+
+    assert all(spec.group in ROLE_GROUPS for spec in ROLES.values())

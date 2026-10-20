@@ -14,15 +14,17 @@ class RoleSpec:
     expected_type: ColumnType
     non_negative: bool = False
     multi: bool = False  # several columns may hold this role
-    group: str = field(default="category", kw_only=True)  # how the UI groups the role dropdown
+    group: str = field(kw_only=True)  # how the UI groups the role dropdown
+    value_range: tuple[float, float] | None = None  # inclusive bounds every value must fall within
 
 
 def _roles() -> dict[str, RoleSpec]:
     roles: dict[str, RoleSpec] = {}
 
-    def add(names: str, spec_type: ColumnType, group: str, *, non_negative: bool = False, multi: bool = False) -> None:
+    def add(names: str, spec_type: ColumnType, group: str, *, non_negative: bool = False, multi: bool = False,
+            value_range: tuple[float, float] | None = None) -> None:
         for name in names.split():
-            roles[name] = RoleSpec(spec_type, non_negative, multi, group=group)
+            roles[name] = RoleSpec(spec_type, non_negative, multi, value_range, group=group)
 
     add("date pickup_date delivery_date ship_date hire_date admission_date discharge_date due_date",
         "datetime", "time")
@@ -32,7 +34,8 @@ def _roles() -> dict[str, RoleSpec]:
     add("profit margin balance", "numeric", "money")
     add("quantity weight stops emissions utilization", "numeric", "quantity", non_negative=True)
     add("distance", "numeric", "location", non_negative=True)
-    add("latitude longitude", "numeric", "location", multi=True)
+    add("latitude", "numeric", "location", multi=True, value_range=(-90, 90))
+    add("longitude", "numeric", "location", multi=True, value_range=(-180, 180))
     add("city", "categorical", "location", multi=True)
     add("region country warehouse route", "categorical", "location")
     add("age tenure rating satisfaction experience overtime performance_score",

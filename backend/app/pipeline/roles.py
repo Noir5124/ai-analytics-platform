@@ -1,6 +1,6 @@
 import pandas as pd
 
-from app.niches.roles import ROLES
+from app.niches.roles import ROLES, RoleSpec
 from app.pipeline.parsing import normalize_name, parse_numeric
 
 ROLE_THRESHOLD = 0.6
@@ -28,9 +28,14 @@ def _name_score(column: str, synonyms: list[str]) -> float:
     return best
 
 
-def _plausibility(series: pd.Series, non_negative: bool) -> float:
-    if non_negative and (parse_numeric(series) < 0).any():
+def _plausibility(series: pd.Series, spec: RoleSpec) -> float:
+    if spec.non_negative and (parse_numeric(series) < 0).any():
         return -0.3
+    if spec.value_range is not None:
+        lo, hi = spec.value_range
+        values = parse_numeric(series).dropna()
+        if ((values < lo) | (values > hi)).any():
+            return -0.3
     return 0.1
 
 
@@ -53,7 +58,7 @@ def detect_roles(
             score = _name_score(name, names)
             if score == 0:
                 continue
-            confidence = min(1.0, round(score + _plausibility(df[column], spec.non_negative), 2))
+            confidence = min(1.0, round(score + _plausibility(df[column], spec), 2))
             candidates.append((confidence, ci, ri, role))
 
     result = {c: {"role": None, "confidence": 0.0} for c in columns}

@@ -36,6 +36,6 @@ synonyms:
   return_flag: [return_flag, return_requested, returned, is_returned]
   holiday_flag: [holiday_flag, holiday_season, is_holiday]
   margin: [margin, profit_margin, delivery_margin]
-  latitude: [latitude, lat]
-  longitude: [longitude, lng, lon, long]
+  latitude: [latitude]
+  longitude: [longitude, lng]
   segment: [customer_type, segment, customer_segment]
