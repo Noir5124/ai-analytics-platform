@@ -55,9 +55,10 @@ export default function SettingsPage() {
     // Account is gone server-side; clear the local session and leave.
     try {
       await logout();
-    } finally {
-      navigate("/login", { replace: true });
+    } catch {
+      // Expected to fail (account no longer exists); local state is cleared regardless.
     }
+    navigate("/login", { replace: true });
   };
 
   return (

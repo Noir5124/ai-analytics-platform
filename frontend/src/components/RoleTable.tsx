@@ -50,7 +50,11 @@ export function RoleTable({ columns, onChange }: RoleTableProps) {
                 </div>
               </td>
               <td className="px-3 py-2">
-                <ConfidenceBadge role={col.role} confidence={col.confidence} />
+                {col.source === "user" ? (
+                  <Badge tone="primary">Manual</Badge>
+                ) : (
+                  <ConfidenceBadge role={col.role} confidence={col.confidence} />
+                )}
               </td>
               <td className="max-w-xs truncate px-3 py-2 text-xs text-muted-700">
                 {col.sample_values.slice(0, 3).join(", ")}

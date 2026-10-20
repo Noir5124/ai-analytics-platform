@@ -44,7 +44,7 @@ export function ConfirmDialog({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 p-4"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel();
+        if (e.target === e.currentTarget && !busy) onCancel();
       }}
     >
       <div
@@ -57,7 +57,7 @@ export function ConfirmDialog({
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
-            onCancel();
+            if (!busy) onCancel();
           }
         }}
         className="w-full max-w-md space-y-4 rounded-xl border border-frost bg-white p-6 shadow-lg focus:outline-none"

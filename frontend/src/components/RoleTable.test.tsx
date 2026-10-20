@@ -41,4 +41,10 @@ describe("RoleTable", () => {
     render(<RoleTable columns={{ a: col({ source: "user" }) }} onChange={vi.fn()} />);
     expect(screen.getByText("edited")).toBeInTheDocument();
   });
+
+  it("shows Manual instead of confidence for user-set roles", () => {
+    render(<RoleTable columns={{ a: col({ source: "user", role: "cost", confidence: 0.2 }) }} onChange={vi.fn()} />);
+    expect(screen.getByText("Manual")).toBeInTheDocument();
+    expect(screen.queryByText("Low / unmapped")).not.toBeInTheDocument();
+  });
 });
