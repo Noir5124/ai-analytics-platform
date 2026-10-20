@@ -21,3 +21,4 @@ synonyms:
   shift: [shift, work_shift]
   city: [city, work_city]
   country: [country, work_country]
+exact_only: [overtime, pay, rate, status, score]

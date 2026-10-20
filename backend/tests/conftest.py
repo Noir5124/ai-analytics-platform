@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.audit import models as _audit_models  # noqa: F401
@@ -19,9 +20,21 @@ FIXTURES = Path(__file__).parent / "fixtures"
 SAMPLES_DIR = Path(os.environ.get("SAMPLES_DIR", "/samples"))
 
 
+def assert_test_database(database_url: str):
+    """The suite drops every table, so refuse any database whose name does not contain 'test'."""
+    url = make_url(database_url)
+    if "test" not in (url.database or "").lower():
+        raise RuntimeError(
+            f"Refusing to run: TEST_DATABASE_URL database {url.database!r} does not look like a test database "
+            "(its name must contain 'test'). The suite drops and recreates every table."
+        )
+    return url
+
+
 @pytest.fixture(scope="session")
 def test_engine():
-    engine = create_engine(get_settings().TEST_DATABASE_URL)
+    url = assert_test_database(get_settings().TEST_DATABASE_URL)
+    engine = create_engine(url)
     Base.metadata.drop_all(engine)  # a persistent test DB may hold a stale schema from an older model
     Base.metadata.create_all(engine)
     yield engine

@@ -2,7 +2,7 @@ import re
 
 import pandas as pd
 
-from app.niches.registry import load_synonyms
+from app.niches.registry import load_exact_only, load_synonyms
 from app.pipeline.capabilities import compute_capabilities
 from app.pipeline.parsing import normalize_name, parse_numeric
 from app.pipeline.roles import detect_roles
@@ -73,7 +73,7 @@ def _sample_values(s: pd.Series) -> list[str]:
 def profile_dataframe(df: pd.DataFrame, niches: list[str]) -> dict:
     synonyms = load_synonyms(niches)
     types = {c: infer_column_type(df[c]) for c in df.columns}
-    roles = detect_roles(df, types, synonyms)
+    roles = detect_roles(df, types, synonyms, load_exact_only(niches))
     rows = len(df)
 
     columns: dict[str, dict] = {}

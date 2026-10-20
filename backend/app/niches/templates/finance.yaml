@@ -20,3 +20,4 @@ synonyms:
   department: [department, cost_center, business_unit]
   churn_flag: [churn, churned, churn_flag, closed_account]
   country: [country, country_code]
+exact_only: [expense, expenses, rate, fee, status]

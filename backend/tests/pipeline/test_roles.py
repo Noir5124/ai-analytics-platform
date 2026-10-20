@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from app.niches.registry import load_synonyms
+from app.niches.registry import load_exact_only, load_synonyms
 from app.pipeline.profile import infer_column_type
 from app.pipeline.roles import detect_roles
 
@@ -125,3 +125,65 @@ def test_every_role_group_is_known():
     from app.niches.roles import ROLE_GROUPS, ROLES
 
     assert all(spec.group in ROLE_GROUPS for spec in ROLES.values())
+
+
+def _roles_for(columns: dict[str, str], niches: list[str]) -> dict[str, dict]:
+    """Detect roles for columns given as name -> type, with plausible values for each type."""
+    data = {c: (["a", "b", "a"] if t == "categorical" else [1.0, 2.0, 3.0]) for c, t in columns.items()}
+    return detect_roles(pd.DataFrame(data), columns, load_synonyms(niches), load_exact_only(niches))
+
+
+NEGATIVE_HEADERS = [
+    ("hr_employee", {"DailyRate": "numeric", "hourly_rate": "numeric", "bonus_amount": "numeric",
+                     "overtime_pay": "numeric", "MaritalStatus": "categorical"}),
+    ("healthcare_ops", {"heart_rate": "numeric", "insurance_amount": "numeric", "risk_score": "numeric",
+                        "bed_count": "numeric", "cancer_stage": "categorical"}),
+    ("marketing", {"Conversion_Rate": "numeric", "sales_target": "numeric", "lead_score": "numeric",
+                   "click_count": "numeric", "budget_remaining": "numeric"}),
+    ("finance", {"interest_rate": "numeric", "expense_amount": "numeric"}),
+    ("delivery_logistics", {"cod_amount": "numeric", "hub_count": "numeric"}),
+    ("sales_retail", {"shipping_amount": "numeric", "tax_rate": "numeric"}),
+]
+
+
+@pytest.mark.parametrize("niche,columns", NEGATIVE_HEADERS, ids=[n for n, _ in NEGATIVE_HEADERS])
+def test_generic_word_headers_get_no_role(niche, columns):
+    result = _roles_for(columns, [niche])
+    for column in columns:
+        assert result[column]["role"] is None, column
+
+
+@pytest.mark.parametrize("niche,column,role", [
+    ("other", "amount", "revenue"), ("other", "rate", "price"), ("other", "count", "quantity"),
+    ("delivery_logistics", "order_value", "revenue"), ("delivery_logistics", "delivery_status", "status"),
+    ("delivery_logistics", "order_status", "status"), ("hr_employee", "overtime_hours", "overtime"),
+])
+def test_legitimate_names_still_map(niche, column, role):
+    ctype = "categorical" if role == "status" else "numeric"
+    assert _roles_for({column: ctype}, [niche])[column]["role"] == role
+
+
+def test_role_named_column_beats_other_exact_synonym():
+    result = _roles_for({"State": "categorical", "Region": "categorical"}, ["sales_retail"])
+    assert result["Region"]["role"] == "region" and result["State"]["role"] is None
+
+
+def test_equal_exact_synonyms_prefer_earlier_listed_then_leftmost():
+    result = _roles_for({"driver_rating": "numeric", "delivery_rating": "numeric"}, ["delivery_logistics"])
+    assert result["delivery_rating"]["role"] == "rating" and result["driver_rating"]["role"] is None
+
+
+def test_low_confidence_numeric_column_is_a_measure():
+    from app.pipeline.profile import profile_dataframe
+
+    df = pd.DataFrame({"revenue_total": [-5.0, 10.0, 20.0, 30.0]})  # 0.4 confidence: below the threshold
+    column = profile_dataframe(df, ["sales_retail"])["columns"]["revenue_total"]
+    assert column["role"] is None and column["usage"] == "measure"
+
+
+def test_unmapped_columns_never_have_kpi_role_usage():
+    from app.pipeline.profile import profile_dataframe
+
+    df = pd.DataFrame({"daily_rate": [1.0, 2.0, 3.0], "marital_status": ["a", "b", "a"], "zzz": [1, 2, 3]})
+    for column in profile_dataframe(df, ["hr_employee"])["columns"].values():
+        assert column["role"] is None and column["usage"] != "kpi_role"

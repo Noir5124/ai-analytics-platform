@@ -2,7 +2,7 @@ import pytest
 import yaml
 
 from app.niches import registry
-from app.niches.registry import NICHE_IDS, NICHE_LABELS, TEMPLATES_DIR, load_synonyms
+from app.niches.registry import NICHE_IDS, NICHE_LABELS, TEMPLATES_DIR, load_exact_only, load_synonyms
 from app.niches.roles import ROLES
 from tests.conftest import assert_app_error
 
@@ -32,7 +32,8 @@ def test_logistics_merges_other():
     assert "delivery_time" in syn and "date" in syn
 
 
-@pytest.mark.parametrize("bad", [[], ["finance"] * 2, ["finance", "hr_employee", "marketing", "other"], ["nope"]])
+@pytest.mark.parametrize("bad", [[], ["finance"] * 2, ["finance", "hr_employee", "marketing", "other"], ["nope"],
+                                 ["other", "finance"], ["finance", "other"]])
 def test_invalid_niches(bad):
     err = assert_app_error(lambda: load_synonyms(bad), "invalid_niches")
     assert err.status_code == 400
@@ -57,3 +58,9 @@ def test_primary_niche_wins_synonym_conflict(tmp_templates):
 def test_union_of_selected_niches():
     syn = load_synonyms(["delivery_logistics", "finance"])
     assert "fuel_cost" in syn["cost"] and "expense" in syn["cost"] and "balance" in syn
+
+
+def test_exact_only_words_are_merged_across_niches():
+    words = load_exact_only(["marketing"])
+    assert {"amount", "rate", "status", "budget"} <= words  # `other` always contributes the generic set
+    assert "overtime" in load_exact_only(["hr_employee"]) and "overtime" not in words

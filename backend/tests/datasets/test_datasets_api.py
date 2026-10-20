@@ -335,3 +335,24 @@ def test_effective_usage_for_legacy_profile_without_usage(db):
     )
     usage = {n: c["usage"] for n, c in effective_columns(legacy).items()}
     assert usage == {"a": "kpi_role", "b": "kpi_role", "c": "excluded"}
+
+
+def test_multi_role_onto_column_holding_a_single_role_moves_it(client, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    ds = _sample(client, h).json()
+    before = _roles_of(ds)
+    assert before["revenue"] == "revenue" and before["cost"] == "cost"
+    r = client.patch(f"/api/datasets/{ds['id']}/roles", headers=h, json={"overrides": {"revenue": "cost"}})
+    assert r.status_code == 200
+    after = _roles_of(r.json())
+    assert after["revenue"] == "cost" and after["cost"] == "cost"  # cost is multi: both columns hold it
+    assert "revenue" not in after.values()  # the single-role revenue is now unheld, not duplicated
+
+
+def test_other_niche_cannot_be_combined(client, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    for niches in (["other", "finance"], ["finance", "other"]):
+        r = upload(client, h, sample_path("finance.csv"), niches)
+        assert r.status_code == 400 and r.json()["code"] == "invalid_niches"
+    assert list(tmp_data_dir.rglob("*.bin")) == []
+    assert upload(client, h, sample_path("finance.csv"), ["other"]).status_code == 201

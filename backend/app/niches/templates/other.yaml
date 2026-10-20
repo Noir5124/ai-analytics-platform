@@ -24,3 +24,5 @@ synonyms:
   priority: [priority]
   shift: [shift]
   satisfaction: [satisfaction, satisfaction_score, customer_satisfaction]
+# Generic words that only match when they are the WHOLE column name ("amount" yes, "tax_amount" no).
+exact_only: [sales, amount, rate, count, type, group, stage, score, budget, fee, pay, status, total, value, level, code, number]
