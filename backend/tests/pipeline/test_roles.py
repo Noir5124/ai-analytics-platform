@@ -52,3 +52,37 @@ def test_currency_strings_are_checked_for_negatives():
     df = pd.DataFrame({"revenue_total": ["-$5", "$10"]})
     r = detect_roles(df, {"revenue_total": "numeric"}, load_synonyms("sales_retail"))
     assert r["revenue_total"]["role"] is None
+
+
+def test_plausibility_bonus_applies_to_signed_roles():
+    df = pd.DataFrame({"profit": [-5, 10], "profit_total": [1, 2]})
+    types = dict.fromkeys(df, "numeric")
+    r = detect_roles(df, types, load_synonyms("sales_retail"))
+    assert r["profit"] == {"role": "profit", "confidence": 1.0}
+    assert r["profit_total"]["confidence"] == pytest.approx(0.8)
+
+
+@pytest.mark.parametrize("name,niche,role", [
+    ("percentage", "hr_employee", "age"),
+    ("delta_hours", "delivery_logistics", "promised_time"),
+    ("loss", "healthcare_ops", "length_of_stay"),
+    ("discount", "other", "quantity"),
+])
+def test_containment_is_token_aware(name, niche, role):
+    df = pd.DataFrame({name: [1, 2]})
+    r = detect_roles(df, {name: "numeric"}, load_synonyms(niche))
+    assert r[name]["role"] != role
+
+
+def test_token_containment_still_matches_revenue_total():
+    df = pd.DataFrame({"revenue_total": [1, 2]})
+    r = detect_roles(df, {"revenue_total": "numeric"}, load_synonyms("sales_retail"))
+    assert r["revenue_total"] == {"role": "revenue", "confidence": pytest.approx(0.8)}
+
+
+def test_integer_customer_id_maps_to_role():
+    df = pd.DataFrame({"customer_id": list(range(200))})
+    t = infer_column_type(df["customer_id"])
+    assert t == "id"
+    r = detect_roles(df, {"customer_id": t}, load_synonyms("sales_retail"))
+    assert r["customer_id"]["role"] == "customer_id"

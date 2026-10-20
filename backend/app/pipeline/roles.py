@@ -7,20 +7,29 @@ ROLE_THRESHOLD = 0.6
 _MIN_FRAGMENT_LEN = 3  # a column name only "is contained in" a synonym if it is this long
 
 
+def _contains_tokens(haystack: list[str], needle: list[str]) -> bool:
+    n = len(needle)
+    return n > 0 and any(haystack[i:i + n] == needle for i in range(len(haystack) - n + 1))
+
+
 def _name_score(column: str, synonyms: list[str]) -> float:
+    tokens = column.split("_")
     best = 0.0
     for syn in synonyms:
         if column == syn:
             return 0.9
-        if syn in column or (len(column) >= _MIN_FRAGMENT_LEN and column in syn):
+        syn_tokens = syn.split("_")
+        if _contains_tokens(tokens, syn_tokens) or (
+            len(column) >= _MIN_FRAGMENT_LEN and _contains_tokens(syn_tokens, tokens)
+        ):
             best = 0.7
     return best
 
 
 def _plausibility(series: pd.Series, non_negative: bool) -> float:
-    if not non_negative:
-        return 0.0
-    return -0.3 if (parse_numeric(series) < 0).any() else 0.1
+    if non_negative and (parse_numeric(series) < 0).any():
+        return -0.3
+    return 0.1
 
 
 def detect_roles(

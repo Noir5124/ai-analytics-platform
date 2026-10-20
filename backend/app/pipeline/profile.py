@@ -30,19 +30,20 @@ def infer_column_type(s: pd.Series) -> str:
     if {str(v).strip().lower() for v in non_null.unique()} <= _BOOLEAN_VALUES:
         return "boolean"
 
+    n = len(non_null)
+    unique_count = non_null.nunique()
+    unique_ratio = unique_count / n
+    if unique_ratio >= 0.95 and _ID_NAME_RE.search(normalize_name(s.name)):
+        return "id"
+
     if parse_numeric(non_null).notna().mean() >= _PARSE_THRESHOLD:
         return "numeric"
 
     if _parses_as_datetime(non_null):
         return "datetime"
 
-    n = len(non_null)
-    unique_count = non_null.nunique()
-    unique_ratio = unique_count / n
     # Unique non-numeric strings only count as ids when they could not be categories anyway.
-    if unique_ratio >= 0.95 and (
-        _ID_NAME_RE.search(normalize_name(s.name)) or (unique_ratio == 1 and unique_count > max(20, 0.05 * len(s)))
-    ):
+    if unique_ratio == 1 and unique_count > max(20, 0.05 * len(s)):
         return "id"
 
     if unique_count <= max(20, 0.05 * len(s)):
