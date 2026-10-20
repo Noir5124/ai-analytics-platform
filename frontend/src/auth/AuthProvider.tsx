@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { apiFetch, refreshAccessToken } from "../lib/api";
+import { apiFetch, onSessionExpired, refreshAccessToken } from "../lib/api";
 import { setAccessToken } from "../lib/tokenStore";
 
 export interface User {
@@ -56,6 +56,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        setUser(null);
+        setStatus("anonymous");
+      }),
+    [],
+  );
 
   const applyAuth = useCallback((res: AuthResponse) => {
     setAccessToken(res.access_token);

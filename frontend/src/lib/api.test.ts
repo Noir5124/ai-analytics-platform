@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiFetch, refreshAccessToken } from "./api";
+import { ApiError, apiFetch, onSessionExpired, refreshAccessToken } from "./api";
 import { getAccessToken, setAccessToken } from "./tokenStore";
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
@@ -102,5 +102,15 @@ describe("api client", () => {
     const init = fn.mock.calls[0][1] as RequestInit;
     expect(init.credentials).toBe("include");
     expect(authHeader(init)).toBe("Bearer tok");
+  });
+  it("notifies subscribers when a refresh triggered by apiFetch fails", async () => {
+    mockFetch(() => json(401, { code: "unauthorized", message: "no" }));
+    const cb = vi.fn();
+    const unsubscribe = onSessionExpired(cb);
+    await expect(apiFetch("/api/datasets")).rejects.toBeInstanceOf(ApiError);
+    expect(cb).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    await expect(apiFetch("/api/datasets")).rejects.toBeInstanceOf(ApiError);
+    expect(cb).toHaveBeenCalledTimes(1);
   });
 });

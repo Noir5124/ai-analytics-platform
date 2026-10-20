@@ -14,6 +14,16 @@ export class ApiError extends Error {
   }
 }
 
+const expiredListeners = new Set<() => void>();
+
+/** Subscribe to mid-session expiry (a refresh triggered by apiFetch failed). Returns an unsubscribe fn. */
+export function onSessionExpired(cb: () => void): () => void {
+  expiredListeners.add(cb);
+  return () => {
+    expiredListeners.delete(cb);
+  };
+}
+
 const REFRESH_PATH = "/api/auth/refresh";
 let refreshInFlight: Promise<boolean> | null = null;
 
@@ -77,6 +87,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   if (res.status === 401 && !path.startsWith("/api/auth/")) {
     if (await refreshAccessToken()) {
       res = await send(path, init);
+    } else {
+      expiredListeners.forEach((cb) => cb());
     }
   }
   if (!res.ok) throw await toApiError(res);
