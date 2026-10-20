@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 from sqlalchemy.orm import Session
 
@@ -9,6 +11,8 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.datasets.storage import delete_user_dir
 from app.core.ratelimit import limiter
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -107,7 +111,10 @@ def delete_me(
 ):
     user_id = user.id
     service.delete_account(db, user, body.password, _ip(request))
-    delete_user_dir(user_id)
+    try:
+        delete_user_dir(user_id)
+    except OSError as exc:
+        logger.error("Could not remove user data directory: %s", type(exc).__name__)
     response = Response(status_code=204)
     _clear_cookie(response)
     return response

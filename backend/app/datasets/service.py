@@ -117,7 +117,7 @@ def preview(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID) -> PreviewO
 def update_roles(
     db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID, overrides: dict[str, str | None]
 ) -> DatasetOut:
-    """Merge role overrides; a null value clears that column's override (back to auto-detected)."""
+    """Merge role overrides; a null value explicitly unmaps the column (no role)."""
     ds = get_owned(db, owner_id, dataset_id)
     profile = db.get(DatasetProfile, ds.id)
     for column, role in overrides.items():
@@ -127,10 +127,7 @@ def update_roles(
             raise AppError("unknown_role", f"Unknown role: {role}", 400)
     merged = dict(profile.role_overrides or {})
     for column, role in overrides.items():
-        if role is None:
-            merged.pop(column, None)
-        else:
-            merged[column] = role
+        merged[column] = role
     profile.role_overrides = merged
     profile.capabilities = compute_capabilities(effective_columns(profile), ds.row_count)
     db.commit()

@@ -138,8 +138,14 @@ def test_role_override_applies_and_recomputes(client, db, tmp_data_dir):
     stored = db.get(DatasetProfile, uuid.UUID(ds["id"]))
     assert stored.role_overrides == {col: "discount"} and stored.columns[col]["role"] != "discount"
 
+    # null explicitly unmaps the column; re-picking the detected role reverts
     r = client.patch(url, headers=h, json={"overrides": {col: None}})
-    assert r.json()["profile"]["columns"][col] == ds["profile"]["columns"][col]
+    c = r.json()["profile"]["columns"][col]
+    assert c["role"] is None and c["confidence"] == 1.0 and c["source"] == "user"
+    got = client.get(f"/api/datasets/{ds['id']}", headers=h).json()
+    assert got["profile"]["columns"][col] == c
+    assert got["profile"]["capabilities"].keys() == ds["profile"]["capabilities"].keys()
+    assert db.get(DatasetProfile, uuid.UUID(ds["id"])).role_overrides == {col: None}
 
 
 def test_unknown_role_and_column_rejected(client, tmp_data_dir):

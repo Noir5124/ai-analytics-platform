@@ -45,8 +45,10 @@ def effective_columns(profile: DatasetProfile) -> dict:
     """Profile columns with user role overrides applied. The only place overrides take effect."""
     result = {}
     for name, info in profile.columns.items():
-        override = (profile.role_overrides or {}).get(name)
+        overrides = profile.role_overrides or {}
         result[name] = (
-            {**info, "role": override, "confidence": 1.0, "source": "user"} if override else dict(info)
+            {**info, "role": overrides[name], "confidence": 1.0, "source": "user"}
+            if name in overrides
+            else dict(info)
         )
     return result
