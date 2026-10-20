@@ -4,12 +4,12 @@ import pandas as pd
 
 from app.niches.roles import ROLES
 from app.pipeline.clean import (
+    blank_to_nan,
     coerce_series,
     coerce_types,
     iqr_outlier_mask,
     is_excluded,
     outlier_eligible,
-    variant_spellings,
 )
 from app.pipeline.stages import StageContext, StageResult
 
@@ -22,8 +22,19 @@ def _severity(pct: float) -> str:
     return "low" if pct < 5 else "medium" if pct <= 20 else "high"
 
 
-def _score(good: int, total: int) -> float:
-    return round(100.0 * good / total, 1) if total else 100.0
+def _score(good: int, total: int) -> float | None:
+    """None when there is nothing to score: that dimension is then omitted, never reported as 100."""
+    return round(100.0 * good / total, 1) if total else None
+
+
+def _variant_rows(s: pd.Series) -> int:
+    """Rows whose spelling has a strictly more frequent different spelling with the same normalised form."""
+    counts = s.dropna().value_counts()
+    if counts.empty:
+        return 0
+    keys = counts.index.astype(str).str.casefold().str.replace(r"\s+", " ", regex=True).str.strip()
+    top = counts.groupby(keys).transform("max")
+    return int(counts[counts < top].sum())
 
 
 def _role_violations(values: pd.Series, role: str | None) -> pd.Series:
@@ -59,8 +70,8 @@ def _column_stats(s: pd.Series, info: dict, unparsed: int, max_date: pd.Timestam
             stats["dates"] = len(present)
             stats["dates_in_range"] = int(((present >= _MIN_DATE) & (present <= max_date)).sum())
     elif kind == "categorical" and s.dtype == object:
-        variants = variant_spellings(s.dropna()) if pd.api.types.infer_dtype(s, skipna=True) == "string" else {}
-        stats["variants"] = int(s.isin(list(variants)).sum()) if variants else 0
+        if pd.api.types.infer_dtype(s, skipna=True) == "string":
+            stats["variants"] = _variant_rows(s)
     return stats
 
 
@@ -79,15 +90,15 @@ def quality_scores(df: pd.DataFrame, columns: dict, unparsed: dict[str, int] | N
     categorical = [c for c in scored if columns[c]["type"] == "categorical"]
     dimensions = {
         "completeness": _score(rows * len(scored) - total("missing"), rows * len(scored)),
-        "uniqueness": _score(rows - int(df.duplicated().sum()), rows) if rows else 100.0,
+        "uniqueness": _score(rows - int(df.duplicated().sum()), rows),
         "validity": _score(total("nonnull") - total("invalid"), total("nonnull")),
         "consistency": _score(
             sum(stats[c]["nonnull"] - stats[c]["variants"] for c in categorical),
             sum(stats[c]["nonnull"] for c in categorical),
         ),
     }
-    if any(columns[c]["type"] == "datetime" for c in scored):
-        dimensions["timeliness"] = _score(total("dates_in_range"), total("dates"))
+    dimensions["timeliness"] = _score(total("dates_in_range"), total("dates"))
+    dimensions = {d: v for d, v in dimensions.items() if v is not None}
 
     issues = []
     for c in scored:
@@ -100,7 +111,7 @@ def quality_scores(df: pd.DataFrame, columns: dict, unparsed: dict[str, int] | N
                                "severity": _severity(pct)})
 
     weight = sum(WEIGHTS[d] for d in dimensions)
-    overall = round(sum(WEIGHTS[d] * v for d, v in dimensions.items()) / weight, 1)
+    overall = round(sum(WEIGHTS[d] * v for d, v in dimensions.items()) / weight, 1) if dimensions else None
     return {"overall": overall, "dimensions": dimensions, "issues": issues,
             "row_count": int(rows), "col_count": int(df.shape[1])}
 
@@ -108,10 +119,11 @@ def quality_scores(df: pd.DataFrame, columns: dict, unparsed: dict[str, int] | N
 def quality_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     """`df` is the cleaned frame; before-scores come from the raw frame with type coercion only."""
     raw = ctx.raw_df if ctx.raw_df is not None else df
-    coerced, unparsed, _ = coerce_types(raw, ctx.columns)  # returns a new frame; raw is shared and stays untouched
+    coerced, unparsed, _ = coerce_types(blank_to_nan(raw, ctx.columns), ctx.columns)  # returns a new frame; raw is shared and stays untouched
     before = quality_scores(coerced, ctx.columns, unparsed)
     if "cleaning" in ctx.warnings_from:
         return StageResult(payload={"before": before, "after": before, "delta": 0.0},
                            warnings=[CLEANING_FAILED_WARNING])
     after = quality_scores(df, ctx.columns)
-    return StageResult(payload={"before": before, "after": after, "delta": round(after["overall"] - before["overall"], 1)})
+    delta = None if after["overall"] is None or before["overall"] is None else round(after["overall"] - before["overall"], 1)
+    return StageResult(payload={"before": before, "after": after, "delta": delta})

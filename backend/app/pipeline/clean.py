@@ -97,6 +97,17 @@ _COERCERS = {
 }
 
 
+def blank_to_nan(df: pd.DataFrame, columns: dict) -> pd.DataFrame:
+    """New frame where empty/whitespace-only strings in non-excluded columns are missing (as cleaning treats them)."""
+    series = {}
+    for name in df.columns:
+        s = df[name]
+        if not is_excluded(columns.get(name)) and _all_strings(s):
+            s = s.mask(s.str.strip() == "")
+        series[name] = s
+    return pd.DataFrame(series, index=df.index)
+
+
 def coerce_series(s: pd.Series, type_: str) -> tuple[pd.Series, int, int]:
     """(coerced series, values that changed representation, values that could not be parsed) for one column."""
     entry = _COERCERS.get(type_)

@@ -70,9 +70,15 @@ def test_validity_value_range_and_unparsed_text():
 def test_consistency_counts_case_variants():
     df = pd.DataFrame({"s": ["Delivered"] * 6 + ["delivered", " Delivered", "LATE", "late"], "x": range(10)})
     res = quality_scores(df, {"s": col("categorical"), "x": col("numeric")})
-    # variants: "delivered", " Delivered" (more frequent "Delivered"), and "late"/"LATE" tie -> one variant
-    assert issues_for(res, "s", "inconsistent")[0]["count"] == 3
-    assert res["dimensions"]["consistency"] == 70.0
+    # variants: "delivered", " Delivered" (strictly less frequent than "Delivered"); the LATE/late tie is not counted
+    assert issues_for(res, "s", "inconsistent")[0]["count"] == 2
+    assert res["dimensions"]["consistency"] == 80.0
+
+
+def test_consistency_ties_are_not_variants():
+    df = pd.DataFrame({"s": ["a b", "A  B", "c", "d"], "x": range(4)})
+    res = quality_scores(df, {"s": col("categorical"), "x": col("numeric")})
+    assert res["dimensions"]["consistency"] == 100.0 and not issues_for(res, "s", "inconsistent")
 
 
 def test_timeliness_future_dates():
@@ -96,7 +102,37 @@ def test_overall_includes_timeliness_weight():
     df = pd.DataFrame({"d": dates, "a": [1.0, 2, 3, 4]})
     res = quality_scores(df, {"d": col("datetime"), "a": col("numeric")})
     assert res["dimensions"]["timeliness"] == 50.0
-    assert res["overall"] == 95.0  # 0.9*100 + 0.1*50
+    assert "consistency" not in res["dimensions"]  # no categorical columns
+    assert res["overall"] == 94.1  # (0.30*100 + 0.25*100 + 0.20*100 + 0.10*50) / 0.85
+
+
+def test_weights_are_not_swapped():
+    # validity 50 (2 of 4 negative), uniqueness 75 (one duplicate), completeness 100
+    df = pd.DataFrame({"cost": [-1.0, -1.0, 5.0, 6.0]})
+    res = quality_scores(df, {"cost": col("numeric", "cost")})
+    assert res["dimensions"] == {"completeness": 100.0, "uniqueness": 75.0, "validity": 50.0}
+    # (0.30*100 + 0.25*50 + 0.20*75) / 0.75
+    assert res["overall"] == 76.7  # a validity/uniqueness weight swap would give 78.3
+
+
+def test_all_nat_datetime_has_no_timeliness():
+    df = pd.DataFrame({"d": pd.to_datetime([None, None]), "a": [1.0, 2.0]})
+    res = quality_scores(df, {"d": col("datetime"), "a": col("numeric")})
+    assert "timeliness" not in res["dimensions"]
+
+
+def test_no_scorable_dimension_gives_null_overall():
+    res = quality_scores(pd.DataFrame({"a": []}), {"a": col("numeric")})
+    assert res["dimensions"] == {} and res["overall"] is None
+
+
+def test_before_view_counts_blank_strings_as_missing():
+    df = pd.DataFrame({"n": ["1", "", "  ", "4"], "c": ["a", "b", "c", "d"]})
+    columns = {"n": col("numeric"), "c": col("categorical")}
+    p = quality_stage(df.copy(), _ctx(columns, raw=df)).payload["before"]
+    assert issues_for(p, "n", "missing")[0]["count"] == 2
+    assert not issues_for(p, "n", "invalid")
+    assert p["dimensions"]["validity"] == 100.0
 
 
 def test_uniqueness_counts_duplicate_rows():
@@ -124,7 +160,7 @@ def test_outlier_issue_reported():
 def _dirty():
     return pd.DataFrame({
         "id": [f"R{i}" for i in range(40)],
-        "status": [" Delivered", "delivered", "Delivered", "LATE "] * 10,
+        "status": [" Delivered", "delivered", "Delivered", "Delivered"] * 10,
         "amount": ["$1,200", "45", "abc", "30"] * 10,
         "when": ["2024-01-05", "Jan 6, 2024", None, "2024-01-08"] * 10,
     })
