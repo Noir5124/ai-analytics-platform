@@ -1,13 +1,12 @@
+import json
 import logging
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 
 import pandas as pd
-from sqlalchemy import update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
@@ -70,6 +69,22 @@ def _fail(db: Session, run: AnalysisRun, message: str) -> None:
     db.commit()
 
 
+def _handle_crash(db: Session, run_id: uuid.UUID, exc: Exception) -> None:
+    """Roll back; if the run still exists mark it failed, else it was deleted mid-flight: stay quiet."""
+    try:
+        db.rollback()
+        run = db.scalar(
+            select(AnalysisRun).where(AnalysisRun.id == run_id).execution_options(populate_existing=True)
+        )
+        if run is None:
+            return
+        logger.error("Run %s failed: %s", run_id, type(exc).__name__)
+        _fail(db, run, "The run failed unexpectedly.")
+    except Exception as inner:
+        db.rollback()
+        logger.error("Run %s could not be marked failed: %s", run_id, type(inner).__name__)
+
+
 def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
     db = session_factory()
     cleaned_path: str | None = None
@@ -99,15 +114,16 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
             run.current_stage = module
             db.commit()
             try:
-                result = fn(current_df, ctx)
+                result = fn(current_df.copy(), ctx)
+                payload = dict(result.payload)
+                if result.warnings:
+                    payload["warnings"] = list(result.warnings)
+                json.dumps(payload)  # a non-serialisable payload is this stage's failure, not the run's
             except Exception as exc:
                 stage_errors[module] = _describe_error(exc)
                 ctx.warnings_from[module] = stage_errors[module]
                 current_df = final_df if final_df is not None else raw_df
             else:
-                payload = dict(result.payload)
-                if result.warnings:
-                    payload["warnings"] = list(result.warnings)
                 db.add(RunResult(run_id=run.id, module=module, payload=payload))
                 if result.df is not None:
                     current_df = final_df = result.df
@@ -124,8 +140,8 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
         run.finished_at = utcnow()
         db.commit()
         cleaned_path = None  # committed: now owned by the run row
-    except (StaleDataError, IntegrityError):
-        db.rollback()  # run or dataset deleted while executing
+    except Exception as exc:
+        _handle_crash(db, run_id, exc)
     finally:
         if cleaned_path:
             delete_stored(cleaned_path)

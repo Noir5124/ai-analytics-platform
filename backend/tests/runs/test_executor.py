@@ -58,3 +58,68 @@ def test_unreadable_file_fails_run(client, tmp_data_dir, db, run_session_factory
     executor.execute_run(run.id, run_session_factory)
     db.refresh(run)
     assert run.status == "failed" and run.error
+
+
+def _run_status(db, run):
+    db.refresh(run)
+    return run.status, run.error
+
+
+def test_non_serialisable_payload_is_that_stages_failure(client, tmp_data_dir, db, run_session_factory, monkeypatch):
+    import numpy as np
+
+    _, ds = make_dataset(client)
+    run = _make_run(db, ds)
+    bad = lambda df, ctx: stages.StageResult(payload={"n": np.int64(3)})  # noqa: E731
+    ok = lambda df, ctx: stages.StageResult(payload={"n": 1})  # noqa: E731
+    monkeypatch.setattr(stages, "PIPELINE", [("bad", bad, "Bad"), ("ok", ok, "Ok")])
+    executor.execute_run(run.id, run_session_factory)
+    db.refresh(run)
+    assert run.status == "partial" and list(run.stage_errors) == ["bad"]
+
+
+def test_stages_cannot_mutate_the_raw_frame(client, tmp_data_dir, db, run_session_factory, monkeypatch):
+    _, ds = make_dataset(client)
+    run = _make_run(db, ds)
+    seen = {}
+
+    def mutate(df, ctx):
+        df.iloc[:, 0] = "changed"
+        return stages.StageResult(payload={})
+
+    def check(df, ctx):
+        seen["unchanged"] = not (ctx.raw_df.iloc[:, 0] == "changed").all()
+        return stages.StageResult(payload={})
+
+    monkeypatch.setattr(stages, "PIPELINE", [("m", mutate, "M"), ("c", check, "C")])
+    executor.execute_run(run.id, run_session_factory)
+    assert seen == {"unchanged": True}
+
+
+def test_storage_error_fails_run_not_stuck_running(client, tmp_data_dir, db, run_session_factory, monkeypatch):
+    _, ds = make_dataset(client)
+    run = _make_run(db, ds)
+    monkeypatch.setattr(stages, "PIPELINE", [("c1", df_stage, "C1")])
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(executor, "store_encrypted", boom)
+    executor.execute_run(run.id, run_session_factory)
+    status, error = _run_status(db, run)
+    assert status == "failed" and error and "disk" not in error
+
+
+def test_integrity_error_with_run_present_fails_run(client, tmp_data_dir, db, run_session_factory, monkeypatch):
+    from sqlalchemy.exc import IntegrityError
+
+    _, ds = make_dataset(client)
+    run = _make_run(db, ds)
+    monkeypatch.setattr(stages, "PIPELINE", [("c1", df_stage, "C1")])
+
+    def boom(*a, **k):
+        raise IntegrityError("stmt", {}, Exception("x"))
+
+    monkeypatch.setattr(executor, "store_encrypted", boom)
+    executor.execute_run(run.id, run_session_factory)
+    assert _run_status(db, run)[0] == "failed"
