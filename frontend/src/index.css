@@ -7,3 +7,13 @@
     @apply bg-white font-sans text-primary-900 antialiased;
   }
 }
+
+/* Chart colours come from the Tailwind theme so components never carry raw hex. */
+:root {
+  --chart-primary: theme("colors.primary.DEFAULT");
+  --chart-muted: theme("colors.muted.DEFAULT");
+  --chart-success: theme("colors.success");
+  --chart-warning: theme("colors.warning");
+  --chart-danger: theme("colors.danger");
+  --chart-frost: theme("colors.frost.DEFAULT");
+}

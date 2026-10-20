@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 const SAMPLE = path.resolve(__dirname, "../../samples/delivery_logistics.csv");
 
-test("register → upload → roles review → delete", async ({ page }) => {
+test("register -> upload -> roles -> run -> results -> delete", async ({ page }) => {
   const email = `e2e-${Date.now()}@example.com`;
 
   await page.goto("/register");
@@ -33,6 +33,30 @@ test("register → upload → roles review → delete", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
   await expect(page.getByText("Recent Runs")).toBeHidden();
   await expect(page).toHaveURL(/\/roles$/);
+
+  // feature checklist -> run -> results
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await page.getByRole("link", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/datasets\/[^/]+\/analyze$/);
+  await expect(page.getByRole("checkbox", { name: /Cleaning & preprocessing/ })).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: /Data quality report/ })).toBeChecked();
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  await expect(page).toHaveURL(/\/runs\/[^/]+$/);
+
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByRole("img", { name: /Data quality score \d+ out of 100/ })).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByText("Duplicates removed")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Data Quality" }).click();
+  await expect(page).toHaveURL(/tab=quality/);
+  await expect(page.getByRole("img", { name: /Quality score by dimension/ })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Cleaning Report" }).click();
+  await expect(page.getByRole("table").locator("tbody tr").first()).toBeVisible();
+
+  const recent = page.getByRole("region", { name: "Recent Runs" });
+  await expect(recent.getByRole("link", { name: /delivery_logistics/ })).toBeVisible();
+  await expect(recent.getByLabel("Status: done")).toBeVisible();
 
   await page.getByRole("link", { name: "Datasets" }).click();
   await expect(page).toHaveURL(/\/datasets$/);

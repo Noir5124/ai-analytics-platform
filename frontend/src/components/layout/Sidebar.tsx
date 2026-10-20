@@ -115,7 +115,7 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{run.dataset_name}</span>
                         <span className="block truncate text-xs opacity-75">
-                          {nicheLabel(run.niches[0] ?? "other")} · {relativeTime(run.created_at)}
+                          {nicheLabel(run.niches[0] ?? "other")} Â· {relativeTime(run.created_at)}
                         </span>
                       </span>
                     </NavLink>

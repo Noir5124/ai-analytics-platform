@@ -1,0 +1,80 @@
+export const DIMENSIONS = ["completeness", "validity", "uniqueness", "consistency", "timeliness"] as const;
+export type Dimension = (typeof DIMENSIONS)[number];
+export type Severity = "low" | "medium" | "high";
+
+export interface QualityIssue {
+  column: string;
+  issue: string;
+  count: number;
+  pct: number;
+  severity: Severity;
+}
+
+export interface QualityScores {
+  overall: number | null;
+  /** A dimension is absent when there was nothing to measure. */
+  dimensions: Partial<Record<Dimension, number>>;
+  issues: QualityIssue[];
+  row_count: number;
+  col_count: number;
+}
+
+export interface QualityPayload {
+  before: QualityScores;
+  after: QualityScores;
+  delta: number | null;
+}
+
+export interface CleaningAction {
+  action: string;
+  column: string | null;
+  rows_affected: number;
+  detail: string;
+}
+
+export interface CleaningPayload {
+  rows_before: number;
+  rows_after: number;
+  cols_before: number;
+  cols_after: number;
+  actions: CleaningAction[];
+  dropped_columns: string[];
+  added_columns: string[];
+  summary: Record<string, number>;
+}
+
+export const DIMENSION_LABEL: Record<Dimension, string> = {
+  completeness: "Completeness",
+  validity: "Validity",
+  uniqueness: "Uniqueness",
+  consistency: "Consistency",
+  timeliness: "Timeliness",
+};
+
+export const ACTION_LABEL: Record<string, string> = {
+  trim_whitespace: "Trimmed extra whitespace",
+  normalize_categories: "Standardised category spellings",
+  coerce_type: "Converted to the correct data type",
+  drop_duplicates: "Removed duplicate rows",
+  impute_median: "Filled missing values (median)",
+  impute_mode: "Filled missing values (most common)",
+  add_missing_flag: "Added a missing-value flag column",
+  drop_column: "Dropped column (too many missing)",
+  report_missing_dates: "Reported missing dates (not filled)",
+  flag_outliers: "Flagged outliers",
+};
+
+export const actionLabel = (action: string): string => ACTION_LABEL[action] ?? action.replace(/_/g, " ");
+
+export const getQuality = (results: Record<string, unknown> | undefined): QualityPayload | null =>
+  (results?.quality as QualityPayload | undefined) ?? null;
+
+export const getCleaning = (results: Record<string, unknown> | undefined): CleaningPayload | null =>
+  (results?.cleaning as CleaningPayload | undefined) ?? null;
+
+/** Reads a theme colour that index.css derives from the Tailwind theme (single source of hex values). */
+export function chartColor(name: "primary" | "muted" | "success" | "warning" | "danger" | "frost"): string {
+  if (typeof document === "undefined") return "currentColor";
+  const v = getComputedStyle(document.documentElement).getPropertyValue(`--chart-${name}`).trim();
+  return v || "currentColor";
+}

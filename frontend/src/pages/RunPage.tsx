@@ -1,16 +1,18 @@
 import { AlertTriangle } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { ResultsTabs } from "../components/results/ResultsTabs";
 import { RunProgress } from "../components/runs/RunProgress";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { nicheLabel } from "../lib/datasets";
-import { isActive, useRun } from "../lib/runs";
+import { isActive, isFinished, useRun, useRunResults } from "../lib/runs";
 
 export default function RunPage() {
   const { id = "" } = useParams();
   const { data: run, isError } = useRun(id);
+  const results = useRunResults(id, isFinished(run?.status));
 
   if (isError) {
     return (
@@ -76,7 +78,14 @@ export default function RunPage() {
         </div>
       )}
 
-      {(run.status === "done" || run.status === "partial") && <Card>Results are ready.</Card>}
+      {isFinished(run.status) &&
+        (results.data ? (
+          <ResultsTabs results={results.data} />
+        ) : results.isError ? (
+          <EmptyState title="Couldn't load results" description="Please refresh the page to try again." />
+        ) : (
+          <Skeleton className="h-64" />
+        ))}
     </div>
   );
 }
