@@ -10,6 +10,7 @@ from app.auth import models as _auth_models  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base, get_db
 from app.core.errors import AppError
+from app.core.ratelimit import limiter
 from app.main import create_app
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -65,10 +66,21 @@ def tmp_data_dir(tmp_path, monkeypatch):
     yield tmp_path
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
 @pytest.fixture
 def disable_rate_limit():
-    # Placeholder until the rate limiter arrives in a later task.
-    yield
+    previous = limiter.enabled
+    limiter.enabled = False
+    try:
+        yield
+    finally:
+        limiter.enabled = previous
 
 
 def fixture_bytes(name: str) -> bytes:

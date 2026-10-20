@@ -1,9 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi.errors import RateLimitExceeded
 
+from app.auth.router import router as auth_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.middleware import SecurityHeadersMiddleware
+from app.core.ratelimit import limiter, rate_limit_handler
 
 
 def create_app() -> FastAPI:
@@ -18,6 +21,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     register_error_handlers(app)
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+    app.include_router(auth_router)
 
     @app.get("/api/health")
     def health() -> dict:

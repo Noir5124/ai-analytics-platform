@@ -1,0 +1,5 @@
+REGISTER = "register"
+LOGIN = "login"
+LOGIN_FAILED = "login_failed"
+LOGOUT = "logout"
+DELETE_ACCOUNT = "delete_account"
