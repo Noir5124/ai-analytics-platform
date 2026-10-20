@@ -93,5 +93,8 @@ describe("Sidebar", () => {
     expect(screen.getByLabelText("Status: running")).toBeInTheDocument();
     expect(screen.getByLabelText("Status: done")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /hr\.xlsx/ })).toHaveAttribute("aria-current", "page");
+    // the dot is emphasised (larger, white ring) only on the highlighted item
+    expect(screen.getByLabelText("Status: done").className).toMatch(/ring-white/);
+    expect(screen.getByLabelText("Status: running").className).not.toMatch(/ring-white/);
   });
 });

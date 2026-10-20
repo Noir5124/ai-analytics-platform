@@ -56,7 +56,7 @@ export default function RunPage() {
           title="This analysis failed"
           description={run.error ?? "Something went wrong while running the analysis."}
           action={
-            <Link to={`/datasets/${run.dataset_id}/roles`}>
+            <Link to={`/datasets/${run.dataset_id}/analyze`}>
               <Button variant="secondary">Back to dataset</Button>
             </Link>
           }
@@ -71,7 +71,7 @@ export default function RunPage() {
           <ul className="list-disc pl-5">
             {Object.entries(run.stage_errors).map(([stage, message]) => (
               <li key={stage}>
-                <span className="font-medium">{stage}</span>: {message}
+                <span className="font-medium">{run.stages.find((s) => s.module === stage)?.label ?? stage}</span>: {message}
               </li>
             ))}
           </ul>
