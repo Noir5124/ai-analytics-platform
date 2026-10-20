@@ -23,11 +23,15 @@ def test_garbage_token_rejected():
 
 
 def test_wrong_type_rejected():
+    from datetime import datetime, timezone
+
     import jwt
 
     from app.core.config import get_settings
 
-    t = jwt.encode({"sub": str(uuid4()), "type": "refresh"}, get_settings().JWT_SECRET, algorithm="HS256")
+    now = datetime.now(timezone.utc)
+    claims = {"sub": str(uuid4()), "iat": now, "exp": now + timedelta(minutes=5), "type": "refresh"}
+    t = jwt.encode(claims, get_settings().JWT_SECRET, algorithm="HS256")
     with pytest.raises(AppError) as e:
         decode_access_token(t)
     assert e.value.code == "invalid_token"

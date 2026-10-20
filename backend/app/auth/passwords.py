@@ -5,7 +5,7 @@ from app.core.errors import AppError
 
 _hasher = PasswordHasher()  # argon2id by default
 
-MIN_LENGTH = 12
+MIN_LENGTH = 10
 MIN_CLASSES = 2
 
 

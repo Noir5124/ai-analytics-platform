@@ -23,3 +23,13 @@ def test_weak_passwords_rejected(pw):
 
 def test_policy_accepts_mixed():
     validate_password_policy("longpassword1")  # 13 chars, two classes
+
+
+def test_policy_accepts_exactly_ten_chars_mixed():
+    validate_password_policy("Abcdefg123")
+
+
+def test_policy_rejects_nine_chars_mixed():
+    with pytest.raises(AppError) as e:
+        validate_password_policy("Abcdef123")
+    assert e.value.code == "weak_password"
