@@ -1,0 +1,63 @@
+import pandas as pd
+
+from app.niches.roles import ROLES
+from app.pipeline.parsing import normalize_name, parse_numeric
+
+ROLE_THRESHOLD = 0.6
+_MIN_FRAGMENT_LEN = 3  # a column name only "is contained in" a synonym if it is this long
+
+
+def _name_score(column: str, synonyms: list[str]) -> float:
+    best = 0.0
+    for syn in synonyms:
+        if column == syn:
+            return 0.9
+        if syn in column or (len(column) >= _MIN_FRAGMENT_LEN and column in syn):
+            best = 0.7
+    return best
+
+
+def _plausibility(series: pd.Series, non_negative: bool) -> float:
+    if not non_negative:
+        return 0.0
+    return -0.3 if (parse_numeric(series) < 0).any() else 0.1
+
+
+def detect_roles(
+    df: pd.DataFrame, types: dict[str, str], synonyms: dict[str, list[str]]
+) -> dict[str, dict]:
+    columns = list(df.columns)
+    normalized_synonyms = {
+        role: [normalize_name(s) for s in names] for role, names in synonyms.items() if role in ROLES
+    }
+
+    # candidates: (confidence, column index, role index, role)
+    candidates: list[tuple[float, int, int, str]] = []
+    for ci, column in enumerate(columns):
+        name = normalize_name(column)
+        for ri, (role, names) in enumerate(normalized_synonyms.items()):
+            spec = ROLES[role]
+            if types.get(column) != spec.expected_type:
+                continue
+            score = _name_score(name, names)
+            if score == 0:
+                continue
+            confidence = min(1.0, round(score + _plausibility(df[column], spec.non_negative), 2))
+            candidates.append((confidence, ci, ri, role))
+
+    result = {c: {"role": None, "confidence": 0.0} for c in columns}
+    for confidence, ci, _, _ in candidates:
+        column = columns[ci]
+        result[column]["confidence"] = max(result[column]["confidence"], confidence)
+
+    # Highest confidence first; ties go to the leftmost column. A role and a column are used once.
+    taken_roles: set[str] = set()
+    taken_columns: set[int] = set()
+    for confidence, ci, _, role in sorted(candidates, key=lambda c: (-c[0], c[1], c[2])):
+        if role in taken_roles or ci in taken_columns:
+            continue
+        taken_roles.add(role)
+        taken_columns.add(ci)
+        if confidence >= ROLE_THRESHOLD:
+            result[columns[ci]]["role"] = role
+    return result

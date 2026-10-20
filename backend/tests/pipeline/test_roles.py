@@ -1,0 +1,54 @@
+import pandas as pd
+import pytest
+
+from app.niches.registry import load_synonyms
+from app.pipeline.profile import infer_column_type
+from app.pipeline.roles import detect_roles
+
+
+def test_detects_logistics_roles():
+    df = pd.DataFrame({"Delivery Hours": [5, 7], "SLA Hours": [6, 6], "Status": ["delivered", "late"]})
+    types = {c: infer_column_type(df[c]) for c in df}
+    roles = detect_roles(df, types, load_synonyms("delivery_logistics"))
+    assert roles["Delivery Hours"]["role"] == "delivery_time" and roles["SLA Hours"]["role"] == "promised_time"
+    assert roles["Status"]["role"] == "status"
+
+
+def test_negative_values_reduce_confidence_below_threshold():
+    df = pd.DataFrame({"revenue_total": [-5, 10, 20]})  # contained match 0.7 - 0.3 = 0.4
+    r = detect_roles(df, {"revenue_total": "numeric"}, load_synonyms("sales_retail"))
+    assert r["revenue_total"]["role"] is None and r["revenue_total"]["confidence"] == pytest.approx(0.4)
+
+
+def test_exact_match_with_plausible_values_scores_one():
+    df = pd.DataFrame({"Revenue": [1, 2]})
+    r = detect_roles(df, {"Revenue": "numeric"}, load_synonyms("sales_retail"))
+    assert r["Revenue"] == {"role": "revenue", "confidence": 1.0}
+
+
+def test_type_incompatible_rejected():
+    df = pd.DataFrame({"date": ["x", "y"]})
+    assert detect_roles(df, {"date": "text"}, load_synonyms("other"))["date"]["role"] is None
+
+
+def test_role_goes_to_highest_confidence_column_ties_leftmost():
+    df = pd.DataFrame({"revenue_a": [1, 2], "revenue": [1, 2], "revenue_b": [1, 2]})
+    types = dict.fromkeys(df, "numeric")
+    r = detect_roles(df, types, load_synonyms("sales_retail"))
+    assert r["revenue"]["role"] == "revenue"
+    assert r["revenue_a"]["role"] is None and r["revenue_b"]["role"] is None
+
+    tied = pd.DataFrame({"revenue_a": [1, 2], "revenue_b": [1, 2]})
+    r = detect_roles(tied, dict.fromkeys(tied, "numeric"), load_synonyms("sales_retail"))
+    assert r["revenue_a"]["role"] == "revenue" and r["revenue_b"]["role"] is None
+
+
+def test_unmatched_column_has_zero_confidence():
+    df = pd.DataFrame({"zzz": [1, 2]})
+    assert detect_roles(df, {"zzz": "numeric"}, load_synonyms("other"))["zzz"] == {"role": None, "confidence": 0.0}
+
+
+def test_currency_strings_are_checked_for_negatives():
+    df = pd.DataFrame({"revenue_total": ["-$5", "$10"]})
+    r = detect_roles(df, {"revenue_total": "numeric"}, load_synonyms("sales_retail"))
+    assert r["revenue_total"]["role"] is None

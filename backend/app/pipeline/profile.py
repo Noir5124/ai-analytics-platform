@@ -1,0 +1,79 @@
+import re
+import warnings
+
+import pandas as pd
+
+from app.niches.registry import load_synonyms
+from app.pipeline.capabilities import compute_capabilities
+from app.pipeline.parsing import normalize_name, parse_numeric
+from app.pipeline.roles import detect_roles
+
+_BOOLEAN_VALUES = {"true", "false", "yes", "no", "0", "1", "y", "n"}
+_PARSE_THRESHOLD = 0.95
+_ID_NAME_RE = re.compile(r"(^|_)(id|code|number|no)$")
+
+
+def _parses_as_datetime(non_null: pd.Series) -> bool:
+    if pd.api.types.is_datetime64_any_dtype(non_null):
+        return True
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        parsed = pd.to_datetime(non_null.astype(str).str.strip(), errors="coerce", format="mixed")
+    return parsed.notna().mean() >= _PARSE_THRESHOLD
+
+
+def infer_column_type(s: pd.Series) -> str:
+    non_null = s.dropna()
+    if non_null.empty:
+        return "text"
+
+    if {str(v).strip().lower() for v in non_null.unique()} <= _BOOLEAN_VALUES:
+        return "boolean"
+
+    if parse_numeric(non_null).notna().mean() >= _PARSE_THRESHOLD:
+        return "numeric"
+
+    if _parses_as_datetime(non_null):
+        return "datetime"
+
+    n = len(non_null)
+    unique_count = non_null.nunique()
+    unique_ratio = unique_count / n
+    # Unique non-numeric strings only count as ids when they could not be categories anyway.
+    if unique_ratio >= 0.95 and (
+        _ID_NAME_RE.search(normalize_name(s.name)) or (unique_ratio == 1 and unique_count > max(20, 0.05 * len(s)))
+    ):
+        return "id"
+
+    if unique_count <= max(20, 0.05 * len(s)):
+        return "categorical"
+    return "text"
+
+
+def _sample_values(s: pd.Series) -> list[str]:
+    return [str(v) for v in s.dropna().drop_duplicates().head(5)]
+
+
+def profile_dataframe(df: pd.DataFrame, niche: str) -> dict:
+    synonyms = load_synonyms(niche)
+    types = {c: infer_column_type(df[c]) for c in df.columns}
+    roles = detect_roles(df, types, synonyms)
+    rows = len(df)
+
+    columns: dict[str, dict] = {}
+    for c in df.columns:
+        s = df[c]
+        columns[str(c)] = {
+            "type": types[c],
+            "role": roles[c]["role"],
+            "confidence": float(roles[c]["confidence"]),
+            "missing_pct": round(float(s.isna().mean()) * 100, 2) if rows else 0.0,
+            "unique_count": int(s.nunique()),
+            "sample_values": _sample_values(s),
+        }
+    return {
+        "row_count": int(rows),
+        "col_count": int(df.shape[1]),
+        "columns": columns,
+        "capabilities": compute_capabilities(columns, rows),
+    }
