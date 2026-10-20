@@ -2,11 +2,13 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppShell } from "./components/layout/AppShell";
 import DashboardPage from "./pages/DashboardPage";
+import DatasetsPage from "./pages/DatasetsPage";
 import LoginPage from "./pages/LoginPage";
-import { Placeholder } from "./pages/Placeholder";
+import NewAnalysisPage from "./pages/NewAnalysisPage";
 import RegisterPage from "./pages/RegisterPage";
+import RolesReviewPage from "./pages/RolesReviewPage";
+import SettingsPage from "./pages/SettingsPage";
 
-// /new, /datasets and /settings are placeholders until Task 13.
 export default function App() {
   return (
     <Routes>
@@ -14,10 +16,11 @@ export default function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
-          <Route path="/new" element={<Placeholder title="New analysis" />} />
-          <Route path="/datasets" element={<Placeholder title="Datasets" />} />
+          <Route path="/new" element={<NewAnalysisPage />} />
+          <Route path="/datasets" element={<DatasetsPage />} />
+          <Route path="/datasets/:id/roles" element={<RolesReviewPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/settings" element={<Placeholder title="Settings & Privacy" />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/new" replace />} />

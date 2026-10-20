@@ -24,6 +24,11 @@ export function onSessionExpired(cb: () => void): () => void {
   };
 }
 
+/** Notify subscribers that the session is gone (used by non-fetch transports such as XHR uploads). */
+export function notifySessionExpired(): void {
+  expiredListeners.forEach((cb) => cb());
+}
+
 const REFRESH_PATH = "/api/auth/refresh";
 let refreshInFlight: Promise<boolean> | null = null;
 
@@ -88,7 +93,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     if (await refreshAccessToken()) {
       res = await send(path, init);
     } else {
-      expiredListeners.forEach((cb) => cb());
+      notifySessionExpired();
     }
   }
   if (!res.ok) throw await toApiError(res);
