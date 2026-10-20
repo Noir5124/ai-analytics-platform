@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from app.core.ratelimit import limiter
 from app.main import create_app
 
 FIXTURES = Path(__file__).parent / "fixtures"
+SAMPLES_DIR = Path(os.environ.get("SAMPLES_DIR", "/samples"))
 
 
 @pytest.fixture(scope="session")
@@ -92,3 +94,7 @@ def assert_app_error(fn, code: str):
         fn()
     assert exc.value.code == code
     return exc.value
+
+
+def sample_path(name: str) -> Path:
+    return SAMPLES_DIR / name

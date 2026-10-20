@@ -22,6 +22,7 @@ services:
     volumes:
       - ./backend:/app
       - filedata:/data
+      - ./samples:/samples:ro
     depends_on:
       db:
         condition: service_healthy
