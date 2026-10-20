@@ -173,7 +173,7 @@ def test_oversize_streamed_upload_rejected(client, tmp_data_dir, monkeypatch):
         return data
 
     monkeypatch.setattr(UploadFile, "read", counting_read)
-    big = b"a,b\n" + b"1,2\n" * (3 * 1024 * 1024 // 4)
+    big = b"a,b\n" + b"1,2\n" * (3 * 1024 * 1024 // 8)  # 1.5 MB: over the cap, under the middleware slack
     r = upload(client, h, big, "other", name="big.csv")
     assert r.status_code == 413 and r.json()["code"] == "file_too_large"
     assert len(reads) == 2  # first 1 MB chunk, then the chunk that crossed the limit; nothing more

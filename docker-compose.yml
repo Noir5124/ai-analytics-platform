@@ -17,8 +17,11 @@ services:
   backend:
     build: ./backend
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file: .env
+    environment:
+      # Dev only: the Vite proxy is the sole upstream and sets X-Forwarded-For. Never enable on an exposed API.
+      TRUST_PROXY_HEADERS: "true"
     volumes:
       - ./backend:/app
       - filedata:/data

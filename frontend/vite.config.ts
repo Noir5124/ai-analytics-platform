@@ -9,7 +9,7 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
-    proxy: { "/api": { target: apiTarget, changeOrigin: true } },
+    proxy: { "/api": { target: apiTarget, changeOrigin: true, xfwd: true } },
   },
   test: {
     environment: "jsdom",

@@ -1,5 +1,7 @@
 from functools import lru_cache
 
+from cryptography.fernet import Fernet
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +18,24 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_MINUTES: int = 15
     REFRESH_TOKEN_DAYS: int = 7
     COOKIE_SECURE: bool = True
+    # Only enable behind a trusted reverse proxy (dev: the Vite proxy); otherwise clients can spoof their IP.
+    TRUST_PROXY_HEADERS: bool = False
+
+    @field_validator("JWT_SECRET")
+    @classmethod
+    def _check_jwt_secret(cls, value: str) -> str:
+        if len(value) < 32 or "change-me" in value:
+            raise ValueError("JWT_SECRET must be at least 32 characters and not a placeholder")
+        return value
+
+    @field_validator("FILE_ENCRYPTION_KEY")
+    @classmethod
+    def _check_encryption_key(cls, value: str) -> str:
+        try:
+            Fernet(value)
+        except Exception:
+            raise ValueError("FILE_ENCRYPTION_KEY must be a valid Fernet key") from None
+        return value
 
 
 @lru_cache
