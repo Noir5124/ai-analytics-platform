@@ -7,8 +7,11 @@ _STRIP_RE = re.compile(r"[\$€£₹,%]")
 
 
 def normalize_name(name: object) -> str:
-    """snake_case: lowercase, non-alphanumerics -> `_`, repeats collapsed, ends stripped."""
-    return re.sub(r"[^a-z0-9]+", "_", str(name).lower()).strip("_")
+    """snake_case: split camelCase, lowercase, non-alphanumerics -> `_`, repeats collapsed, ends stripped."""
+    text = str(name)
+    text = re.sub(r"([A-Z]+)([A-Z][a-z])", lambda m: f"{m.group(1)}_{m.group(2)}", text)
+    text = re.sub(r"([a-z0-9])([A-Z])", lambda m: f"{m.group(1)}_{m.group(2)}", text)
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
 
 def parse_numeric(s: pd.Series) -> pd.Series:
