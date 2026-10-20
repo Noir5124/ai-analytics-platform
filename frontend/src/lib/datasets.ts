@@ -52,6 +52,7 @@ export const NICHES = [
   { id: "finance", label: "Finance", description: "Income, costs, profit and cash flow." },
   { id: "marketing", label: "Marketing", description: "Campaigns, channels, spend and conversion." },
   { id: "healthcare_ops", label: "Healthcare Ops", description: "Patients, stays, diagnoses and capacity." },
+  { id: "supply_chain", label: "Supply Chain / Inventory", description: "Stock levels, suppliers, lead times and stockouts." },
   { id: "other", label: "Other", description: "Any dataset; generic analysis only." },
 ] as const;
 

@@ -23,7 +23,7 @@ def test_yaml_roles_exist_in_roles(niche):
 def test_niche_ids_order():
     assert NICHE_IDS == (
         "sales_retail", "delivery_logistics", "hr_employee",
-        "finance", "marketing", "healthcare_ops", "other",
+        "finance", "marketing", "healthcare_ops", "supply_chain", "other",
     )
 
 

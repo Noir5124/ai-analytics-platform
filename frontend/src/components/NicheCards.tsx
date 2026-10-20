@@ -1,4 +1,4 @@
-import { BarChart3, Briefcase, Check, HeartPulse, Megaphone, Shapes, ShoppingBag, Truck } from "lucide-react";
+import { BarChart3, Boxes, Briefcase, Check, HeartPulse, Megaphone, Shapes, ShoppingBag, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { NICHES } from "../lib/datasets";
@@ -11,6 +11,7 @@ const ICONS: Record<string, LucideIcon> = {
   finance: BarChart3,
   marketing: Megaphone,
   healthcare_ops: HeartPulse,
+  supply_chain: Boxes,
   other: Shapes,
 };
 

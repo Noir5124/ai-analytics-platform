@@ -53,3 +53,12 @@ describe("NicheCards", () => {
     expect(screen.getByText(/Other is used on its own/)).toBeInTheDocument();
   });
 });
+
+describe("NicheCards supply chain", () => {
+  it("shows the supply chain card (8 cards incl. Other) and selects it", () => {
+    render(<Harness />);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(8);
+    fireEvent.click(card(/Supply Chain/));
+    expect(card(/Supply Chain/)).toHaveAttribute("aria-checked", "true");
+  });
+});

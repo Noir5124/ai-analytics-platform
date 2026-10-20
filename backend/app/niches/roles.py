@@ -28,7 +28,7 @@ def _roles() -> dict[str, RoleSpec]:
 
     add("date pickup_date delivery_date ship_date hire_date admission_date discharge_date due_date",
         "datetime", "time")
-    add("delivery_time promised_time delay wait_time", "numeric", "time", non_negative=True)
+    add("delivery_time promised_time delay wait_time lead_time", "numeric", "time", non_negative=True)
     add("revenue price discount salary", "numeric", "money", non_negative=True)
     add("cost", "numeric", "money", non_negative=True, multi=True)
     add("profit margin balance", "numeric", "money")
@@ -41,15 +41,17 @@ def _roles() -> dict[str, RoleSpec]:
     add("age tenure rating satisfaction experience overtime performance_score",
         "numeric", "people", non_negative=True)
     add("gender job_role education department", "categorical", "people")
-    add("vehicle_type carrier weather traffic priority shift status", "categorical", "operations")
+    add("inventory_level reorder_point safety_stock backorder_qty defect_rate", "numeric", "operations",
+        non_negative=True)
+    add("vehicle_type carrier weather traffic priority shift status transport_mode", "categorical", "operations")
     add("impressions clicks conversions leads", "numeric", "marketing", non_negative=True)
     add("channel campaign segment", "categorical", "marketing")
     add("length_of_stay", "numeric", "health", non_negative=True)
     add("diagnosis", "categorical", "health")
     add("order_id customer_id employee_id patient_id driver_id vehicle_id product_id account_id "
-        "doctor_id transaction_id", "id", "identity")
-    add("product category transaction_type payment_method", "categorical", "category")
-    add("late_flag return_flag attrition_flag churn_flag readmitted_flag holiday_flag", "boolean", "flag")
+        "doctor_id transaction_id supplier_id", "id", "identity")
+    add("product category transaction_type payment_method supplier", "categorical", "category")
+    add("late_flag return_flag attrition_flag churn_flag readmitted_flag holiday_flag stockout_flag", "boolean", "flag")
     return roles
 
 

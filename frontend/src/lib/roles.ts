@@ -29,6 +29,7 @@ export const ROLE_GROUPS: RoleGroup[] = [
       { id: "promised_time", label: "Promised time", type: "numeric", multi: false },
       { id: "delay", label: "Delay", type: "numeric", multi: false },
       { id: "wait_time", label: "Wait time", type: "numeric", multi: false },
+      { id: "lead_time", label: "Lead time", type: "numeric", multi: false },
     ],
   },
   {
@@ -98,6 +99,12 @@ export const ROLE_GROUPS: RoleGroup[] = [
       { id: "priority", label: "Priority", type: "categorical", multi: false },
       { id: "shift", label: "Shift", type: "categorical", multi: false },
       { id: "status", label: "Status", type: "categorical", multi: false },
+      { id: "transport_mode", label: "Transport mode", type: "categorical", multi: false },
+      { id: "inventory_level", label: "Inventory level", type: "numeric", multi: false },
+      { id: "reorder_point", label: "Reorder point", type: "numeric", multi: false },
+      { id: "safety_stock", label: "Safety stock", type: "numeric", multi: false },
+      { id: "backorder_qty", label: "Backorder quantity", type: "numeric", multi: false },
+      { id: "defect_rate", label: "Defect rate", type: "numeric", multi: false },
     ],
   },
   {
@@ -135,6 +142,7 @@ export const ROLE_GROUPS: RoleGroup[] = [
       { id: "account_id", label: "Account ID", type: "id", multi: false },
       { id: "doctor_id", label: "Doctor ID", type: "id", multi: false },
       { id: "transaction_id", label: "Transaction ID", type: "id", multi: false },
+      { id: "supplier_id", label: "Supplier ID", type: "id", multi: false },
     ],
   },
   {
@@ -145,6 +153,7 @@ export const ROLE_GROUPS: RoleGroup[] = [
       { id: "category", label: "Category", type: "categorical", multi: false },
       { id: "transaction_type", label: "Transaction type", type: "categorical", multi: false },
       { id: "payment_method", label: "Payment method", type: "categorical", multi: false },
+      { id: "supplier", label: "Supplier", type: "categorical", multi: false },
     ],
   },
   {
@@ -157,6 +166,7 @@ export const ROLE_GROUPS: RoleGroup[] = [
       { id: "churn_flag", label: "Churn flag", type: "boolean", multi: false },
       { id: "readmitted_flag", label: "Readmitted flag", type: "boolean", multi: false },
       { id: "holiday_flag", label: "Holiday flag", type: "boolean", multi: false },
+      { id: "stockout_flag", label: "Stockout flag", type: "boolean", multi: false },
     ],
   },
 ];

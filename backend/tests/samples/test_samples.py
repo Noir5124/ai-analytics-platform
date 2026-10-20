@@ -4,7 +4,7 @@ from app.datasets.reader import read_dataframe
 from app.pipeline.profile import profile_dataframe
 from tests.conftest import sample_path
 
-NICHES = ["sales_retail", "delivery_logistics", "hr_employee", "finance", "marketing", "healthcare_ops"]
+NICHES = ["sales_retail", "delivery_logistics", "hr_employee", "finance", "marketing", "healthcare_ops", "supply_chain"]
 
 
 @pytest.mark.parametrize("niche", NICHES)

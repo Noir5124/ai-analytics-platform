@@ -145,6 +145,31 @@ def healthcare_ops(rng):
     }), ["total_charges", "length_of_stay"]
 
 
+def supply_chain(rng):
+    n = 1400
+    lead = rng.gamma(3, 2.0, n).round().astype(int) + 1
+    qty = rng.integers(10, 500, n)
+    price = rng.choice([3.5, 8.0, 12.9, 24.0, 55.0, 120.0], n)
+    reorder = rng.integers(100, 600, n)
+    inventory = rng.integers(0, 2500, n)
+    return pd.DataFrame({
+        "order_id": _ids("PO", n),
+        "order_date": _dates(rng, n, "2024-01-01"),
+        "supplier_id": _pick(rng, [f"SUP-{i:03d}" for i in range(1, 9)], n),
+        "product_category": _pick(rng, ["Raw Materials", "Packaging", "Electronics", "Apparel", "Chemicals"], n),
+        "warehouse": _pick(rng, ["North DC", "South DC", "East Hub", "West Hub"], n),
+        "transport_mode": _pick(rng, ["Road", "Sea", "Air", "Rail"], n, [0.5, 0.25, 0.15, 0.10]),
+        "quantity": qty,
+        "unit_price": price,
+        "revenue": np.round(qty * price, 2),
+        "lead_time_days": lead,
+        "inventory_level": inventory,
+        "reorder_point": reorder,
+        "stockout": np.where(inventory < reorder * 0.4, "Yes", "No"),
+        "defect_rate": np.round(rng.gamma(2, 0.8, n), 2),
+    }), ["revenue", "inventory_level"]
+
+
 GENERATORS = {
     "sales_retail": sales_retail,
     "delivery_logistics": delivery_logistics,
@@ -152,6 +177,7 @@ GENERATORS = {
     "finance": finance,
     "marketing": marketing,
     "healthcare_ops": healthcare_ops,
+    "supply_chain": supply_chain,
 }
 
 

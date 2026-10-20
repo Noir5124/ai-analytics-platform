@@ -9,7 +9,7 @@ TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 NICHE_IDS: tuple[str, ...] = (
     "sales_retail", "delivery_logistics", "hr_employee",
-    "finance", "marketing", "healthcare_ops", "other",
+    "finance", "marketing", "healthcare_ops", "supply_chain", "other",
 )
 
 NICHE_LABELS: dict[str, str] = {
@@ -19,6 +19,7 @@ NICHE_LABELS: dict[str, str] = {
     "finance": "Finance",
     "marketing": "Marketing",
     "healthcare_ops": "Healthcare Ops",
+    "supply_chain": "Supply Chain / Inventory",
     "other": "Other",
 }
 
@@ -50,17 +51,20 @@ def validate_niches(niches: list[str]) -> None:
 def load_synonyms(niches: list[str]) -> dict[str, list[str]]:
     """Role -> lowercase name patterns, unioned over the selected niches plus the common `other` one.
 
-    When one (normalised) synonym is claimed by different roles, the earliest niche wins and `other` is last.
+    When one (normalised) synonym is claimed by different roles in different niches, the earliest niche wins and
+    `other` is last. Within a single niche a synonym may serve several roles (e.g. `supplier_id` for a
+    categorical `supplier` or an id-typed `supplier_id`); the detected column type picks between them.
     """
     validate_niches(niches)
     order = [n for n in niches if n != "other"] + ["other"]
-    owner: dict[str, str] = {}
+    owner: dict[str, tuple[str, str]] = {}
     merged: dict[str, list[str]] = {}
     for niche in order:
         for role, names in _read(niche).items():
             for name in names:
                 key = normalize_name(name)
-                if owner.setdefault(key, role) == role and name not in merged.setdefault(role, []):
+                claimed_niche, claimed_role = owner.setdefault(key, (niche, role))
+                if (claimed_niche == niche or claimed_role == role) and name not in merged.setdefault(role, []):
                     merged[role].append(name)
     return merged
 
