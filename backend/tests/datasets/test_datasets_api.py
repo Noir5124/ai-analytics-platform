@@ -15,11 +15,13 @@ def auth_headers(client, email):
 
 
 def upload(client, headers, path, niche, name=None):
+    """`niche` is a single id (legacy `niche` field) or a list (repeated `niches` field)."""
     data = path.read_bytes() if hasattr(path, "read_bytes") else path
+    form = {"niches": niche} if isinstance(niche, list) else {"niche": niche}
     return client.post(
         "/api/datasets",
         headers=headers,
-        data={"niche": niche},
+        data=form,
         files={"file": (name or getattr(path, "name", "data.csv"), data, "application/octet-stream")},
     )
 
@@ -182,7 +184,37 @@ def test_oversize_streamed_upload_rejected(client, tmp_data_dir, monkeypatch):
 
 def test_unknown_niche_rejected(client, tmp_data_dir):
     r = upload(client, auth_headers(client, "a@x.com"), sample_path("finance.csv"), "nonsense")
-    assert r.status_code == 400 and r.json()["code"] == "unknown_niche"
+    assert r.status_code == 400 and r.json()["code"] == "invalid_niches"
+
+
+def test_invalid_niches_rejected(client, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    four = ["finance", "marketing", "hr_employee", "sales_retail"]
+    r = upload(client, h, sample_path("finance.csv"), four)
+    assert r.status_code == 400 and r.json()["code"] == "invalid_niches"
+    r = client.post("/api/datasets", headers=h, files={"file": ("a.csv", b"a\n1", "text/csv")})
+    assert r.status_code == 400 and r.json()["code"] == "invalid_niches"
+    assert list(tmp_data_dir.rglob("*.bin")) == []
+
+
+def test_legacy_single_niche_field_accepted(client, tmp_data_dir):
+    r = upload(client, auth_headers(client, "a@x.com"), sample_path("finance.csv"), "finance")
+    assert r.status_code == 201 and r.json()["niches"] == ["finance"] and "niche" not in r.json()
+
+
+_FINANCE_ONLY_CSV = b"trip_id,ebitda\n" + b"".join(f"T{i},{i * 10.5}\n".encode() for i in range(40))
+
+
+def test_upload_multiple_niches(client, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    solo = upload(client, h, _FINANCE_ONLY_CSV, ["delivery_logistics"], name="m.csv").json()
+    assert solo["profile"]["columns"]["ebitda"]["role"] != "profit"
+    r = upload(client, h, _FINANCE_ONLY_CSV, ["delivery_logistics", "finance"], name="m.csv")
+    assert r.status_code == 201
+    body = r.json()
+    assert body["niches"] == ["delivery_logistics", "finance"]
+    assert body["profile"]["columns"]["ebitda"]["role"] == "profit"
+    assert client.get(f"/api/datasets/{body['id']}", headers=h).json()["niches"] == ["delivery_logistics", "finance"]
 
 
 def test_bad_extension_and_content_rejected(client, tmp_data_dir):
@@ -255,3 +287,51 @@ def test_role_type_mismatch_rejected(client, db, tmp_data_dir):
         "column": "region", "role": "revenue", "expected_type": "numeric", "actual_type": "categorical",
     }
     assert db.get(DatasetProfile, uuid.UUID(ds["id"])).role_overrides == {}
+
+
+def test_multi_role_override_keeps_other_holders(client, db, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    ds = _sample(client, h).json()
+    roles = _roles_of(ds)
+    holder = next(n for n, r in roles.items() if r == "cost")
+    third = next(n for n, c in ds["profile"]["columns"].items() if c["type"] == "numeric" and c["role"] != "cost")
+    url = f"/api/datasets/{ds['id']}/roles"
+    # make a second cost holder first, then a third
+    second = next(
+        n for n, c in ds["profile"]["columns"].items() if c["type"] == "numeric" and c["role"] != "cost" and n != third
+    )
+    for col in (second, third):
+        r = client.patch(url, headers=h, json={"overrides": {col: "cost"}})
+        assert r.status_code == 200
+    after = _roles_of(r.json())
+    assert after[holder] == "cost" and after[second] == "cost" and after[third] == "cost"
+    assert list(after.values()).count("cost") == 3
+    assert holder not in db.get(DatasetProfile, uuid.UUID(ds["id"])).role_overrides
+
+
+def test_effective_usage_follows_override(client, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    ds = _sample(client, h).json()
+    col = "revenue"
+    assert ds["profile"]["columns"][col]["usage"] == "kpi_role"
+    r = client.patch(f"/api/datasets/{ds['id']}/roles", headers=h, json={"overrides": {col: None}})
+    assert r.json()["profile"]["columns"][col]["usage"] == "measure"
+    got = client.get(f"/api/datasets/{ds['id']}", headers=h).json()
+    assert got["profile"]["columns"][col]["usage"] == "measure"
+
+
+def test_effective_usage_for_legacy_profile_without_usage(db):
+    from app.datasets.models import effective_columns
+
+    legacy = DatasetProfile(
+        dataset_id=uuid.uuid4(),
+        columns={
+            "a": {"type": "numeric", "role": "revenue", "confidence": 0.9},
+            "b": {"type": "categorical", "role": None, "confidence": 0.0},
+            "c": {"type": "id", "role": None, "confidence": 0.0},
+        },
+        role_overrides={"b": "city"},
+        capabilities={},
+    )
+    usage = {n: c["usage"] for n, c in effective_columns(legacy).items()}
+    assert usage == {"a": "kpi_role", "b": "kpi_role", "c": "excluded"}

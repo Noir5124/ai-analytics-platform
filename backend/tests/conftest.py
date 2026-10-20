@@ -22,6 +22,7 @@ SAMPLES_DIR = Path(os.environ.get("SAMPLES_DIR", "/samples"))
 @pytest.fixture(scope="session")
 def test_engine():
     engine = create_engine(get_settings().TEST_DATABASE_URL)
+    Base.metadata.drop_all(engine)  # a persistent test DB may hold a stale schema from an older model
     Base.metadata.create_all(engine)
     yield engine
     engine.dispose()

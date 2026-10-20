@@ -2,10 +2,11 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
+from app.pipeline.usage import column_usage
 
 
 def utcnow() -> datetime:
@@ -22,7 +23,7 @@ class Dataset(Base):
     original_name: Mapped[str] = mapped_column(String(255), nullable=False)
     stored_path: Mapped[str] = mapped_column(String(512), nullable=False)
     cleaned_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    niche: Mapped[str] = mapped_column(String(50), nullable=False)
+    niches: Mapped[list[str]] = mapped_column(ARRAY(String(50)), nullable=False)
     row_count: Mapped[int] = mapped_column(Integer, nullable=False)
     col_count: Mapped[int] = mapped_column(Integer, nullable=False)
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -46,9 +47,11 @@ def effective_columns(profile: DatasetProfile) -> dict:
     result = {}
     for name, info in profile.columns.items():
         overrides = profile.role_overrides or {}
-        result[name] = (
+        col = (
             {**info, "role": overrides[name], "confidence": 1.0, "source": "user"}
             if name in overrides
             else dict(info)
         )
+        col["usage"] = column_usage(col["type"], col["role"])  # derived, so profiles stored without it still work
+        result[name] = col
     return result

@@ -14,7 +14,7 @@ from app.datasets.reader import read_dataframe
 from app.datasets.schemas import DatasetOut, PreviewOut, ProfileOut
 from app.datasets.storage import delete_stored, load_decrypted, store_encrypted
 from app.datasets.validation import sanitize_filename, validate_upload
-from app.niches.registry import NICHE_IDS
+from app.niches.registry import validate_niches
 from app.niches.roles import ROLES
 from app.pipeline.capabilities import compute_capabilities
 from app.pipeline.profile import profile_dataframe
@@ -55,14 +55,13 @@ def _load_raw(ds: Dataset) -> bytes:
 
 
 def create_dataset(
-    db: Session, owner_id: uuid.UUID, filename: str, raw: bytes, niche: str, ip: str | None
+    db: Session, owner_id: uuid.UUID, filename: str, raw: bytes, niches: list[str], ip: str | None
 ) -> DatasetOut:
-    if niche not in NICHE_IDS:
-        raise AppError("unknown_niche", f"Unknown niche: {niche}", 400)
+    validate_niches(niches)
     name = sanitize_filename(filename)
     kind = validate_upload(name, raw[:8192], len(raw))
     df = read_dataframe(raw, kind)
-    profile_data = profile_dataframe(df, [niche])
+    profile_data = profile_dataframe(df, niches)
 
     stored_path = store_encrypted(owner_id, raw)
     try:
@@ -70,7 +69,7 @@ def create_dataset(
             owner_id=owner_id,
             original_name=name,
             stored_path=stored_path,
-            niche=niche,
+            niches=list(niches),
             row_count=profile_data["row_count"],
             col_count=profile_data["col_count"],
             size_bytes=len(raw),
@@ -139,7 +138,9 @@ def update_roles(
         merged[column] = role
         if role is None:
             continue
-        # A role maps to one column: whichever other column holds it now is explicitly unmapped.
+        if ROLES[role].multi:
+            continue
+        # A single-column role maps to one column: whichever other column holds it now is explicitly unmapped.
         for other, info in profile.columns.items():
             if other != column and merged.get(other, info["role"]) == role:
                 merged[other] = None

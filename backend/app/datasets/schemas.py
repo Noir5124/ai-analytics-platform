@@ -14,7 +14,7 @@ class DatasetOut(BaseModel):
 
     id: uuid.UUID
     original_name: str
-    niche: str
+    niches: list[str]
     row_count: int
     col_count: int
     size_bytes: int

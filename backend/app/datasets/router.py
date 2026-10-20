@@ -9,6 +9,7 @@ from app.core.db import get_db
 from app.core.errors import AppError
 from app.datasets import service
 from app.datasets.schemas import DatasetOut, PreviewOut, RolesIn
+from app.niches.registry import validate_niches
 
 router = APIRouter(prefix="/api/datasets", tags=["datasets"])
 
@@ -37,13 +38,16 @@ async def _read_limited(file: UploadFile) -> bytes:
 async def upload(
     request: Request,
     file: UploadFile = File(...),
-    niche: str = Form(...),
+    niches: list[str] = Form(default=[]),
+    niche: str | None = Form(default=None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    selected = niches or ([niche] if niche else [])  # legacy clients send a single `niche`
+    validate_niches(selected)
     raw = await _read_limited(file)
     return await run_in_threadpool(
-        service.create_dataset, db, user.id, file.filename or "upload", raw, niche, _ip(request)
+        service.create_dataset, db, user.id, file.filename or "upload", raw, selected, _ip(request)
     )
 
 
