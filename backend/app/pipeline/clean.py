@@ -97,6 +97,12 @@ _COERCERS = {
 }
 
 
+def coerce_series(s: pd.Series, type_: str) -> tuple[pd.Series, int, int]:
+    """(coerced series, values that changed representation, values that could not be parsed) for one column."""
+    entry = _COERCERS.get(type_)
+    return entry[1](s) if entry else (s, 0, 0)
+
+
 def coerce_types(df: pd.DataFrame, columns: dict) -> tuple[pd.DataFrame, dict[str, int], list[dict]]:
     """Type coercion only. Returns a new frame, {column: values that could not be parsed}, coerce_type actions."""
     series: dict[str, pd.Series] = {}
