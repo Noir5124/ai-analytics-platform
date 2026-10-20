@@ -7,10 +7,9 @@ from app.pipeline.clean import (
     blank_to_nan,
     coerce_series,
     coerce_types,
-    iqr_outlier_mask,
     is_excluded,
     is_text_like,
-    outlier_eligible,
+    outlier_mask,
 )
 from app.pipeline.stages import StageContext, StageResult
 from app.pipeline.variants import variant_row_count
@@ -42,7 +41,8 @@ def _role_violations(values: pd.Series, role: str | None) -> pd.Series:
     return bad
 
 
-def _column_stats(s: pd.Series, info: dict, unparsed: int, max_date: pd.Timestamp) -> dict:
+def _column_stats(s: pd.Series, info: dict, unparsed: int, max_date: pd.Timestamp,
+                  outlier_flag: pd.Series | None = None) -> dict:
     """Counts for one column. `unparsed` cells are NaN in a coerced view but were present (and invalid) in the raw data."""
     kind = info["type"]
     missing = max(int(s.isna().sum()) - unparsed, 0)
@@ -54,9 +54,10 @@ def _column_stats(s: pd.Series, info: dict, unparsed: int, max_date: pd.Timestam
         stats["invalid"] += failed
         if kind == "numeric":
             stats["invalid"] += int(_role_violations(values, info.get("role")).sum())
-            if outlier_eligible(info):
-                mask = iqr_outlier_mask(values)
-                stats["outliers"] = 0 if mask is None else int(mask.sum())
+            # a cleaned frame carries cleaning's own flags (computed from pre-imputation values); recomputing
+            # on imputed data would collapse the IQR
+            mask = outlier_flag if outlier_flag is not None else outlier_mask(values, info)
+            stats["outliers"] = 0 if mask is None else int(mask.sum())
         elif kind == "datetime":
             present = values.dropna()
             stats["dates"] = len(present)
@@ -67,14 +68,21 @@ def _column_stats(s: pd.Series, info: dict, unparsed: int, max_date: pd.Timestam
     return stats
 
 
-def quality_scores(df: pd.DataFrame, columns: dict, unparsed: dict[str, int] | None = None) -> dict:
+def quality_scores(df: pd.DataFrame, columns: dict, unparsed: dict[str, int] | None = None,
+                   cleaned: bool = False) -> dict:
     """Score `df`. Only columns in `columns` that are not ids/text are scored, so columns added by cleaning
     (flags) and columns it dropped never count. `unparsed` is {column: values that failed coercion in a coerced view}."""
     unparsed = unparsed or {}
     rows = len(df)
     max_date = pd.Timestamp.today().normalize() + pd.DateOffset(days=1)
     scored = [c for c in df.columns if c in columns and not is_excluded(columns[c])]
-    stats = {c: _column_stats(df[c], columns[c], unparsed.get(c, 0), max_date) for c in scored}
+    def flag_for(c: str) -> pd.Series | None:
+        if not cleaned:
+            return None
+        flag = df.get(f"is_outlier_{c}")
+        return flag if flag is not None else pd.Series(False, index=df.index)
+
+    stats = {c: _column_stats(df[c], columns[c], unparsed.get(c, 0), max_date, flag_for(c)) for c in scored}
 
     def total(key: str) -> int:
         return sum(s[key] for s in stats.values())
@@ -116,6 +124,6 @@ def quality_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     if "cleaning" in ctx.warnings_from:
         return StageResult(payload={"before": before, "after": None, "delta": None},
                            warnings=[CLEANING_FAILED_WARNING])
-    after = quality_scores(df, ctx.columns)
+    after = quality_scores(df, ctx.columns, cleaned=True)
     delta = None if after["overall"] is None or before["overall"] is None else round(after["overall"] - before["overall"], 1)
     return StageResult(payload={"before": before, "after": after, "delta": delta})

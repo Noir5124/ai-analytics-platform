@@ -152,9 +152,33 @@ def test_issue_severity_bands():
 
 
 def test_outlier_issue_reported():
-    df = pd.DataFrame({"v": [10.0, 11, 12, 10, 11, 12, 10, 11, 12, 500]})
+    df = pd.DataFrame({"v": [float(x) for x in range(100, 120)] + [5000.0]})
     res = quality_scores(df, {"v": col("numeric")})
     assert issues_for(res, "v", "outliers")[0]["count"] == 1
+
+
+def test_rating_scale_no_outlier_issue():
+    r = pd.Series([float(i % 5 + 1) for i in range(100)])
+    r[:18] = float("nan")
+    for role in (None, "rating"):
+        res = quality_scores(pd.DataFrame({"r": r}), {"r": col("numeric", role)})
+        assert not issues_for(res, "r", "outliers")
+
+
+def test_after_scores_use_cleaning_flags_not_imputed_iqr():
+    import numpy as np
+    rng = np.random.default_rng(1)
+    v = pd.Series(rng.normal(100, 10, 200).round(2))
+    v.iloc[3] = 2000.0
+    v[rng.choice(np.arange(10, 200), 60, replace=False)] = np.nan
+    df = pd.DataFrame({"v": v, "_rid": range(200)})
+    columns = {"v": col("numeric"), "_rid": col("id")}
+    ctx = _ctx(columns, raw=df)
+    cleaned = cleaning_stage(df.copy(), ctx)
+    after = quality_stage(cleaned.df, ctx).payload["after"]
+    flagged = cleaned.df["is_outlier_v"]
+    assert bool(flagged.iloc[3])
+    assert issues_for(after, "v", "outliers")[0]["count"] == int(flagged.sum())
 
 
 def _dirty():

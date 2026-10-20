@@ -116,11 +116,35 @@ def test_excluded_columns_untouched():
 
 
 def test_outliers_flagged_not_removed():
-    df = pd.DataFrame({"v": [10.0, 11, 12, 10, 11, 12, 10, 11, 12, 500]})
+    df = pd.DataFrame({"v": [float(x) for x in range(100, 120)] + [5000.0]})  # > 10 distinct: a measurement, not a scale
     out, actions = clean_unique(df, {"v": col("numeric")})
-    assert len(out) == 10
+    assert len(out) == 21
     assert out["is_outlier_v"].sum() == 1 and bool(out["is_outlier_v"].iloc[-1])
     assert actions_for(actions, "flag_outliers", "v")[0]["rows_affected"] == 1
+
+
+def test_rating_scale_with_missing_not_flagged():
+    vals = [float(i % 5 + 1) for i in range(100)]
+    df = pd.DataFrame({"r": vals})
+    df.loc[df.index % 100 < 18, "r"] = np.nan  # 18% missing
+    for role in (None, "rating"):
+        out, actions = clean_unique(df, {"r": col("numeric", role)})
+        assert not actions_for(actions, "flag_outliers")
+        assert "is_outlier_r" not in out.columns
+
+
+def test_continuous_with_many_missing_flags_only_true_extremes():
+    rng = np.random.default_rng(0)
+    vals = pd.Series(rng.normal(100, 10, 200).round(2))
+    vals.iloc[[5, 6]] = [1000.0, -900.0]  # true extremes
+    missing = pd.Series(False, index=vals.index)
+    missing.iloc[rng.choice(np.arange(10, 200), 60, replace=False)] = True  # 30% missing
+    df = pd.DataFrame({"v": vals.mask(missing)})
+    out, actions = clean_unique(df, {"v": col("numeric")})
+    flagged = out["is_outlier_v"]
+    assert set(out.index[flagged]) == {5, 6}
+    assert not (flagged & missing).any()
+    assert actions_for(actions, "flag_outliers", "v")[0]["rows_affected"] == 2
 
 
 def test_no_outlier_column_when_none():

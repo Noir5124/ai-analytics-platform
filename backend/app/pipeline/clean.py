@@ -11,7 +11,8 @@ MISSING_FLAG_PCT = 5.0  # below: impute silently; from here: impute and add a `<
 MISSING_DROP_PCT = 40.0  # above: the column is dropped
 _IQR_FACTOR = 1.5
 _EXCLUDED_TYPES = {"id", "text"}
-_NO_OUTLIER_ROLES = {"latitude", "longitude"}
+_NO_OUTLIER_ROLES = {"latitude", "longitude", "rating", "satisfaction", "performance_score"}
+_MAX_ORDINAL_DISTINCT = 10  # numeric columns with this few distinct values are scales/codes, not measurements
 _TRUE_VALUES = ["true", "yes", "y", "1"]
 _FALSE_VALUES = ["false", "no", "n", "0"]
 _NON_PLAIN_NUMBER = r"[^0-9.+\-eE]"
@@ -167,16 +168,21 @@ def _normalize_categories(s: pd.Series) -> tuple[pd.Series, int]:
 
 # ---------------------------------------------------------------- outliers
 
-def iqr_outlier_mask(s: pd.Series) -> pd.Series | None:
-    """Boolean mask of values beyond 1.5x IQR fences; None for non-numeric or binary-like columns."""
-    if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
+def outlier_mask(s: pd.Series, info: dict | None, imputed: pd.Series | None = None) -> pd.Series | None:
+    """Boolean mask of values beyond 1.5x IQR fences, or None when IQR flagging does not apply.
+
+    Fences come only from cells that were present before imputation (`imputed` marks filled cells), and imputed
+    cells are never flagged. Skipped: non-numeric, ids/text, latitude/longitude, rating-like roles, and
+    low-cardinality (ordinal / binary) columns."""
+    if not outlier_eligible(info) or not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
         return None
-    values = s.dropna()
-    if values.nunique() <= 2:
+    observed = s.notna() if imputed is None else s.notna() & ~imputed
+    values = s[observed]
+    if values.nunique() <= _MAX_ORDINAL_DISTINCT:
         return None
     q1, q3 = values.quantile(0.25), values.quantile(0.75)
     iqr = q3 - q1
-    return ((s < q1 - _IQR_FACTOR * iqr) | (s > q3 + _IQR_FACTOR * iqr)).fillna(False)
+    return (((s < q1 - _IQR_FACTOR * iqr) | (s > q3 + _IQR_FACTOR * iqr)) & observed).fillna(False)
 
 
 def outlier_eligible(info: dict | None) -> bool:
@@ -196,8 +202,9 @@ def _unique_name(base: str, taken: set[str]) -> str:
 
 def _handle_missing(
     work: pd.DataFrame, columns: dict, unparsed: dict[str, int], actions: list[dict]
-) -> tuple[pd.DataFrame, dict[str, pd.Series], list[str]]:
+) -> tuple[pd.DataFrame, dict[str, pd.Series], list[str], dict[str, pd.Series]]:
     flags: dict[str, pd.Series] = {}
+    imputed: dict[str, pd.Series] = {}  # column -> mask of cells filled by imputation
     dropped: list[str] = []
     taken = set(work.columns)
     rows = len(work)
@@ -228,6 +235,7 @@ def _handle_missing(
             flag_note = (flag_name,)
         else:
             flag_note = None
+        imputed[name] = s.isna()
         if info["type"] == "numeric":
             work[name] = s.fillna(s.median())
             actions.append(_action("impute_median", name, missing, f"Filled {pct:.1f}% missing values with the median"))
@@ -236,7 +244,7 @@ def _handle_missing(
             actions.append(_action("impute_mode", name, missing, f"Filled {pct:.1f}% missing values with the most common value"))
         if flag_note:
             actions.append(_action("add_missing_flag", name, missing, f"Added column {flag_note[0]} marking imputed rows"))
-    return work.drop(columns=dropped), flags, dropped
+    return work.drop(columns=dropped), flags, dropped, imputed
 
 
 def clean_dataframe(df: pd.DataFrame, columns: dict) -> tuple[pd.DataFrame, list[dict]]:
@@ -265,13 +273,11 @@ def clean_dataframe(df: pd.DataFrame, columns: dict) -> tuple[pd.DataFrame, list
     if removed:
         actions.append(_action("drop_duplicates", None, removed, "Removed exact duplicate rows"))
 
-    work, extra, dropped = _handle_missing(work, columns, unparsed, actions)  # 5. missing values
+    work, extra, dropped, imputed = _handle_missing(work, columns, unparsed, actions)  # 5. missing values
 
     taken = set(work.columns) | set(extra)  # 6. flag_outliers
     for name in work.columns:
-        if not outlier_eligible(columns.get(name)):
-            continue
-        mask = iqr_outlier_mask(work[name])
+        mask = outlier_mask(work[name], columns.get(name), imputed.get(name))
         if mask is None or not mask.any():
             continue
         flag_name = _unique_name(f"is_outlier_{name}", taken)
