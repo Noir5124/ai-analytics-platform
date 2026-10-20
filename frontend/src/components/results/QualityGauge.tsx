@@ -56,7 +56,7 @@ export function QualityGauge({ score, delta, caption }: Props) {
           <RadialBar dataKey="value" cornerRadius={8} fill={chartColor("primary")} background={{ fill: chartColor("frost") }} />
         </RadialBarChart>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-4xl font-semibold tabular-nums text-primary-900">{shown}</span>
+          <span className="text-3xl font-semibold tabular-nums text-primary-900">{shown}</span>
           <span className="max-w-[110px] text-center text-xs text-muted-700">{caption ?? "out of 100"}</span>
         </div>
       </div>

@@ -44,7 +44,7 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
   await expect(page).toHaveURL(/\/runs\/[^/]+$/);
 
   const panel = page.getByRole("tabpanel");
-  await expect(panel.getByRole("img", { name: /Data quality score \d+ out of 100/ })).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByRole("img", { name: /Data quality score \d+\.\d out of 100/ })).toBeVisible({ timeout: 60_000 });
   await expect(panel.getByText("Duplicates removed")).toBeVisible();
 
   await page.getByRole("tab", { name: "Data Quality" }).click();
