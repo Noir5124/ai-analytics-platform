@@ -1,11 +1,17 @@
 import csv
 import io
 import warnings
+import zipfile
 
 import pandas as pd
 from charset_normalizer import from_bytes
 
 from app.core.errors import AppError
+
+# openpyxl warns on workbooks without a default style; harmless, and catch_warnings() is not thread-safe.
+warnings.filterwarnings("ignore", message="Workbook contains no default style", category=UserWarning)
+
+MAX_XLSX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024  # guards against decompression bombs
 
 _DELIMITERS = ",;\t|"
 _SNIFF_BYTES = 64 * 1024
@@ -67,7 +73,15 @@ def _reject_extra_fields(text: str, delimiter: str, width: int) -> None:
             raise ValueError("row has more fields than the header")
 
 
+def _check_xlsx_size(raw: bytes) -> None:
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        if sum(info.file_size for info in archive.infolist()) > MAX_XLSX_UNCOMPRESSED_BYTES:
+            raise ValueError("workbook is too large when uncompressed")
+
+
 def _read_excel(raw: bytes, kind: str) -> pd.DataFrame:
+    if kind == "xlsx":
+        _check_xlsx_size(raw)
     engine = "openpyxl" if kind == "xlsx" else "xlrd"
     sheets = pd.read_excel(io.BytesIO(raw), sheet_name=None, engine=engine, header=None)
     for df in sheets.values():
@@ -81,9 +95,7 @@ def _read_excel(raw: bytes, kind: str) -> pd.DataFrame:
 
 def read_dataframe(raw: bytes, kind: str) -> pd.DataFrame:
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            df = _read_csv(raw) if kind == "csv" else _read_excel(raw, kind)
+        df = _read_csv(raw) if kind == "csv" else _read_excel(raw, kind)
     except pd.errors.EmptyDataError:
         raise AppError("empty_dataset", "The file contains no data.", 400) from None
     except Exception:

@@ -62,3 +62,30 @@ def test_profile_shape_and_json_serialisable():
 def test_sample_values_capped_at_five():
     df = pd.DataFrame({"x": [f"v{i}" for i in range(30)]})
     assert len(profile_dataframe(df, "other")["columns"]["x"]["sample_values"]) == 5
+
+
+def test_repeating_integer_foreign_key_is_id_and_mapped():
+    import random
+
+    rng = random.Random(1)
+    df = pd.DataFrame({"customer_id": [rng.randrange(1000, 1120) for _ in range(500)]})
+    assert df["customer_id"].nunique() > 100
+    assert infer_column_type(df["customer_id"]) == "id"
+    profile = profile_dataframe(df, "sales_retail")
+    assert profile["columns"]["customer_id"]["role"] == "customer_id"
+    assert profile["capabilities"]["has_numeric_target"] is False
+
+
+def test_repeating_code_strings_with_id_name_are_ids():
+    s = pd.Series([f"C{i % 40:03d}" for i in range(500)], name="client_code")
+    assert infer_column_type(s) == "id"
+
+
+def test_low_cardinality_code_column_stays_categorical():
+    s = pd.Series(["A", "B", "C"] * 100, name="discount_code")
+    assert infer_column_type(s) == "categorical"
+
+
+def test_decimal_values_in_id_named_column_are_numeric():
+    s = pd.Series([i / 7 for i in range(300)] * 2, name="score_no")
+    assert infer_column_type(s) == "numeric"

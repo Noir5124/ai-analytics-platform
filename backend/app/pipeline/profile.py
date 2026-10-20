@@ -1,5 +1,4 @@
 import re
-import warnings
 
 import pandas as pd
 
@@ -11,14 +10,22 @@ from app.pipeline.roles import detect_roles
 _BOOLEAN_VALUES = {"true", "false", "yes", "no", "0", "1", "y", "n"}
 _PARSE_THRESHOLD = 0.95
 _ID_NAME_RE = re.compile(r"(^|_)(id|code|number|no)$")
+_ID_MIN_DISTINCT_RATIO = 0.05
+_ID_MIN_DISTINCT_COUNT = 20
+
+
+def _looks_like_identifier(non_null: pd.Series) -> bool:
+    """Integer-like numbers or whitespace-free code strings (not decimals or free text)."""
+    parsed = parse_numeric(non_null)
+    if parsed.notna().mean() >= _PARSE_THRESHOLD:
+        return bool((parsed.dropna() % 1 == 0).all())
+    return not non_null.astype(str).str.contains(r"\s", regex=True).any()
 
 
 def _parses_as_datetime(non_null: pd.Series) -> bool:
     if pd.api.types.is_datetime64_any_dtype(non_null):
         return True
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        parsed = pd.to_datetime(non_null.astype(str).str.strip(), errors="coerce", format="mixed")
+    parsed = pd.to_datetime(non_null.astype(str).str.strip(), errors="coerce", format="mixed")
     return parsed.notna().mean() >= _PARSE_THRESHOLD
 
 
@@ -33,8 +40,15 @@ def infer_column_type(s: pd.Series) -> str:
     n = len(non_null)
     unique_count = non_null.nunique()
     unique_ratio = unique_count / n
-    if unique_ratio >= 0.95 and _ID_NAME_RE.search(normalize_name(s.name)):
-        return "id"
+    if _ID_NAME_RE.search(normalize_name(s.name)):
+        # Foreign keys repeat, so a name like customer_id is an id even when far from unique.
+        if unique_ratio >= 0.95:
+            return "id"
+        if (
+            (unique_ratio > _ID_MIN_DISTINCT_RATIO or unique_count >= _ID_MIN_DISTINCT_COUNT)
+            and _looks_like_identifier(non_null)
+        ):
+            return "id"
 
     if parse_numeric(non_null).notna().mean() >= _PARSE_THRESHOLD:
         return "numeric"

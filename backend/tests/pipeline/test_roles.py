@@ -86,3 +86,12 @@ def test_integer_customer_id_maps_to_role():
     assert t == "id"
     r = detect_roles(df, {"customer_id": t}, load_synonyms("sales_retail"))
     assert r["customer_id"]["role"] == "customer_id"
+
+
+def test_generic_fragment_names_never_get_confident_roles():
+    df = pd.DataFrame({"total": [1, 2], "net": [1, 2], "unit": [1, 2], "store": ["a", "b"]})
+    types = {"total": "numeric", "net": "numeric", "unit": "numeric", "store": "categorical"}
+    r = detect_roles(df, types, load_synonyms("sales_retail"))
+    for column in df:
+        assert r[column]["role"] is None
+        assert r[column]["confidence"] < 0.6

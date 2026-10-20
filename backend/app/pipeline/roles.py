@@ -5,6 +5,8 @@ from app.pipeline.parsing import normalize_name, parse_numeric
 
 ROLE_THRESHOLD = 0.6
 _MIN_FRAGMENT_LEN = 3  # a column name only "is contained in" a synonym if it is this long
+_FORWARD_SCORE = 0.7  # synonym tokens appear inside the column name
+_REVERSE_SCORE = 0.45  # column name is merely a fragment of a synonym: a weak hint, never confident alone
 
 
 def _contains_tokens(haystack: list[str], needle: list[str]) -> bool:
@@ -19,10 +21,10 @@ def _name_score(column: str, synonyms: list[str]) -> float:
         if column == syn:
             return 0.9
         syn_tokens = syn.split("_")
-        if _contains_tokens(tokens, syn_tokens) or (
-            len(column) >= _MIN_FRAGMENT_LEN and _contains_tokens(syn_tokens, tokens)
-        ):
-            best = 0.7
+        if _contains_tokens(tokens, syn_tokens):
+            best = max(best, _FORWARD_SCORE)
+        elif len(column) >= _MIN_FRAGMENT_LEN and _contains_tokens(syn_tokens, tokens):
+            best = max(best, _REVERSE_SCORE)
     return best
 
 

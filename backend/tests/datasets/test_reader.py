@@ -45,3 +45,24 @@ def test_no_warnings_on_utf8_csv():
         warnings.simplefilter("error")
         df = read_dataframe(b"a,b\n1,x\n2,y\n", "csv")
     assert len(df) == 2
+
+
+def test_xlsx_decompression_bomb_rejected(monkeypatch):
+    import io
+    import zipfile
+
+    from app.datasets import reader
+
+    monkeypatch.setattr(reader, "MAX_XLSX_UNCOMPRESSED_BYTES", 1000)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/worksheets/sheet1.xml", b"0" * 100_000)  # tiny once compressed
+    assert len(buffer.getvalue()) < 1000
+    assert_app_error(lambda: read_dataframe(buffer.getvalue(), "xlsx"), "parse_error")
+
+
+def test_normal_xlsx_under_cap_still_reads(monkeypatch):
+    from app.datasets import reader
+
+    assert reader.MAX_XLSX_UNCOMPRESSED_BYTES == 500 * 1024 * 1024
+    assert len(read_dataframe(fixture_bytes("tiny.xlsx"), "xlsx")) > 0
