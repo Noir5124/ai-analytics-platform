@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.audit import models as _audit_models  # noqa: F401
 from app.auth import models as _auth_models  # noqa: F401
 from app.datasets import models as _dataset_models  # noqa: F401
+from app.runs import models as _run_models  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base, get_db
 from app.core.errors import AppError
@@ -56,7 +57,7 @@ def db(test_engine):
 
 @pytest.fixture
 def app(db):
-    application = create_app()
+    application = create_app(use_lifespan=False)  # startup recovery must never touch the real database in tests
     application.dependency_overrides[get_db] = lambda: db
     return application
 
@@ -150,3 +151,20 @@ def synth_frame_from_names(names: list[str], rows: int = 300, seed: int = 0):
         else:
             data[name] = rng.uniform(0.5, 100, rows).round(2)
     return pd.DataFrame(data)
+
+
+@pytest.fixture
+def run_session_factory(db):
+    """Sessions for the executor that share the test connection (and so its rollback)."""
+    connection = db.get_bind()
+    return lambda: Session(bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False)
+
+
+@pytest.fixture
+def inline_runs(monkeypatch, run_session_factory):
+    """Run submitted runs synchronously instead of on the thread pool."""
+    from app.runs import executor, service
+
+    monkeypatch.setattr(
+        service.executor, "submit_run", lambda run_id: executor.execute_run(run_id, run_session_factory)
+    )

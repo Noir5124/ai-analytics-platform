@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
@@ -9,11 +11,20 @@ from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.middleware import SecurityHeadersMiddleware, UploadSizeLimitMiddleware
 from app.core.ratelimit import limiter, rate_limit_handler
+from app.runs import executor
+from app.runs.router import router as runs_router
 
 
-def create_app() -> FastAPI:
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    executor.recover_interrupted_runs()
+    yield
+    executor.shutdown()
+
+
+def create_app(use_lifespan: bool = True) -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="AI Analytics Platform")
+    app = FastAPI(title="AI Analytics Platform", lifespan=lifespan if use_lifespan else None)
     app.add_middleware(UploadSizeLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(
@@ -31,6 +42,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
     app.include_router(auth_router)
     app.include_router(datasets_router)
+    app.include_router(runs_router)
 
     @app.get("/api/health")
     def health() -> dict:

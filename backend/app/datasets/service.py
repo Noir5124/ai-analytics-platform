@@ -18,6 +18,7 @@ from app.niches.registry import validate_niches
 from app.niches.roles import ROLES
 from app.pipeline.capabilities import compute_capabilities
 from app.pipeline.profile import profile_dataframe
+from app.runs.models import AnalysisRun
 
 PREVIEW_ROWS = 20
 
@@ -154,9 +155,13 @@ def _stored_paths(ds: Dataset) -> list[str]:
     return [p for p in (ds.stored_path, ds.cleaned_path) if p]
 
 
+def _run_paths(db: Session, *where) -> list[str]:
+    return list(db.scalars(select(AnalysisRun.cleaned_path).where(AnalysisRun.cleaned_path.is_not(None), *where)))
+
+
 def delete_dataset(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID, ip: str | None) -> None:
     ds = get_owned(db, owner_id, dataset_id)
-    paths = _stored_paths(ds)
+    paths = _stored_paths(ds) + _run_paths(db, AnalysisRun.dataset_id == ds.id)
     db.delete(ds)  # profile goes via ON DELETE CASCADE
     record_audit(db, actions.DELETE, owner_id, ip, {"dataset_id": str(dataset_id)})
     db.commit()
@@ -166,7 +171,7 @@ def delete_dataset(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID, ip: 
 
 def delete_all(db: Session, owner_id: uuid.UUID, ip: str | None) -> None:
     datasets = db.scalars(select(Dataset).where(Dataset.owner_id == owner_id)).all()
-    paths = [p for ds in datasets for p in _stored_paths(ds)]
+    paths = [p for ds in datasets for p in _stored_paths(ds)] + _run_paths(db, AnalysisRun.owner_id == owner_id)
     db.execute(delete(Dataset).where(Dataset.owner_id == owner_id))
     record_audit(db, actions.DELETE_ALL, owner_id, ip, {"count": len(datasets)})
     db.commit()

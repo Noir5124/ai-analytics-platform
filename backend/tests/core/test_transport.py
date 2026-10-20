@@ -35,7 +35,7 @@ def test_invalid_encryption_key_rejected(key):
 @pytest.fixture
 def proxied_client(db, monkeypatch):
     monkeypatch.setattr(get_settings(), "TRUST_PROXY_HEADERS", True)
-    app = create_app()
+    app = create_app(use_lifespan=False)
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app, base_url="https://testserver") as c:
         yield c
@@ -65,7 +65,7 @@ def test_forwarded_ip_recorded_in_audit(proxied_client, db):
 
 def test_forwarded_header_ignored_when_not_trusted(db, monkeypatch):
     monkeypatch.setattr(get_settings(), "TRUST_PROXY_HEADERS", False)
-    app = create_app()
+    app = create_app(use_lifespan=False)
     app.dependency_overrides[get_db] = lambda: db
     client = TestClient(app, base_url="https://testserver")
     for _ in range(5):

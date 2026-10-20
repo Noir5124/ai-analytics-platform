@@ -1,0 +1,143 @@
+import logging
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
+
+import pandas as pd
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
+
+from app.core.config import get_settings
+from app.core.db import SessionLocal
+from app.core.errors import AppError
+from app.datasets.models import Dataset, DatasetProfile, effective_columns
+from app.datasets.reader import read_dataframe
+from app.datasets.storage import delete_stored, load_decrypted, store_encrypted
+from app.pipeline import stages as pipeline_stages
+from app.runs.models import AnalysisRun, RunResult, utcnow
+
+logger = logging.getLogger(__name__)
+
+_pool: ThreadPoolExecutor | None = None
+_pool_lock = Lock()
+
+
+def _get_pool() -> ThreadPoolExecutor:
+    global _pool
+    with _pool_lock:
+        if _pool is None:
+            _pool = ThreadPoolExecutor(max_workers=get_settings().RUN_WORKERS, thread_name_prefix="run")
+        return _pool
+
+
+def submit_run(run_id: uuid.UUID) -> None:
+    _get_pool().submit(_safe_execute, run_id)
+
+
+def _safe_execute(run_id: uuid.UUID) -> None:
+    try:
+        execute_run(run_id)
+    except Exception as exc:  # never log data; the type name is enough
+        logger.error("Run %s crashed: %s", run_id, type(exc).__name__)
+
+
+def shutdown() -> None:
+    global _pool
+    with _pool_lock:
+        pool, _pool = _pool, None
+    if pool is not None:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
+def _describe_error(exc: Exception) -> str:
+    """Stage errors are shown to users and must never contain data values."""
+    message = exc.message if isinstance(exc, AppError) else "Stage failed."
+    return f"{type(exc).__name__}: {message}"
+
+
+def _load_frame(ds: Dataset) -> pd.DataFrame:
+    kind = ds.original_name.rsplit(".", 1)[-1].lower()
+    return read_dataframe(load_decrypted(ds.stored_path), kind)
+
+
+def _fail(db: Session, run: AnalysisRun, message: str) -> None:
+    run.status = "failed"
+    run.error = message
+    run.current_stage = None
+    run.finished_at = utcnow()
+    db.commit()
+
+
+def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
+    db = session_factory()
+    cleaned_path: str | None = None
+    try:
+        run = db.get(AnalysisRun, run_id)
+        ds = db.get(Dataset, run.dataset_id) if run else None
+        profile = db.get(DatasetProfile, ds.id) if ds else None
+        if run is None or ds is None or profile is None:
+            return
+        run.status = "running"
+        run.started_at = utcnow()
+        run.progress = 0
+        db.commit()
+        try:
+            raw_df = _load_frame(ds)
+        except Exception:
+            _fail(db, run, "The dataset file could not be loaded.")
+            return
+
+        ctx = pipeline_stages.StageContext(
+            columns=effective_columns(profile), niches=list(ds.niches), run_id=run.id, raw_df=raw_df
+        )
+        steps = list(pipeline_stages.PIPELINE)
+        current_df, final_df = raw_df, None
+        stage_errors: dict[str, str] = {}
+        for i, (module, fn, _label) in enumerate(steps):
+            run.current_stage = module
+            db.commit()
+            try:
+                result = fn(current_df, ctx)
+            except Exception as exc:
+                stage_errors[module] = _describe_error(exc)
+                ctx.warnings_from[module] = stage_errors[module]
+                current_df = final_df if final_df is not None else raw_df
+            else:
+                payload = dict(result.payload)
+                if result.warnings:
+                    payload["warnings"] = list(result.warnings)
+                db.add(RunResult(run_id=run.id, module=module, payload=payload))
+                if result.df is not None:
+                    current_df = final_df = result.df
+            run.stage_errors = dict(stage_errors)
+            run.progress = int(100 * (i + 1) / len(steps))
+            db.commit()
+
+        if final_df is not None:
+            cleaned_path = store_encrypted(run.owner_id, final_df.to_csv(index=False).encode("utf-8"))
+            run.cleaned_path = cleaned_path
+        run.status = "partial" if stage_errors else "done"
+        run.progress = 100
+        run.current_stage = None
+        run.finished_at = utcnow()
+        db.commit()
+        cleaned_path = None  # committed: now owned by the run row
+    except (StaleDataError, IntegrityError):
+        db.rollback()  # run or dataset deleted while executing
+    finally:
+        if cleaned_path:
+            delete_stored(cleaned_path)
+        db.close()
+
+
+def recover_interrupted_runs(session_factory=SessionLocal) -> int:
+    with session_factory() as db:
+        result = db.execute(
+            update(AnalysisRun)
+            .where(AnalysisRun.status.in_(("queued", "running")))
+            .values(status="failed", error="interrupted by restart", current_stage=None, finished_at=utcnow())
+        )
+        db.commit()
+        return result.rowcount

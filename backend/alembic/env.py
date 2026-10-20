@@ -6,6 +6,7 @@ from app.core.db import Base
 from app.audit import models as _audit_models  # noqa: F401
 from app.auth import models as _auth_models  # noqa: F401
 from app.datasets import models as _dataset_models  # noqa: F401
+from app.runs import models as _run_models  # noqa: F401
 
 config = context.config
 target_metadata = Base.metadata
