@@ -48,7 +48,7 @@ def test_profile_shape_and_json_serialisable():
         "Region": ["N", None, "S"],
         "Score": [1.5, np.nan, 2.5],
     })
-    profile = profile_dataframe(df, "sales_retail")
+    profile = profile_dataframe(df, ["sales_retail"])
     json.dumps(profile)  # plain Python types only
     assert profile["row_count"] == 3 and profile["col_count"] == 4
     rev = profile["columns"]["Revenue"]
@@ -56,12 +56,13 @@ def test_profile_shape_and_json_serialisable():
     assert profile["columns"]["Region"]["missing_pct"] == 33.33
     assert profile["columns"]["Region"]["sample_values"] == ["N", "S"]
     assert profile["columns"]["Order Date"]["role"] == "date"
+    assert rev["usage"] == "kpi_role" and profile["columns"]["Score"]["usage"] == "measure"
     assert profile["capabilities"]["has_datetime"] and not profile["capabilities"]["min_rows_for_ml"]
 
 
 def test_sample_values_capped_at_five():
     df = pd.DataFrame({"x": [f"v{i}" for i in range(30)]})
-    assert len(profile_dataframe(df, "other")["columns"]["x"]["sample_values"]) == 5
+    assert len(profile_dataframe(df, ["other"])["columns"]["x"]["sample_values"]) == 5
 
 
 def test_repeating_integer_foreign_key_is_id_and_mapped():
@@ -71,7 +72,7 @@ def test_repeating_integer_foreign_key_is_id_and_mapped():
     df = pd.DataFrame({"customer_id": [rng.randrange(1000, 1120) for _ in range(500)]})
     assert df["customer_id"].nunique() > 100
     assert infer_column_type(df["customer_id"]) == "id"
-    profile = profile_dataframe(df, "sales_retail")
+    profile = profile_dataframe(df, ["sales_retail"])
     assert profile["columns"]["customer_id"]["role"] == "customer_id"
     assert profile["capabilities"]["has_numeric_target"] is False
 

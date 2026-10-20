@@ -11,7 +11,7 @@ NICHES = ["sales_retail", "delivery_logistics", "hr_employee", "finance", "marke
 def test_sample_profiles_cleanly(niche):
     df = read_dataframe(sample_path(f"{niche}.csv").read_bytes(), "csv")
     assert 500 <= len(df) <= 2100
-    profile = profile_dataframe(df, niche)
+    profile = profile_dataframe(df, [niche])
     confident = [c for c in profile["columns"].values() if c["role"] and c["confidence"] >= 0.6]
     assert len(confident) >= 3
     assert profile["capabilities"]["has_datetime"] is True

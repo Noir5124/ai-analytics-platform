@@ -61,11 +61,12 @@ def detect_roles(
         column = columns[ci]
         result[column]["confidence"] = max(result[column]["confidence"], confidence)
 
-    # Highest confidence first; ties go to the leftmost column. A role and a column are used once.
+    # Highest confidence first; ties go to the leftmost column. A column is used once, and so is a role
+    # unless it is multi (then every confident column gets it).
     taken_roles: set[str] = set()
     taken_columns: set[int] = set()
     for confidence, ci, _, role in sorted(candidates, key=lambda c: (-c[0], c[1], c[2])):
-        if role in taken_roles or ci in taken_columns:
+        if ci in taken_columns or (role in taken_roles and not ROLES[role].multi):
             continue
         taken_roles.add(role)
         taken_columns.add(ci)

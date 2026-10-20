@@ -6,6 +6,7 @@ from app.niches.registry import load_synonyms
 from app.pipeline.capabilities import compute_capabilities
 from app.pipeline.parsing import normalize_name, parse_numeric
 from app.pipeline.roles import detect_roles
+from app.pipeline.usage import column_usage
 
 _BOOLEAN_VALUES = {"true", "false", "yes", "no", "0", "1", "y", "n"}
 _PARSE_THRESHOLD = 0.95
@@ -69,8 +70,8 @@ def _sample_values(s: pd.Series) -> list[str]:
     return [str(v) for v in s.dropna().drop_duplicates().head(5)]
 
 
-def profile_dataframe(df: pd.DataFrame, niche: str) -> dict:
-    synonyms = load_synonyms(niche)
+def profile_dataframe(df: pd.DataFrame, niches: list[str]) -> dict:
+    synonyms = load_synonyms(niches)
     types = {c: infer_column_type(df[c]) for c in df.columns}
     roles = detect_roles(df, types, synonyms)
     rows = len(df)
@@ -82,6 +83,7 @@ def profile_dataframe(df: pd.DataFrame, niche: str) -> dict:
             "type": types[c],
             "role": roles[c]["role"],
             "confidence": float(roles[c]["confidence"]),
+            "usage": column_usage(types[c], roles[c]["role"]),
             "missing_pct": round(float(s.isna().mean()) * 100, 2) if rows else 0.0,
             "unique_count": int(s.nunique()),
             "sample_values": _sample_values(s),

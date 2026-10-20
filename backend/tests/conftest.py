@@ -99,3 +99,40 @@ def assert_app_error(fn, code: str):
 
 def sample_path(name: str) -> Path:
     return SAMPLES_DIR / name
+
+
+def read_fixture_lines(name: str) -> list[str]:
+    return [line.strip() for line in (FIXTURES / name).read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+_BOOLEAN_NAMES = {"delayed", "holiday_season", "return_requested", "weekend_delivery", "rush_hour_delivery"}
+_CATEGORY_TOKENS = {
+    "region", "city", "type", "mode", "status", "level", "shift", "partner", "condition",
+    "location", "zone", "priority", "group", "day", "month", "quarter",
+}
+
+
+def synth_frame_from_names(names: list[str], rows: int = 300, seed: int = 0):
+    """A frame whose values type the way each header name suggests (dates, flags, ids, categories, floats)."""
+    import numpy as np
+    import pandas as pd
+
+    rng = np.random.default_rng(seed)
+    data: dict[str, object] = {}
+    for name in names:
+        tokens = name.split("_")
+        if "latitude" in tokens:
+            data[name] = rng.uniform(-60, 60, rows).round(5)
+        elif "longitude" in tokens:
+            data[name] = rng.uniform(-120, 120, rows).round(5)
+        elif tokens[-1] == "date":
+            data[name] = pd.date_range("2024-01-01", periods=rows, freq="D").strftime("%Y-%m-%d")
+        elif tokens[-1] == "id":
+            data[name] = [f"DLV-{i}" for i in range(rows)]
+        elif name in _BOOLEAN_NAMES or tokens[-1] == "flag":
+            data[name] = rng.choice(["yes", "no"], rows)
+        elif _CATEGORY_TOKENS & set(tokens):
+            data[name] = rng.choice([f"{tokens[0][:4]}_{k}" for k in range(5)], rows)
+        else:
+            data[name] = rng.uniform(0.5, 100, rows).round(2)
+    return pd.DataFrame(data)

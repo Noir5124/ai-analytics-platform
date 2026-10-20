@@ -62,7 +62,7 @@ def create_dataset(
     name = sanitize_filename(filename)
     kind = validate_upload(name, raw[:8192], len(raw))
     df = read_dataframe(raw, kind)
-    profile_data = profile_dataframe(df, niche)
+    profile_data = profile_dataframe(df, [niche])
 
     stored_path = store_encrypted(owner_id, raw)
     try:
