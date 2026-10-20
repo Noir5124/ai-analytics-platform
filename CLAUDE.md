@@ -6,7 +6,15 @@ predictions, a what-if simulator, and a decision-support chatbot — all grounde
 
 ## Status
 
-Phase 1 + 1b + 2 complete (auth, upload, multi-niche profiling, app shell, feature checklist, run queue, cleaning, data quality); next: Phase 3 — KPI engine, chart engine, dashboards. Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth).
+Done and merged to `master`: Phase 1 (auth, upload, profiling, app shell), Phase 1b (multi-niche, ~90 roles,
+column usage), Phase 2 (feature checklist, run queue/executor, cleaning, data quality, results UI with
+Overview / Data Quality / Cleaning Report), Supply Chain niche.
+**Next: Phase 3** — branch `phase3-kpis-analytics`, plan
+`docs/superpowers/plans/2026-10-21-phase3-kpis-analytics-dashboards.md` (written, not started). Execute it with
+superpowers:subagent-driven-development (user chose subagent-driven; keep usage lean: sonnet implementers/reviewers,
+haiku for small re-reviews, opus only for the final whole-branch review; pair small tasks).
+Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth, incl. §12 amendment).
+Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders; use niches Supply Chain + Sales/Retail).
 
 ## Fixed decisions (do not change without asking the user)
 
@@ -18,7 +26,7 @@ Phase 1 + 1b + 2 complete (auth, upload, multi-niche profiling, app shell, featu
 | Run mode | Local via Docker Compose (frontend, backend, postgres) |
 | LLM | Pluggable `LLMProvider` interface; adapters: Claude, OpenAI, Gemini, Ollama — chosen via `LLM_PROVIDER` env; never hard-code a vendor |
 | Uploads | CSV + Excel (.xlsx/.xls), max ~50 MB, processed in-memory with pandas |
-| Niches | Built-in templates (Sales/Retail, Delivery Logistics, HR/Employee, Finance, Marketing, Healthcare Ops) + "Other" generic fallback |
+| Niches | Built-in templates (Sales/Retail, Delivery Logistics, Supply Chain/Inventory, HR/Employee, Finance, Marketing, Healthcare Ops) + "Other"; a dataset picks 1–3 niches (first = primary); "Other" only on its own |
 | Jobs | Background worker thread pool + `analysis_runs` status table (`queued → running → done/failed`); frontend polls. No Celery/Redis. |
 
 ## Core principles
@@ -35,6 +43,25 @@ Phase 1 + 1b + 2 complete (auth, upload, multi-niche profiling, app shell, featu
    access their own data (enforce ownership in every query). Uploaded files are encrypted at rest.
 5. **Small, focused units.** One module per responsibility (auth, datasets, pipeline stages,
    simulate, chat, runs). Keep files small; split when they grow.
+
+## Established rules (decided with the user — keep consistent)
+
+- **Roles:** token-aware name matching (exact 0.9, column named as role id 0.95, forward containment 0.7,
+  reverse 0.45; threshold 0.6; +0.1/−0.3 plausibility incl. lat/long ranges). Generic words (amount, rate, count,
+  score, status, sales…) match only whole names via per-template `exact_only`. One column per role except multi
+  roles `cost, latitude, longitude, city`. Overrides: `null` = explicit "no role"; type must match.
+  Every column has `usage`: kpi_role | measure | dimension | flag | time | excluded.
+- **Cleaning:** never renames columns or touches excluded (id/text) columns; missing <5% median/mode, 5–40% impute +
+  `<col>_was_missing`, >40% drop; dates never imputed; tie spellings left as-is; outliers flagged (IQR 1.5×, bounds
+  from observed values only; skip ids, lat/long, ≤10 distinct values, rating roles), never removed; cleaned file
+  stored per run.
+- **Quality:** dimensions with nothing to measure are omitted (never a default 100); cleaning failed → after/delta
+  null; UI shows "Not enough data" instead of numbers.
+- **KPIs (Phase 3):** multi role with >1 holder → "unavailable: ambiguous"; time axis = `date` role else first
+  specific date role; incomplete last period flagged, not compared silently.
+- **AI role suggestions** deferred to Phase 5 (LLM proposes from names+types only, user confirms).
+- **UI:** Overview = score card (before→after, dimension bars) + icon tiles + "What cleaning did" + "Top issues";
+  Data Quality chart = dumbbell before→after on a zoomed axis. User reviews visual changes via screenshots.
 
 ## Backend layout (planned)
 
