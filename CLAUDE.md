@@ -6,7 +6,7 @@ predictions, a what-if simulator, and a decision-support chatbot — all grounde
 
 ## Status
 
-Design phase. Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth).
+Phase 1 complete (auth, upload, profiling, app shell); next: Phase 2 — cleaning, data quality, run queue. Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth).
 Do not write product code until the spec and implementation plan are approved.
 
 ## Fixed decisions (do not change without asking the user)
@@ -96,3 +96,15 @@ Sidebar log lists recent runs; clicking reopens results.
   (4) predictive + what-if, (5) chatbot.
 - Test-driven for backend logic (pytest); each phase ends with a working, demoable app.
 - Keep this file updated when decisions or commands change.
+
+## Commands
+
+```bash
+cp .env.example .env   # then generate keys:
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # FILE_ENCRYPTION_KEY
+python -c "import secrets; print(secrets.token_urlsafe(48))"                               # JWT_SECRET
+docker compose up -d --build                          # app :5173, API :8000
+docker compose run --rm backend pytest                # backend tests
+docker compose run --rm frontend npx vitest run       # frontend tests
+cd e2e && npx playwright test                         # E2E (stack running; PW_CHANNEL=chrome to use installed Chrome)
+```
