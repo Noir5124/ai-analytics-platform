@@ -1,0 +1,12 @@
+label: Marketing
+synonyms:
+  date: [campaign_date, date, send_date, report_date, start_date]
+  campaign: [campaign, campaign_name, ad_campaign, campaign_id]
+  channel: [channel, source, medium, platform, traffic_source]
+  cost: [spend, ad_spend, cost, budget, campaign_cost]
+  revenue: [revenue, conversion_value, sales, attributed_revenue]
+  quantity: [conversions, clicks, impressions, leads, signups]
+  customer_id: [customer_id, user_id, lead_id, contact_id, subscriber_id]
+  region: [region, geo, country, market, location]
+  category: [segment, audience, ad_group, creative]
+  rating: [rating, nps, score, satisfaction]

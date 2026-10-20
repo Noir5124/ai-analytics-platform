@@ -1,0 +1,15 @@
+label: Sales / Retail
+synonyms:
+  date: [order_date, sale_date, invoice_date, purchase_date, date]
+  revenue: [revenue, sales, total_sales, sales_amount, net_sales, total_price]
+  cost: [cost, cogs, unit_cost, cost_of_goods, purchase_cost]
+  profit: [profit, gross_profit, net_profit, margin]
+  price: [price, unit_price, selling_price, list_price]
+  quantity: [quantity, qty, units_sold, units, items_sold]
+  discount: [discount, discount_pct, discount_amount, markdown]
+  order_id: [order_id, invoice_no, invoice_number, transaction_id, receipt_no]
+  customer_id: [customer_id, cust_id, client_id, customer_code, buyer_id]
+  product: [product, product_name, item, sku, item_name]
+  category: [category, product_category, department, product_line]
+  region: [region, store_region, territory, state, city]
+  channel: [channel, sales_channel, store_type]

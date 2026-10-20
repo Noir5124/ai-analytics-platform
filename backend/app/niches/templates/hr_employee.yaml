@@ -1,0 +1,12 @@
+label: HR / Employee
+synonyms:
+  employee_id: [employee_id, emp_id, staff_id, employee_number, emp_no]
+  salary: [salary, monthly_income, annual_salary, pay, compensation]
+  age: [age, employee_age, age_years]
+  tenure: [tenure, years_at_company, years_of_service, length_of_service, years_with_company]
+  department: [department, dept, team, division, business_unit]
+  gender: [gender, sex]
+  rating: [performance_rating, rating, performance_score, satisfaction, job_satisfaction]
+  status: [attrition, employment_status, status, left_company]
+  date: [hire_date, joining_date, start_date, date_of_joining, date]
+  category: [job_role, job_title, role, position, grade]

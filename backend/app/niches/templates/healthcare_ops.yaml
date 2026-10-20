@@ -1,0 +1,12 @@
+label: Healthcare Ops
+synonyms:
+  patient_id: [patient_id, patient_no, mrn, patient_number, pid]
+  length_of_stay: [length_of_stay, los, stay_days, days_admitted, days_in_hospital]
+  diagnosis: [diagnosis, dx, condition, primary_diagnosis, icd_code]
+  department: [department, ward, unit, specialty, clinic]
+  age: [age, patient_age, age_years]
+  gender: [gender, sex]
+  date: [admission_date, visit_date, discharge_date, appointment_date, date]
+  cost: [cost, treatment_cost, billing_amount, charges, total_charges]
+  status: [status, discharge_status, outcome, admission_type]
+  rating: [rating, satisfaction, patient_satisfaction, score]

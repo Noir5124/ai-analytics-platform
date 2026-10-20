@@ -1,0 +1,13 @@
+label: Finance
+synonyms:
+  date: [transaction_date, posting_date, value_date, invoice_date, date]
+  revenue: [revenue, income, inflow, credit_amount, total_revenue]
+  cost: [expense, expenses, outflow, debit_amount, operating_cost]
+  profit: [profit, net_income, net_profit, ebitda, earnings]
+  price: [price, unit_price, rate, fee]
+  quantity: [quantity, shares, units, volume]
+  customer_id: [customer_id, account_id, client_id, account_number]
+  order_id: [transaction_id, txn_id, reference, invoice_number, payment_id]
+  category: [category, account_type, expense_category, ledger]
+  status: [status, payment_status, transaction_status]
+  department: [department, cost_center, business_unit]

@@ -1,0 +1,12 @@
+label: Delivery Logistics
+synonyms:
+  delivery_time: [delivery_time, delivery_hours, transit_time, actual_delivery, delivery_duration]
+  promised_time: [promised_time, sla_hours, eta, expected_delivery]
+  distance: [distance, distance_km, route_distance, miles, trip_distance]
+  cost: [shipping_cost, delivery_cost, freight_cost, cost]
+  order_id: [order_id, shipment_id, tracking_number, delivery_id, parcel_id]
+  customer_id: [customer_id, recipient_id, client_id]
+  region: [region, destination, zone, route, origin]
+  status: [status, delivery_status, order_status]
+  category: [carrier, vehicle_type, service_level, package_type]
+  rating: [rating, delivery_rating, customer_rating, satisfaction]

@@ -1,0 +1,11 @@
+label: Other
+synonyms:
+  date: [date, order_date, created_at, timestamp, transaction_date, day]
+  revenue: [revenue, sales, total_sales, amount, total_amount]
+  cost: [cost, expense, expenses, cogs, total_cost]
+  profit: [profit, net_profit, margin, net_income]
+  price: [price, unit_price, selling_price, rate]
+  quantity: [quantity, qty, units, units_sold, count]
+  category: [category, type, segment, group]
+  region: [region, area, state, country, city]
+  status: [status, stage]
