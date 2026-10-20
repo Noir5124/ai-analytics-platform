@@ -1,0 +1,98 @@
+# CLAUDE.md — AI Analytics Platform (FYP)
+
+Final Year Project: a web platform where a user signs in, uploads a business dataset, picks its niche,
+selects analysis features from a checklist, and gets cleaned data, quality report, KPIs, dashboards,
+predictions, a what-if simulator, and a decision-support chatbot — all grounded in computed results.
+
+## Status
+
+Design phase. Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth).
+Do not write product code until the spec and implementation plan are approved.
+
+## Fixed decisions (do not change without asking the user)
+
+| Area | Decision |
+|---|---|
+| Frontend | React + TypeScript (Vite), Tailwind CSS, Recharts, React Router |
+| Backend | Python FastAPI, pandas, scikit-learn |
+| Database | PostgreSQL (results stored as JSONB) |
+| Run mode | Local via Docker Compose (frontend, backend, postgres) |
+| LLM | Pluggable `LLMProvider` interface; adapters: Claude, OpenAI, Gemini, Ollama — chosen via `LLM_PROVIDER` env; never hard-code a vendor |
+| Uploads | CSV + Excel (.xlsx/.xls), max ~50 MB, processed in-memory with pandas |
+| Niches | Built-in templates (Sales/Retail, Delivery Logistics, HR/Employee, Finance, Marketing, Healthcare Ops) + "Other" generic fallback |
+| Jobs | Background worker thread pool + `analysis_runs` status table (`queued → running → done/failed`); frontend polls. No Celery/Redis. |
+
+## Core principles
+
+1. **No hallucinated numbers.** Every KPI/metric/prediction is computed by deterministic code.
+   The LLM only explains and recommends using tool calls that read stored computed results, and
+   must cite them. If a value isn't computed, the answer is "not available", never an estimate.
+2. **KPIs require evidence.** Each KPI in a niche template declares its formula and required
+   column roles. Compute it only when those roles are confidently mapped; otherwise report
+   "not available — missing <role>".
+3. **Capability-aware checklist.** Features the dataset can't support are disabled with a reason
+   (e.g. "Forecasting needs a date column").
+4. **Privacy first.** The LLM never receives raw rows — only aggregates/results. Users can only
+   access their own data (enforce ownership in every query). Uploaded files are encrypted at rest.
+5. **Small, focused units.** One module per responsibility (auth, datasets, pipeline stages,
+   simulate, chat, runs). Keep files small; split when they grow.
+
+## Backend layout (planned)
+
+```
+backend/app/
+  auth/       register, login, refresh, logout (argon2, JWT, rate limiting)
+  datasets/   upload, validation (extension + magic bytes + size), encrypted storage
+  pipeline/   profile → clean → quality → kpis → analytics → models
+  niches/     KPI template definitions per niche
+  simulate/   what-if re-scoring of trained models
+  chat/       LLM provider interface + read-only result tools
+  runs/       job status + history (feeds sidebar log)
+```
+
+## Security conventions
+
+- Passwords hashed with argon2; never log secrets, tokens, or dataset contents.
+- JWT access token held in memory on the client; refresh token in httpOnly, SameSite cookie.
+- Every data endpoint checks `owner_id == current_user.id`.
+- Validate uploads by extension, magic bytes, and size; sanitize filenames; store under
+  per-user directories with generated names.
+- Secrets come from `.env` (never committed); provide `.env.example`.
+- Write security-relevant events (login, failed login, upload, delete) to `audit_log`.
+
+## UI theme — "Frosted aura"
+
+| Token | Hex | Use |
+|---|---|---|
+| primary | `#5C7E8F` | slate-blue: primary actions, active nav, chart primary |
+| muted | `#A2A2A2` | secondary text, borders, disabled states |
+| frost | `#D4DDE2` | surfaces, sidebar, cards background tint |
+| white | `#FFFFFF` | page/card background |
+
+Define these as Tailwind theme tokens; don't scatter raw hex values in components. Derived
+tints/shades of these are fine; semantic success/warning/danger tones only for visual cues
+(desaturated to match the palette).
+
+**Charts & visual cues:** the backend `charts/` engine picks a suitable chart type from data shape
+(see spec §8.2). KPI cards show delta arrows, sparklines, target status; quality gauge; confidence
+badges; forecast bands; outlier highlights; skeleton loaders and empty states.
+
+**UI references (patterns, not branding):** Linear/Vercel sidebar & typography, Stripe Dashboard
+KPI cards & tables, Mixpanel/Amplitude chart grids, Notion/ChatGPT chat drawer. Inter font, 8-px
+grid, rounded-xl cards, subtle borders, frosted-glass blur only on sidebar and top bar. Clean,
+professional look; collapsible left sidebar containing main features and the recent
+analysis-run log.
+
+## User flow
+
+Login → upload dataset + choose niche → feature checklist (capability-aware) → run →
+results dashboard (quality, KPIs, analytics, predictions, what-if) → chatbot for decisions.
+Sidebar log lists recent runs; clicking reopens results.
+
+## Workflow
+
+- Follow the superpowers process: approved spec → implementation plan → build in phases.
+- Build order: (1) auth + upload, (2) cleaning + quality, (3) KPIs + dashboards,
+  (4) predictive + what-if, (5) chatbot.
+- Test-driven for backend logic (pytest); each phase ends with a working, demoable app.
+- Keep this file updated when decisions or commands change.
