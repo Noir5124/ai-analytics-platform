@@ -1,8 +1,15 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "./AppShell";
 import { Sidebar } from "./Sidebar";
+import type { RunSummary } from "../../lib/runs";
+
+vi.mock("../../lib/runs", async (orig) => ({
+  ...(await orig<typeof import("../../lib/runs")>()),
+  useRecentRuns: () => ({ data: [] }),
+}));
 
 vi.mock("../../auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -18,9 +25,11 @@ const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const
 
 function renderShell(path = "/datasets") {
   return render(
-    <MemoryRouter initialEntries={[path]} future={future}>
-      <AppShell />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]} future={future}>
+        <AppShell />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -64,5 +73,25 @@ describe("Sidebar", () => {
     );
     expect(screen.getByText("Recent Runs")).toBeInTheDocument();
     expect(screen.getByText("No analyses yet")).toBeInTheDocument();
+  });
+
+  it("lists recent runs with status dots, niche, links and highlights the active one", () => {
+    const runs: RunSummary[] = [
+      { id: "r1", dataset_id: "d1", dataset_name: "orders.csv", niches: ["finance", "marketing"], status: "running", progress: 40, created_at: new Date().toISOString(), finished_at: null },
+      { id: "r2", dataset_id: "d2", dataset_name: "hr.xlsx", niches: ["hr_employee"], status: "done", progress: 100, created_at: new Date().toISOString(), finished_at: null },
+    ];
+    render(
+      <MemoryRouter initialEntries={["/runs/r2"]} future={future}>
+        <Sidebar collapsed={false} onToggle={() => undefined} recentRuns={runs} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText("No analyses yet")).not.toBeInTheDocument();
+    const first = screen.getByRole("link", { name: /orders\.csv/ });
+    expect(first).toHaveAttribute("href", "/runs/r1");
+    expect(first).toHaveTextContent("Finance");
+    expect(first).not.toHaveAttribute("aria-current");
+    expect(screen.getByLabelText("Status: running")).toBeInTheDocument();
+    expect(screen.getByLabelText("Status: done")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /hr\.xlsx/ })).toHaveAttribute("aria-current", "page");
   });
 });

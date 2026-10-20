@@ -142,9 +142,9 @@ export default function RolesReviewPage() {
         <Button variant="secondary" onClick={save} disabled={!dirty || saving}>
           {saving ? "Saving…" : "Save roles"}
         </Button>
-        <span title="Analysis runs arrive in the next phase">
-          <Button disabled>Continue</Button>
-        </span>
+        <Link to={`/datasets/${id}/analyze`}>
+          <Button>Continue</Button>
+        </Link>
       </div>
     </div>
   );

@@ -11,18 +11,16 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
+import { nicheLabel, relativeTime } from "../../lib/datasets";
+import type { RunSummary } from "../../lib/runs";
+import { RunStatusDot } from "../runs/RunStatusDot";
 import { EmptyState } from "../ui/EmptyState";
 
-export interface RecentRun {
-  id: string;
-  title: string;
-  to: string;
-}
 
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
-  recentRuns?: RecentRun[];
+  recentRuns?: RunSummary[];
 }
 
 const NAV: { to: string; label: string; icon: LucideIcon }[] = [
@@ -103,8 +101,23 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
               <ul className="space-y-1">
                 {recentRuns.map((run) => (
                   <li key={run.id}>
-                    <NavLink to={run.to} className={({ isActive }) => itemClass(false, isActive)}>
-                      <span className="truncate">{run.title}</span>
+                    <NavLink
+                      to={`/runs/${run.id}`}
+                      className={({ isActive }) =>
+                        `flex items-start gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
+                          isActive ? "bg-primary-500 text-white" : "text-primary-800 hover:bg-white/60"
+                        }`
+                      }
+                    >
+                      <span className="mt-1.5">
+                        <RunStatusDot status={run.status} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{run.dataset_name}</span>
+                        <span className="block truncate text-xs opacity-75">
+                          {nicheLabel(run.niches[0] ?? "other")} · {relativeTime(run.created_at)}
+                        </span>
+                      </span>
                     </NavLink>
                   </li>
                 ))}

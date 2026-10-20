@@ -1,0 +1,82 @@
+import { AlertTriangle } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { RunProgress } from "../components/runs/RunProgress";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
+import { nicheLabel } from "../lib/datasets";
+import { isActive, useRun } from "../lib/runs";
+
+export default function RunPage() {
+  const { id = "" } = useParams();
+  const { data: run, isError } = useRun(id);
+
+  if (isError) {
+    return (
+      <EmptyState
+        title="Run not found"
+        description="It may have been deleted, or couldn't be loaded."
+        action={
+          <Link to="/datasets">
+            <Button variant="secondary">Back to datasets</Button>
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (!run) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-4">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-48" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header className="space-y-1">
+        <h1 className="text-xl font-semibold text-primary-900">{run.dataset_name}</h1>
+        <p className="text-sm text-muted-700">{run.niches.map(nicheLabel).join(" + ")}</p>
+      </header>
+
+      {isActive(run.status) && (
+        <Card className="max-w-xl">
+          <RunProgress run={run} />
+        </Card>
+      )}
+
+      {run.status === "failed" && (
+        <EmptyState
+          icon={<AlertTriangle className="h-10 w-10 text-danger" aria-hidden="true" />}
+          title="This analysis failed"
+          description={run.error ?? "Something went wrong while running the analysis."}
+          action={
+            <Link to={`/datasets/${run.dataset_id}/roles`}>
+              <Button variant="secondary">Back to dataset</Button>
+            </Link>
+          }
+        />
+      )}
+
+      {run.status === "partial" && (
+        <div role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-primary-900">
+          <p className="mb-1 flex items-center gap-2 font-medium text-warning">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Some steps didn&apos;t complete
+          </p>
+          <ul className="list-disc pl-5">
+            {Object.entries(run.stage_errors).map(([stage, message]) => (
+              <li key={stage}>
+                <span className="font-medium">{stage}</span>: {message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {(run.status === "done" || run.status === "partial") && <Card>Results are ready.</Card>}
+    </div>
+  );
+}

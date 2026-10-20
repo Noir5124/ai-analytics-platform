@@ -1,3 +1,4 @@
+import { queryClient } from "../lib/queryClient";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { apiFetch, onSessionExpired, refreshAccessToken } from "../lib/api";
@@ -101,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiFetch<void>("/api/auth/logout", { method: "POST" });
     } finally {
       setAccessToken(null);
+      queryClient.clear(); // never show one user's cached runs to the next
       setUser(null);
       setStatus("anonymous");
     }

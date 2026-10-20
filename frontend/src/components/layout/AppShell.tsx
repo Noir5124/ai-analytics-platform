@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Outlet } from "react-router-dom";
+import { useRecentRuns } from "../../lib/runs";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 
@@ -14,6 +15,7 @@ function readCollapsed(): boolean {
 }
 
 export function AppShell() {
+  const { data: recentRuns } = useRecentRuns();
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
   const toggle = useCallback(() => {
@@ -30,7 +32,7 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-white font-sans text-primary-900">
-      <Sidebar collapsed={collapsed} onToggle={toggle} />
+      <Sidebar collapsed={collapsed} onToggle={toggle} recentRuns={recentRuns} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
         <main className="flex-1 p-6">
