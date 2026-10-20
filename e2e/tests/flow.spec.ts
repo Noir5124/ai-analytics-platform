@@ -50,7 +50,7 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
 
   await page.getByRole("tab", { name: "Data Quality" }).click();
   await expect(page).toHaveURL(/tab=quality/);
-  await expect(page.getByRole("img", { name: /Quality score by dimension/ })).toBeVisible();
+  await expect(page.getByRole("list", { name: /Quality score by dimension/ })).toBeVisible();
 
   await page.getByRole("tab", { name: "Cleaning Report" }).click();
   await expect(page.getByRole("table").locator("tbody tr").first()).toBeVisible();
