@@ -1,14 +1,8 @@
-import type { QualityIssue, Severity } from "../../lib/results";
+import { issueLabel, sortIssues } from "../../lib/results";
+import type { QualityIssue } from "../../lib/results";
 import { Badge } from "../ui/Badge";
 
-const ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
 const TONE = { low: "neutral", medium: "warning", high: "danger" } as const;
-const ISSUE_LABEL: Record<string, string> = {
-  missing: "Missing values",
-  invalid: "Invalid values",
-  inconsistent: "Inconsistent spelling",
-  outliers: "Outliers",
-};
 
 export function QualityIssuesTable({
   issues,
@@ -20,7 +14,7 @@ export function QualityIssuesTable({
   if (issues.length === 0) {
     return <p className="text-sm text-muted-700">{emptyMessage}</p>;
   }
-  const sorted = [...issues].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || b.pct - a.pct);
+  const sorted = sortIssues(issues);
   return (
     <div className="overflow-x-auto rounded-xl border border-frost">
       <table className="w-full text-left text-sm">
@@ -37,7 +31,7 @@ export function QualityIssuesTable({
           {sorted.map((i) => (
             <tr key={`${i.column}-${i.issue}`}>
               <td className="px-4 py-2 font-medium text-primary-900">{i.column}</td>
-              <td className="px-4 py-2 text-primary-800">{ISSUE_LABEL[i.issue] ?? i.issue}</td>
+              <td className="px-4 py-2 text-primary-800">{issueLabel(i.issue)}</td>
               <td className="px-4 py-2 text-right tabular-nums">{i.count.toLocaleString()}</td>
               <td className="px-4 py-2 text-right tabular-nums">{i.pct.toFixed(1)}%</td>
               <td className="px-4 py-2">

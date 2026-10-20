@@ -68,6 +68,20 @@ export const ACTION_LABEL: Record<string, string> = {
 
 export const actionLabel = (action: string): string => ACTION_LABEL[action] ?? action.replace(/_/g, " ");
 
+const SEVERITY_ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
+
+export const ISSUE_LABEL: Record<string, string> = {
+  missing: "Missing values",
+  invalid: "Invalid values",
+  inconsistent: "Inconsistent spelling",
+  outliers: "Outliers",
+};
+export const issueLabel = (issue: string): string => ISSUE_LABEL[issue] ?? issue;
+
+/** Most severe first, then by share of rows affected. */
+export const sortIssues = (issues: QualityIssue[]): QualityIssue[] =>
+  [...issues].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.pct - a.pct);
+
 export const getQuality = (results: Record<string, unknown> | undefined): QualityPayload | null =>
   (results?.quality as QualityPayload | undefined) ?? null;
 

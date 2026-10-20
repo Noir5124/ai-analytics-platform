@@ -1,5 +1,5 @@
 import { ArrowRight, LayoutDashboard } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Overview } from "../components/results/Overview";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -24,6 +24,7 @@ function Empty() {
 }
 
 export default function DashboardPage() {
+  const navigate = useNavigate();
   const runs = useRecentRuns();
   const latest = runs.data?.find((r) => isFinished(r.status));
   const results = useRunResults(latest?.id ?? "", Boolean(latest));
@@ -45,7 +46,11 @@ export default function DashboardPage() {
         </Link>
       </header>
       {results.data ? (
-        <Overview quality={getQuality(results.data)} cleaning={getCleaning(results.data)} />
+        <Overview
+          quality={getQuality(results.data)}
+          cleaning={getCleaning(results.data)}
+          onOpenTab={(tab) => navigate(`/runs/${latest.id}?tab=${tab}`)}
+        />
       ) : results.isError ? (
         <EmptyState title="Couldn't load results" description="Open the full run to try again." />
       ) : (

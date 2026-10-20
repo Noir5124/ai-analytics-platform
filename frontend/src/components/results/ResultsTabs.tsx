@@ -64,7 +64,7 @@ export function ResultsTabs({ results }: { results: Record<string, unknown> }) {
       </div>
 
       <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`} tabIndex={0} className="focus-visible:outline-none">
-        {active === "overview" && <Overview quality={quality} cleaning={cleaning} />}
+        {active === "overview" && <Overview quality={quality} cleaning={cleaning} onOpenTab={select} />}
         {active === "quality" &&
           (quality ? (
             <div className="space-y-6">
