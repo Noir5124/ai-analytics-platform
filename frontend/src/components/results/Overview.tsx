@@ -21,14 +21,27 @@ export function Overview({ quality, cleaning }: { quality: QualityPayload | null
   }
   const summary = cleaning?.summary ?? {};
   const imputed = (summary.impute_median ?? 0) + (summary.impute_mode ?? 0);
+  const dropped = cleaning?.dropped_columns.length ?? 0;
+  const note = [
+    ...(imputed > 0 ? [`Includes ${n(imputed)} imputed values`] : []),
+    ...(dropped > 0 ? [`${n(dropped)} ${dropped === 1 ? "column" : "columns"} dropped`] : []),
+  ];
   return (
     <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
       <Card className="flex flex-col items-center gap-2">
         <h2 className="self-start text-sm font-semibold text-primary-900">Data quality score</h2>
-        {quality ? <QualityGauge score={quality.after.overall} delta={quality.delta} /> : <p className="py-12 text-sm text-muted-700">Not available</p>}
-        {quality && imputed > 0 && (
+        {quality ? (
+          quality.after ? (
+            <QualityGauge score={quality.after.overall} delta={quality.delta} />
+          ) : (
+            <QualityGauge score={quality.before.overall} delta={null} caption="Before cleaning — cleaning failed" />
+          )
+        ) : (
+          <p className="py-12 text-sm text-muted-700">Not available</p>
+        )}
+        {quality?.after && note.length > 0 && (
           <p className="text-center text-xs text-muted-700">
-            Includes {n(imputed)} imputed values · before cleaning: {quality.before.overall === null ? "not enough data" : quality.before.overall.toFixed(1)}
+            {[...note, `before cleaning: ${quality.before.overall === null ? "not enough data" : quality.before.overall.toFixed(1)}`].join(" · ")}
           </p>
         )}
       </Card>

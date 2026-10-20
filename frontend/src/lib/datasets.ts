@@ -1,4 +1,6 @@
 import { ApiError, apiFetch, notifySessionExpired, refreshAccessToken } from "./api";
+import { queryClient } from "./queryClient";
+import { recentRunsKey } from "./runs";
 import { getAccessToken } from "./tokenStore";
 
 export type ColumnUsage = "kpi_role" | "measure" | "dimension" | "flag" | "time" | "excluded";
@@ -112,10 +114,23 @@ export const getDataset = (id: string) => apiFetch<Dataset>(`${BASE}/${id}`);
 export const getPreview = (id: string) => apiFetch<DatasetPreview>(`${BASE}/${id}/preview`);
 export const updateRoles = (id: string, overrides: Record<string, string | null>) =>
   apiFetch<Dataset>(`${BASE}/${id}/roles`, { method: "PATCH", body: JSON.stringify({ overrides }) });
-export const deleteDataset = (id: string) => apiFetch<void>(`${BASE}/${id}`, { method: "DELETE" });
-export const deleteAllDatasets = () => apiFetch<void>(BASE, { method: "DELETE" });
-export const deleteAccount = (password: string) =>
-  apiFetch<void>("/api/auth/me", { method: "DELETE", body: JSON.stringify({ password }) });
+/** Deleting data also deletes its runs server-side, so the sidebar's recent runs must refetch. */
+const refreshRuns = () => queryClient.invalidateQueries({ queryKey: recentRunsKey });
+
+export async function deleteDataset(id: string): Promise<void> {
+  await apiFetch<void>(`${BASE}/${id}`, { method: "DELETE" });
+  await refreshRuns();
+}
+
+export async function deleteAllDatasets(): Promise<void> {
+  await apiFetch<void>(BASE, { method: "DELETE" });
+  await refreshRuns();
+}
+
+export async function deleteAccount(password: string): Promise<void> {
+  await apiFetch<void>("/api/auth/me", { method: "DELETE", body: JSON.stringify({ password }) });
+  await refreshRuns();
+}
 
 export function uploadErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {

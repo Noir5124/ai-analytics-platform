@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { rolesErrorMessage, uploadDataset, uploadErrorMessage } from "./datasets";
+import { deleteAccount, deleteAllDatasets, deleteDataset, rolesErrorMessage, uploadDataset, uploadErrorMessage } from "./datasets";
+import { queryClient } from "./queryClient";
+import { recentRunsKey } from "./runs";
 
 describe("rolesErrorMessage", () => {
   it("explains a role/type mismatch", () => {
@@ -52,5 +54,21 @@ describe("uploadErrorMessage", () => {
     expect(uploadErrorMessage(new ApiError(400, "invalid_niches", "x"))).toBe(
       "Pick between 1 and 3 niches (Other is used on its own)",
     );
+  });
+});
+
+describe("deleting data refreshes recent runs", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["dataset", () => deleteDataset("d1")],
+    ["all data", () => deleteAllDatasets()],
+    ["account", () => deleteAccount("pw")],
+  ])("invalidates the recent runs query after deleting %s", async (_name, run) => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    const spy = vi.spyOn(queryClient, "invalidateQueries");
+    await run();
+    expect(spy).toHaveBeenCalledWith({ queryKey: recentRunsKey });
+    spy.mockRestore();
   });
 });

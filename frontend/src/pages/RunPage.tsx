@@ -14,7 +14,7 @@ export default function RunPage() {
   const { data: run, isError } = useRun(id);
   const results = useRunResults(id, isFinished(run?.status));
 
-  if (isError) {
+  if (isError && !run) {
     return (
       <EmptyState
         title="Run not found"

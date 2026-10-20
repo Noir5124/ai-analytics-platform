@@ -37,5 +37,21 @@ describe("QualityDimensions", () => {
     render(<QualityDimensions before={scores({})} after={scores({})} />);
     expect(screen.getByText(/Not enough data to score any quality dimension/)).toBeInTheDocument();
   });
+
+  it("notes which side lacks a dimension instead of an invisible bar", () => {
+    render(
+      <QualityDimensions
+        before={scores({ completeness: 80 })}
+        after={scores({ completeness: 95, validity: 100 })}
+      />,
+    );
+    expect(screen.getByText("Validity — Before: not enough data.")).toBeInTheDocument();
+  });
+
+  it("shows only the before scores when cleaning failed", () => {
+    render(<QualityDimensions before={scores({ completeness: 80 })} after={null} />);
+    expect(screen.getByRole("img", { name: "Quality score by dimension, before cleaning" })).toBeInTheDocument();
+    expect(screen.queryByText(/After: not enough data/)).not.toBeInTheDocument();
+  });
   afterAll(() => vi.restoreAllMocks());
 });

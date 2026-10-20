@@ -61,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onSessionExpired(() => {
+        queryClient.clear(); // never show one user's cached runs to the next
         setUser(null);
         setStatus("anonymous");
       }),

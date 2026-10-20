@@ -4,6 +4,8 @@ import { chartColor } from "../../lib/results";
 interface Props {
   score: number | null;
   delta: number | null;
+  /** Replaces the "out of 100" line, e.g. when the score is not an after-cleaning score. */
+  caption?: string;
 }
 
 function DeltaChip({ delta }: { delta: number }) {
@@ -22,7 +24,7 @@ function DeltaChip({ delta }: { delta: number }) {
   );
 }
 
-export function QualityGauge({ score, delta }: Props) {
+export function QualityGauge({ score, delta, caption }: Props) {
   if (score === null) {
     return (
       <div className="flex h-[200px] flex-col items-center justify-center gap-1 text-center">
@@ -32,12 +34,12 @@ export function QualityGauge({ score, delta }: Props) {
     );
   }
 
-  const rounded = Math.round(score);
+  const shown = score.toFixed(1); // one decimal: 99.5 must never read as 100
   return (
     <div className="flex flex-col items-center gap-3">
       <div
         role="img"
-        aria-label={`Data quality score ${rounded} out of 100`}
+        aria-label={`Data quality score ${shown} out of 100`}
         className="relative h-[180px] w-[180px]"
       >
         <RadialBarChart
@@ -54,8 +56,8 @@ export function QualityGauge({ score, delta }: Props) {
           <RadialBar dataKey="value" cornerRadius={8} fill={chartColor("primary")} background={{ fill: chartColor("frost") }} />
         </RadialBarChart>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-4xl font-semibold tabular-nums text-primary-900">{rounded}</span>
-          <span className="text-xs text-muted-700">out of 100</span>
+          <span className="text-4xl font-semibold tabular-nums text-primary-900">{shown}</span>
+          <span className="max-w-[110px] text-center text-xs text-muted-700">{caption ?? "out of 100"}</span>
         </div>
       </div>
       {delta !== null && <DeltaChip delta={delta} />}

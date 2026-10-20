@@ -10,8 +10,10 @@ const DOT: Record<RunStatus, string> = {
 
 export function RunStatusDot({ status, active = false }: { status: RunStatus; active?: boolean }) {
   return (
-    <span role="img" aria-label={`Status: ${status}`} className={`inline-block shrink-0 rounded-full ${DOT[status]} ${
-        active ? "h-2.5 w-2.5 ring-2 ring-white" : "h-2 w-2"
-      }`} />
+    <span
+      role="img"
+      aria-label={`Status: ${status}`}
+      className={`inline-block shrink-0 rounded-full ${DOT[status]} ${active ? "h-2.5 w-2.5 ring-2 ring-white" : "h-2 w-2"}`}
+    />
   );
 }

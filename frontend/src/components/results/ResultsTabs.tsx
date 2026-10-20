@@ -70,11 +70,19 @@ export function ResultsTabs({ results }: { results: Record<string, unknown> }) {
             <div className="space-y-6">
               <Card>
                 <h2 className="mb-4 text-sm font-semibold text-primary-900">Quality by dimension</h2>
+                {quality.warnings?.map((w) => (
+                  <p key={w} className="mb-3 text-xs text-muted-700">{w}</p>
+                ))}
                 <QualityDimensions before={quality.before} after={quality.after} />
               </Card>
               <section className="space-y-2">
-                <h2 className="text-sm font-semibold text-primary-900">Issues found</h2>
-                <QualityIssuesTable issues={quality.after.issues} />
+                <h2 className="text-sm font-semibold text-primary-900">
+                  {quality.after ? "Issues found" : "Issues found in the original data (cleaning failed)"}
+                </h2>
+                <QualityIssuesTable
+                  issues={(quality.after ?? quality.before).issues}
+                  emptyMessage={quality.after ? undefined : "No data quality issues were found in the original data."}
+                />
               </section>
             </div>
           ) : (

@@ -21,8 +21,10 @@ export interface QualityScores {
 
 export interface QualityPayload {
   before: QualityScores;
-  after: QualityScores;
+  /** null when the cleaning step failed: the data was only scored as-is. */
+  after: QualityScores | null;
   delta: number | null;
+  warnings?: string[];
 }
 
 export interface CleaningAction {

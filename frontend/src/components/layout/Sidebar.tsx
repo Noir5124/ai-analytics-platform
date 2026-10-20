@@ -16,7 +16,6 @@ import type { RunSummary } from "../../lib/runs";
 import { RunStatusDot } from "../runs/RunStatusDot";
 import { EmptyState } from "../ui/EmptyState";
 
-
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
@@ -111,15 +110,15 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
                     >
                       {({ isActive }) => (
                         <>
-                        <span className="mt-1.5">
-                          <RunStatusDot status={run.status} active={isActive} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{run.dataset_name}</span>
-                          <span className="block truncate text-xs opacity-75">
-                            {nicheLabel(run.niches[0] ?? "other")} · {relativeTime(run.created_at)}
+                          <span className="mt-1.5">
+                            <RunStatusDot status={run.status} active={isActive} />
                           </span>
-                        </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{run.dataset_name}</span>
+                            <span className="block truncate text-xs opacity-75">
+                              {nicheLabel(run.niches[0] ?? "other")} · {relativeTime(run.created_at)}
+                            </span>
+                          </span>
                         </>
                       )}
                     </NavLink>

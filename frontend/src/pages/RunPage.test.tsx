@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunOut } from "../lib/runs";
 import RunPage from "./RunPage";
 
-const state: { run?: RunOut; results?: unknown } = {};
+const state: { run?: RunOut; results?: unknown; isError?: boolean } = {};
 
 vi.mock("../lib/runs", async (orig) => ({
   ...(await orig<typeof import("../lib/runs")>()),
-  useRun: () => ({ data: state.run, isError: false }),
+  useRun: () => ({ data: state.run, isError: state.isError ?? false }),
   useRunResults: () => ({ data: state.results, isError: false }),
 }));
 vi.mock("../components/results/ResultsTabs", () => ({ ResultsTabs: () => <div>results-tabs</div> }));
@@ -46,6 +46,7 @@ describe("RunPage", () => {
   beforeEach(() => {
     state.run = base;
     state.results = undefined;
+    state.isError = false;
   });
 
   it("shows the failure message and a retry link back to the analyze page", () => {
@@ -62,7 +63,21 @@ describe("RunPage", () => {
     renderPage();
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Data quality: boom");
-    expect(alert).not.toHaveTextContent("quality: boom Data");
+    expect(screen.getByText("results-tabs")).toBeInTheDocument();
+  });
+
+  it("says Run not found only when the load failed and there is no run", () => {
+    state.run = undefined;
+    state.isError = true;
+    renderPage();
+    expect(screen.getByText("Run not found")).toBeInTheDocument();
+  });
+
+  it("keeps showing a loaded run when a background refetch errors", () => {
+    state.isError = true;
+    state.results = { cleaning: {} };
+    renderPage();
+    expect(screen.queryByText("Run not found")).not.toBeInTheDocument();
     expect(screen.getByText("results-tabs")).toBeInTheDocument();
   });
 

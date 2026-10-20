@@ -10,9 +10,15 @@ const ISSUE_LABEL: Record<string, string> = {
   outliers: "Outliers",
 };
 
-export function QualityIssuesTable({ issues }: { issues: QualityIssue[] }) {
+export function QualityIssuesTable({
+  issues,
+  emptyMessage = "No data quality issues remain after cleaning.",
+}: {
+  issues: QualityIssue[];
+  emptyMessage?: string;
+}) {
   if (issues.length === 0) {
-    return <p className="text-sm text-muted-700">No data quality issues remain after cleaning.</p>;
+    return <p className="text-sm text-muted-700">{emptyMessage}</p>;
   }
   const sorted = [...issues].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || b.pct - a.pct);
   return (

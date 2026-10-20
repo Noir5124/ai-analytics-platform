@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider, useAuth } from "./AuthProvider";
 import { apiFetch } from "../lib/api";
+import { queryClient } from "../lib/queryClient";
 import { getAccessToken, setAccessToken } from "../lib/tokenStore";
 
 function Probe() {
@@ -52,9 +53,11 @@ describe("AuthProvider", () => {
     );
     render(<AuthProvider><Probe /></AuthProvider>);
     await waitFor(() => expect(screen.getByText("authenticated:a@b.co")).toBeInTheDocument());
+    queryClient.setQueryData(["runs", "recent"], [{ id: "r1" }]);
     await act(async () => {
       await apiFetch("/api/datasets").catch(() => undefined);
     });
     await waitFor(() => expect(screen.getByText("anonymous:-")).toBeInTheDocument());
+    expect(queryClient.getQueryData(["runs", "recent"])).toBeUndefined(); // cache cleared on expiry
   });
 });

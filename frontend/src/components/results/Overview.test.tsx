@@ -21,6 +21,23 @@ describe("Overview", () => {
     expect(screen.getByText(/before cleaning: not enough data/)).toBeInTheDocument();
   });
 
+  it("mentions dropped columns and omits zero parts", () => {
+    const quality: QualityPayload = { before: q(80), after: q(90), delta: 10 };
+    const dropped = { ...cleaning({}), dropped_columns: ["a", "b"] };
+    render(<Overview quality={quality} cleaning={dropped} />);
+    expect(screen.getByText("2 columns dropped · before cleaning: 80.0")).toBeInTheDocument();
+  });
+
+  it("shows the before score, labelled, with no delta chip when cleaning failed", () => {
+    const quality: QualityPayload = {
+      before: q(72.5), after: null, delta: null, warnings: ["cleaning failed — scored raw data"],
+    };
+    render(<Overview quality={quality} cleaning={null} />);
+    expect(screen.getByText("72.5")).toBeInTheDocument();
+    expect(screen.getByText("Before cleaning — cleaning failed")).toBeInTheDocument();
+    expect(screen.queryByText(/from before/)).not.toBeInTheDocument();
+  });
+
   it("omits the note when nothing was imputed", () => {
     const quality: QualityPayload = { before: q(90), after: q(90), delta: 0 };
     render(<Overview quality={quality} cleaning={cleaning({})} />);
