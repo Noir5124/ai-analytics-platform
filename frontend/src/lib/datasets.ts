@@ -131,7 +131,7 @@ export function uploadErrorMessage(err: unknown): string {
       case "parse_error":
         return "We couldn't read this file — check it's a valid CSV/Excel";
       case "invalid_niches":
-        return "Pick between 1 and 3 niches";
+        return "Pick between 1 and 3 niches (Other is used on its own)";
     }
   }
   return "Something went wrong. Please try again.";

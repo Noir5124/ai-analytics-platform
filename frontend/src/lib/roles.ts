@@ -163,6 +163,10 @@ export const ROLE_GROUPS: RoleGroup[] = [
 
 const LABELS = new Map(ROLE_GROUPS.flatMap((g) => g.roles.map((r) => [r.id, r.label] as const)));
 
+const MULTI = new Set(ROLE_GROUPS.flatMap((g) => g.roles.filter((r) => r.multi).map((r) => r.id)));
+
+export const isMultiRole = (id: string): boolean => MULTI.has(id);
+
 export function roleLabel(id: string): string {
   return LABELS.get(id) ?? id.replace(/_/g, " ");
 }

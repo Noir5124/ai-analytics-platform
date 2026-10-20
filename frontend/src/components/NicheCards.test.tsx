@@ -40,4 +40,16 @@ describe("NicheCards", () => {
     expect(card(/Marketing/)).toHaveTextContent("Primary");
     expect(screen.getAllByText("Primary")).toHaveLength(1);
   });
+
+  it("selecting Other clears the others, and picking another niche clears Other", () => {
+    render(<Harness initial={["sales_retail", "finance"]} />);
+    fireEvent.click(card(/Other/));
+    expect(card(/Other/)).toHaveAttribute("aria-checked", "true");
+    expect(card(/Sales/)).toHaveAttribute("aria-checked", "false");
+    expect(card(/Finance/)).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(card(/Marketing/));
+    expect(card(/Marketing/)).toHaveAttribute("aria-checked", "true");
+    expect(card(/Other/)).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText(/Other is used on its own/)).toBeInTheDocument();
+  });
 });

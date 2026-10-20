@@ -81,4 +81,31 @@ describe("RoleTable", () => {
     expect(screen.getByText("Manual")).toBeInTheDocument();
     expect(screen.queryByText("Low / unmapped")).not.toBeInTheDocument();
   });
+
+  it("warns which column a single-column role pick will replace", () => {
+    render(
+      <RoleTable
+        columns={{
+          sales: col({ role: "revenue" }),
+          total: col({ role: "revenue", source: "user", usage: "kpi_role" }),
+        }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Will replace sales")).toBeInTheDocument();
+  });
+
+  it("does not warn for multi roles or when no other column holds the role", () => {
+    render(
+      <RoleTable
+        columns={{
+          a: col({ role: "cost" }),
+          b: col({ role: "cost", source: "user" }),
+          c: col({ role: "revenue", source: "user" }),
+        }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/Will replace/)).not.toBeInTheDocument();
+  });
 });

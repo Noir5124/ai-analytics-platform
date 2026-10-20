@@ -1,5 +1,5 @@
 import { Badge } from "./ui/Badge";
-import { roleLabel, rolesForType } from "../lib/roles";
+import { isMultiRole, roleLabel, rolesForType } from "../lib/roles";
 import type { ColumnProfile, ColumnUsage } from "../lib/datasets";
 
 interface RoleTableProps {
@@ -59,6 +59,12 @@ function RoleSelect({
   );
 }
 
+/** The other column that saving this user-picked single-column role would unmap, if any. */
+function replacedColumn(name: string, col: ColumnProfile, columns: Record<string, ColumnProfile>): string | null {
+  if (col.source !== "user" || !col.role || isMultiRole(col.role)) return null;
+  return Object.entries(columns).find(([other, c]) => other !== name && c.role === col.role)?.[0] ?? null;
+}
+
 export function RoleTable({ columns, onChange }: RoleTableProps) {
   const entries = Object.entries(columns);
   return (
@@ -95,6 +101,9 @@ export function RoleTable({ columns, onChange }: RoleTableProps) {
                         <RoleSelect name={name} col={col} onChange={onChange} />
                         {col.source === "user" && <Badge tone="primary">edited</Badge>}
                       </div>
+                      {replacedColumn(name, col, columns) && (
+                        <p className="mt-1 text-xs text-warning">Will replace {replacedColumn(name, col, columns)}</p>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       {col.source === "user" ? <Badge tone="primary">Manual</Badge> : <ConfidenceBadge col={col} />}

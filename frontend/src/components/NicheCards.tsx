@@ -15,6 +15,7 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 export const MAX_NICHES = 3;
+const OTHER = "other";
 
 interface NicheCardsProps {
   value: string[];
@@ -28,11 +29,14 @@ export function NicheCards({ value, onChange }: NicheCardsProps) {
     if (value.includes(id)) {
       setLimitHit(false);
       onChange(value.filter((v) => v !== id)); // removing the primary promotes the next one
-    } else if (value.length >= MAX_NICHES) {
+    } else if (id === OTHER) {
+      setLimitHit(false);
+      onChange([OTHER]); // Other is used on its own
+    } else if (value.filter((v) => v !== OTHER).length >= MAX_NICHES) {
       setLimitHit(true);
     } else {
       setLimitHit(false);
-      onChange([...value, id]);
+      onChange([...value.filter((v) => v !== OTHER), id]);
     }
   };
 
@@ -72,7 +76,7 @@ export function NicheCards({ value, onChange }: NicheCardsProps) {
         })}
       </div>
       <p className={`text-xs ${limitHit ? "text-danger" : "text-muted-700"}`} aria-live="polite">
-        {limitHit ? "Pick up to 3 niches" : "Pick 1–3 niches. The first one you choose is the primary niche."}
+        {limitHit ? "Pick up to 3 niches" : "Pick 1–3 niches. The first one you choose is the primary niche. Other is used on its own."}
       </p>
     </div>
   );
