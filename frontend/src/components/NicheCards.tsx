@@ -1,6 +1,8 @@
-import { BarChart3, Briefcase, HeartPulse, Megaphone, Shapes, ShoppingBag, Truck } from "lucide-react";
+import { BarChart3, Briefcase, Check, HeartPulse, Megaphone, Shapes, ShoppingBag, Truck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useState } from "react";
 import { NICHES } from "../lib/datasets";
+import { Badge } from "./ui/Badge";
 
 const ICONS: Record<string, LucideIcon> = {
   sales_retail: ShoppingBag,
@@ -12,38 +14,66 @@ const ICONS: Record<string, LucideIcon> = {
   other: Shapes,
 };
 
+export const MAX_NICHES = 3;
+
 interface NicheCardsProps {
-  value: string | null;
-  onChange: (id: string) => void;
+  value: string[];
+  onChange: (next: string[]) => void;
 }
 
 export function NicheCards({ value, onChange }: NicheCardsProps) {
+  const [limitHit, setLimitHit] = useState(false);
+
+  const toggle = (id: string) => {
+    if (value.includes(id)) {
+      setLimitHit(false);
+      onChange(value.filter((v) => v !== id)); // removing the primary promotes the next one
+    } else if (value.length >= MAX_NICHES) {
+      setLimitHit(true);
+    } else {
+      setLimitHit(false);
+      onChange([...value, id]);
+    }
+  };
+
   return (
-    <div role="radiogroup" aria-label="Dataset niche" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {NICHES.map((n) => {
-        const Icon = ICONS[n.id];
-        const selected = value === n.id;
-        return (
-          <button
-            key={n.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            onClick={() => onChange(n.id)}
-            className={`flex items-start gap-3 rounded-xl border bg-white p-4 text-left transition-colors hover:bg-frost-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
-              selected ? "border-primary ring-2 ring-primary-500" : "border-frost"
-            }`}
-          >
-            <span className="rounded-lg bg-frost-light p-2 text-primary-600">
-              <Icon className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span>
-              <span className="block text-sm font-semibold text-primary-900">{n.label}</span>
-              <span className="block text-xs text-muted-700">{n.description}</span>
-            </span>
-          </button>
-        );
-      })}
+    <div className="space-y-3">
+      <div role="group" aria-label="Dataset niches" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {NICHES.map((n) => {
+          const Icon = ICONS[n.id];
+          const selected = value.includes(n.id);
+          const primary = value[0] === n.id;
+          return (
+            <button
+              key={n.id}
+              type="button"
+              role="checkbox"
+              aria-checked={selected}
+              onClick={() => toggle(n.id)}
+              className={`relative flex items-start gap-3 rounded-xl border bg-white p-4 text-left transition-colors hover:bg-frost-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
+                selected ? "border-primary ring-2 ring-primary-500" : "border-frost"
+              }`}
+            >
+              <span className="rounded-lg bg-frost-light p-2 text-primary-600">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-primary-900">{n.label}</span>
+                <span className="block text-xs text-muted-700">{n.description}</span>
+              </span>
+              {selected && (
+                <span className="flex flex-col items-end gap-1">
+                  <Check className="h-4 w-4 text-primary-600" aria-hidden="true" />
+                  {primary && <Badge tone="primary">Primary</Badge>}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <p className={`text-xs ${limitHit ? "text-danger" : "text-muted-700"}`} aria-live="polite">
+        {limitHit ? "Pick up to 3 niches" : "Pick 1–3 niches. The first one you choose is the primary niche."}
+      </p>
     </div>
   );
 }

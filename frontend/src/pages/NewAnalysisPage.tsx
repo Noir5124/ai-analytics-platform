@@ -8,7 +8,7 @@ import { nicheLabel, uploadDataset, uploadErrorMessage } from "../lib/datasets";
 
 export default function NewAnalysisPage() {
   const navigate = useNavigate();
-  const [niche, setNiche] = useState<string | null>(null);
+  const [niches, setNiches] = useState<string[]>([]);
   const [step, setStep] = useState<1 | 2>(1);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -16,11 +16,11 @@ export default function NewAnalysisPage() {
   const uploading = progress !== null;
 
   const onFile = async (file: File) => {
-    if (!niche) return;
+    if (niches.length === 0) return;
     setError(null);
     setProgress(0);
     try {
-      const ds = await uploadDataset(file, niche, setProgress);
+      const ds = await uploadDataset(file, niches, setProgress);
       navigate(`/datasets/${ds.id}/roles`);
     } catch (err) {
       setError(uploadErrorMessage(err));
@@ -33,7 +33,7 @@ export default function NewAnalysisPage() {
       <header>
         <h1 className="text-xl font-semibold text-primary-900">New analysis</h1>
         <p className="text-sm text-muted-700">
-          Step {step} of 2 — {step === 1 ? "choose your niche" : "upload your dataset"}
+          Step {step} of 2 — {step === 1 ? "choose your niches" : "upload your dataset"}
         </p>
       </header>
 
@@ -41,11 +41,11 @@ export default function NewAnalysisPage() {
         <Card className="space-y-5">
           <div>
             <h2 className="text-base font-semibold text-primary-900">What kind of data is it?</h2>
-            <p className="text-sm text-muted-700">The niche decides which KPIs and analyses we offer.</p>
+            <p className="text-sm text-muted-700">Pick up to 3 niches — they decide which KPIs and analyses we offer.</p>
           </div>
-          <NicheCards value={niche} onChange={setNiche} />
+          <NicheCards value={niches} onChange={setNiches} />
           <div className="flex justify-end">
-            <Button disabled={!niche} onClick={() => setStep(2)}>
+            <Button disabled={niches.length === 0} onClick={() => setStep(2)}>
               Next
             </Button>
           </div>
@@ -55,10 +55,10 @@ export default function NewAnalysisPage() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold text-primary-900">Upload a file</h2>
-              <p className="text-sm text-muted-700">Niche: {nicheLabel(niche ?? "other")}</p>
+              <p className="text-sm text-muted-700">{niches.length > 1 ? "Niches" : "Niche"}: {niches.map(nicheLabel).join(" + ")}</p>
             </div>
             <Button variant="ghost" disabled={uploading} onClick={() => setStep(1)}>
-              Change niche
+              Change niches
             </Button>
           </div>
           <FileDropzone onFile={onFile} disabled={uploading} />

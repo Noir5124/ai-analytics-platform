@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DataPreviewTable } from "../components/DataPreviewTable";
-import { RoleTable } from "../components/RoleTable";
+import { RoleTable, USAGE_SECTIONS } from "../components/RoleTable";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -51,6 +51,12 @@ export default function RolesReviewPage() {
     return out;
   }, [dataset, overrides]);
 
+  const usageSummary = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const col of Object.values(dataset?.profile?.columns ?? {})) counts[col.usage] = (counts[col.usage] ?? 0) + 1;
+    return USAGE_SECTIONS.map((s) => `${counts[s.usage] ?? 0} ${s.summary}`).join(" · ");
+  }, [dataset]);
+
   const dirty = Object.keys(overrides).length > 0;
 
   const save = async () => {
@@ -98,7 +104,7 @@ export default function RolesReviewPage() {
       <header className="space-y-1">
         <h1 className="text-xl font-semibold text-primary-900">Review column roles</h1>
         <p className="text-sm text-muted-700">
-          {dataset.original_name} · {nicheLabel(dataset.niche)} · {dataset.row_count.toLocaleString()} rows ×{" "}
+          {dataset.original_name} · {dataset.niches.map(nicheLabel).join(" + ")} · {dataset.row_count.toLocaleString()} rows ×{" "}
           {dataset.col_count} columns
         </p>
       </header>
@@ -122,6 +128,12 @@ export default function RolesReviewPage() {
         <h2 className="text-sm font-semibold text-primary-900">Detected roles</h2>
         <p className="text-xs text-muted-700">
           Correct any role we got wrong. KPIs are only computed from confidently mapped roles.
+        </p>
+        <p
+          aria-label="Column usage summary"
+          className="rounded-xl border border-frost bg-frost-light px-3 py-2 text-sm font-medium text-primary-800"
+        >
+          {usageSummary}
         </p>
         <RoleTable columns={columns} onChange={(col, role) => setOverrides((o) => ({ ...o, [col]: role }))} />
       </section>

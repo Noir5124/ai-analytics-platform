@@ -74,7 +74,7 @@ export default function DatasetsPage() {
             <thead className="bg-frost-light text-xs uppercase tracking-wide text-primary-800">
               <tr>
                 <th className="px-4 py-2 font-semibold">Name</th>
-                <th className="px-4 py-2 font-semibold">Niche</th>
+                <th className="px-4 py-2 font-semibold">Niches</th>
                 <th className="px-4 py-2 font-semibold">Rows × cols</th>
                 <th className="px-4 py-2 font-semibold">Size</th>
                 <th className="px-4 py-2 font-semibold">Uploaded</th>
@@ -86,7 +86,13 @@ export default function DatasetsPage() {
                 <tr key={d.id} className="border-t border-frost hover:bg-frost-light/50">
                   <td className="px-4 py-3 font-medium text-primary-900">{d.original_name}</td>
                   <td className="px-4 py-3">
-                    <Badge tone="primary">{nicheLabel(d.niche)}</Badge>
+                    <div className="flex flex-wrap gap-1">
+                      {d.niches.map((n, i) => (
+                        <Badge key={n} tone={i === 0 ? "primary" : "neutral"}>
+                          {nicheLabel(n)}
+                        </Badge>
+                      ))}
+                    </div>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-muted-700">
                     {d.row_count.toLocaleString()} × {d.col_count}

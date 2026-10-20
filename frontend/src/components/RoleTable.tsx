@@ -1,19 +1,66 @@
 import { Badge } from "./ui/Badge";
-import { ROLE_OPTIONS } from "../lib/datasets";
-import type { ColumnProfile } from "../lib/datasets";
+import { roleLabel, rolesForType } from "../lib/roles";
+import type { ColumnProfile, ColumnUsage } from "../lib/datasets";
 
 interface RoleTableProps {
   columns: Record<string, ColumnProfile>;
   onChange: (column: string, role: string | null) => void;
 }
 
-function ConfidenceBadge({ role, confidence }: { role: string | null; confidence: number }) {
-  if (role && confidence >= 0.85) return <Badge tone="success">High</Badge>;
-  if (role && confidence >= 0.6) return <Badge tone="warning">Medium</Badge>;
+export const USAGE_SECTIONS: { usage: ColumnUsage; title: string; description: string; summary: string }[] = [
+  { usage: "kpi_role", title: "KPI roles", description: "Columns mapped to a role that KPI formulas rely on", summary: "KPI roles" },
+  { usage: "measure", title: "Measures", description: "Numeric columns used in analysis, trends and predictions", summary: "measures" },
+  { usage: "dimension", title: "Dimensions", description: "Categories used to slice and compare results", summary: "dimensions" },
+  { usage: "flag", title: "Flags", description: "Yes/no columns used for rates and classification", summary: "flags" },
+  { usage: "time", title: "Time", description: "Date columns used for trends and forecasting", summary: "time" },
+  { usage: "excluded", title: "Excluded", description: "Identifiers and free text — not analysed", summary: "excluded" },
+];
+
+const ANALYSED: ColumnUsage[] = ["measure", "dimension", "flag", "time"];
+
+function ConfidenceBadge({ col }: { col: ColumnProfile }) {
+  if (col.role && col.confidence >= 0.85) return <Badge tone="success">High</Badge>;
+  if (col.role && col.confidence >= 0.6) return <Badge tone="warning">Medium</Badge>;
+  if (ANALYSED.includes(col.usage)) return <Badge tone="primary">Used in analysis</Badge>;
   return <Badge tone="neutral">Low / unmapped</Badge>;
 }
 
+function RoleSelect({
+  name,
+  col,
+  onChange,
+}: {
+  name: string;
+  col: ColumnProfile;
+  onChange: RoleTableProps["onChange"];
+}) {
+  const groups = rolesForType(col.type);
+  const offered = groups.some((g) => g.roles.some((r) => r.id === col.role));
+  return (
+    <select
+      aria-label={`Role for ${name}`}
+      value={col.role ?? ""}
+      onChange={(e) => onChange(name, e.target.value === "" ? null : e.target.value)}
+      className="rounded-lg border border-frost-dark bg-white px-2 py-1 text-sm text-primary-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-200"
+    >
+      <option value="">— No role —</option>
+      {col.role && !offered && <option value={col.role}>{roleLabel(col.role)}</option>}
+      {groups.map((g) => (
+        <optgroup key={g.group} label={g.label}>
+          {g.roles.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.label}
+              {r.multi ? " (multi)" : ""}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
 export function RoleTable({ columns, onChange }: RoleTableProps) {
+  const entries = Object.entries(columns);
   return (
     <div className="overflow-x-auto rounded-xl border border-frost">
       <table className="min-w-full text-left text-sm">
@@ -26,42 +73,40 @@ export function RoleTable({ columns, onChange }: RoleTableProps) {
             <th className="px-3 py-2 font-semibold">Sample values</th>
           </tr>
         </thead>
-        <tbody>
-          {Object.entries(columns).map(([name, col]) => (
-            <tr key={name} className="border-t border-frost">
-              <td className="whitespace-nowrap px-3 py-2 font-medium text-primary-900">{name}</td>
-              <td className="px-3 py-2 text-muted-700">{col.type}</td>
-              <td className="px-3 py-2">
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label={`Role for ${name}`}
-                    value={col.role ?? ""}
-                    onChange={(e) => onChange(name, e.target.value === "" ? null : e.target.value)}
-                    className="rounded-lg border border-frost-dark bg-white px-2 py-1 text-sm text-primary-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-200"
-                  >
-                    <option value="">— No role —</option>
-                    {ROLE_OPTIONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                  {col.source === "user" && <Badge tone="primary">edited</Badge>}
-                </div>
-              </td>
-              <td className="px-3 py-2">
-                {col.source === "user" ? (
-                  <Badge tone="primary">Manual</Badge>
-                ) : (
-                  <ConfidenceBadge role={col.role} confidence={col.confidence} />
-                )}
-              </td>
-              <td className="max-w-xs truncate px-3 py-2 text-xs text-muted-700">
-                {col.sample_values.slice(0, 3).join(", ")}
-              </td>
-            </tr>
-          ))}
-        </tbody>
+        {USAGE_SECTIONS.map((section) => {
+          const rows = entries.filter(([, c]) => c.usage === section.usage);
+          if (rows.length === 0) return null;
+          return (
+            <tbody key={section.usage} aria-label={section.title}>
+              <tr className="border-t border-frost bg-frost-light/60">
+                <td colSpan={5} className="px-3 py-2">
+                  <h3 className="text-sm font-semibold text-primary-900">
+                    {section.title} <span className="font-normal text-muted-700">({rows.length})</span>
+                  </h3>
+                  <p className="text-xs text-muted-700">{section.description}</p>
+                </td>
+              </tr>
+              {rows.map(([name, col]) => (
+                <tr key={name} className="border-t border-frost">
+                    <td className="whitespace-nowrap px-3 py-2 font-medium text-primary-900">{name}</td>
+                    <td className="px-3 py-2 text-muted-700">{col.type}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <RoleSelect name={name} col={col} onChange={onChange} />
+                        {col.source === "user" && <Badge tone="primary">edited</Badge>}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2">
+                      {col.source === "user" ? <Badge tone="primary">Manual</Badge> : <ConfidenceBadge col={col} />}
+                    </td>
+                    <td className="max-w-xs truncate px-3 py-2 text-xs text-muted-700">
+                      {col.sample_values.slice(0, 3).join(", ")}
+                    </td>
+                </tr>
+              ))}
+            </tbody>
+          );
+        })}
       </table>
     </div>
   );

@@ -13,14 +13,16 @@ test("register → upload → roles review → delete", async ({ page }) => {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/new$/);
 
-  await page.getByRole("radio", { name: /Delivery Logistics/ }).click();
+  await page.getByRole("checkbox", { name: /Delivery Logistics/ }).click();
+  await page.getByRole("checkbox", { name: /Finance/ }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByLabel("Choose dataset file").setInputFiles(SAMPLE);
 
   await expect(page).toHaveURL(/\/datasets\/[^/]+\/roles$/);
   await expect(page.getByRole("heading", { name: "Review column roles" })).toBeVisible();
-  const roleSelect = page.locator('select[aria-label^="Role for "]').filter({ has: page.locator('option[value="delivery_time"]:checked') });
-  const row = page.locator("tr").filter({ has: roleSelect });
+  const kpiSection = page.getByRole("rowgroup", { name: "KPI roles" });
+  await expect(kpiSection).toBeVisible();
+  const row = kpiSection.locator("tr").filter({ has: page.locator('option[value="delivery_time"]:checked') });
   await expect(row).toHaveCount(1);
   await expect(row.getByText("High", { exact: true })).toBeVisible();
 

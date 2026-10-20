@@ -1,9 +1,12 @@
 import { ApiError, apiFetch, notifySessionExpired, refreshAccessToken } from "./api";
 import { getAccessToken } from "./tokenStore";
 
+export type ColumnUsage = "kpi_role" | "measure" | "dimension" | "flag" | "time" | "excluded";
+
 export interface ColumnProfile {
   type: string;
   role: string | null;
+  usage: ColumnUsage;
   confidence: number;
   missing_pct: number;
   unique_count: number;
@@ -27,7 +30,7 @@ export interface DatasetProfile {
 export interface Dataset {
   id: string;
   original_name: string;
-  niche: string;
+  niches: string[];
   row_count: number;
   col_count: number;
   size_bytes: number;
@@ -54,16 +57,9 @@ export function nicheLabel(id: string): string {
   return NICHES.find((n) => n.id === id)?.label ?? id;
 }
 
-export const ROLE_OPTIONS = [
-  "date", "revenue", "cost", "profit", "price", "quantity", "discount", "salary", "age", "tenure",
-  "rating", "delivery_time", "promised_time", "distance", "order_id", "customer_id", "employee_id",
-  "product", "category", "region", "department", "status", "channel", "campaign", "gender",
-  "patient_id", "diagnosis", "length_of_stay",
-] as const;
-
 const BASE = "/api/datasets";
 
-function xhrUpload(file: File, niche: string, onProgress?: (pct: number) => void): Promise<Dataset> {
+function xhrUpload(file: File, niches: string[], onProgress?: (pct: number) => void): Promise<Dataset> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", BASE);
@@ -90,21 +86,21 @@ function xhrUpload(file: File, niche: string, onProgress?: (pct: number) => void
     xhr.onerror = () => reject(new ApiError(0, "network_error", "Network error"));
     const form = new FormData();
     form.append("file", file);
-    form.append("niche", niche);
+    for (const n of niches) form.append("niches", n);
     xhr.send(form);
   });
 }
 
 export async function uploadDataset(
   file: File,
-  niche: string,
+  niches: string[],
   onProgress?: (pct: number) => void,
 ): Promise<Dataset> {
   try {
-    return await xhrUpload(file, niche, onProgress);
+    return await xhrUpload(file, niches, onProgress);
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
-      if (await refreshAccessToken()) return xhrUpload(file, niche, onProgress);
+      if (await refreshAccessToken()) return xhrUpload(file, niches, onProgress);
       notifySessionExpired();
     }
     throw err;
@@ -134,8 +130,8 @@ export function uploadErrorMessage(err: unknown): string {
         return "The file has no data rows";
       case "parse_error":
         return "We couldn't read this file — check it's a valid CSV/Excel";
-      case "unknown_niche":
-        return "Please choose one of the listed niches";
+      case "invalid_niches":
+        return "Pick between 1 and 3 niches";
     }
   }
   return "Something went wrong. Please try again.";
