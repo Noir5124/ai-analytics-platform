@@ -70,6 +70,8 @@ def login_user(
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
         verify_password(_DUMMY_HASH, password)
+        record_audit(db, actions.LOGIN_FAILED, None, ip, {"reason": "unknown_email"})  # never store the email
+        db.commit()
         raise _invalid_credentials()
 
     now = _now()
@@ -148,6 +150,8 @@ def logout(db: Session, raw: str | None, ip: str | None) -> None:
 
 def delete_account(db: Session, user: User, password: str, ip: str | None) -> None:
     if not verify_password(user.password_hash, password):
+        record_audit(db, actions.LOGIN_FAILED, user.id, ip, {"reason": "delete_account"})
+        db.commit()
         raise _invalid_credentials()
     record_audit(db, actions.DELETE_ACCOUNT, user.id, ip)
     db.delete(user)  # refresh tokens go via ON DELETE CASCADE; audit rows keep, user_id -> NULL

@@ -104,3 +104,23 @@ def test_delete_account_requires_password_and_cascades(client, db, tmp_data_dir)
     assert db.query(User).count() == 0
     assert db.query(RefreshToken).count() == 0
     assert "delete_account" in [a.action for a in db.query(AuditLog)]
+
+
+def test_unknown_email_login_audited_without_email(client, db):
+    client.post("/api/auth/login", json={"email": "ghost@x.com", "password": "bad"})
+    log = db.query(AuditLog).filter_by(action="login_failed").one()
+    assert log.user_id is None and log.metadata_ == {"reason": "unknown_email"}
+    assert "ghost" not in str(log.metadata_)
+
+
+def test_delete_account_wrong_password_audited_and_rate_limited(client, db):
+    reg = register(client).json()
+    headers = {"Authorization": f"Bearer {reg['access_token']}"}
+    for _ in range(5):
+        r = client.request("DELETE", "/api/auth/me", json={"password": "wrongpassword"}, headers=headers)
+        assert r.status_code == 401
+    logs = db.query(AuditLog).filter_by(action="login_failed").all()
+    assert len(logs) == 5 and all(a.metadata_ == {"reason": "delete_account"} for a in logs)
+    assert all(str(a.user_id) == reg["user"]["id"] for a in logs)
+    r = client.request("DELETE", "/api/auth/me", json={"password": "longpassword1"}, headers=headers)
+    assert r.status_code == 429 and db.query(User).count() == 1

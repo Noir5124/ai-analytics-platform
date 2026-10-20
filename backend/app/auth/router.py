@@ -103,6 +103,7 @@ def me(user: User = Depends(get_current_user)):
 
 
 @router.delete("/me", status_code=204)
+@limiter.limit("5/minute")
 def delete_me(
     body: DeleteAccountIn,
     request: Request,
