@@ -247,3 +247,27 @@ Sidebar (collapsible to icons): New Analysis, Datasets, Dashboard, Chat, Recent 
 4. Predictive analytics + what-if simulator.
 5. Chatbot (provider interface, 4 adapters, tools, verifier).
 Each phase ends with a working, demoable app and passing tests.
+
+## 12. Amendment (2026-10-20): multi-niche datasets & richer column understanding
+
+Trigger: user feedback — real logistics dataset (63 columns) had only 11 columns mapped; user wants to
+pick multiple niches.
+
+- **Multiple niches:** a dataset has `niches: list[str]` (1–3 distinct valid ids; first = primary).
+  Synonyms (and, in Phase 3, KPI libraries) are the union of the selected niches plus `other`.
+- **Richer role vocabulary (~75 roles):** specific date roles (`pickup_date`, `delivery_date`,
+  `ship_date`, `hire_date`, `admission_date`, `discharge_date`, `due_date`), logistics/ops roles
+  (`weight`, `delay`, `stops`, `emissions`, `latitude`, `longitude`, `vehicle_type`, `carrier`,
+  `weather`, `traffic`, `priority`, `city`, `warehouse`, `route`), satisfaction/utilisation/score
+  roles, marketing funnel roles, HR/finance/healthcare roles, more id roles, and boolean flag roles
+  (`late_flag`, `return_flag`, `attrition_flag`, `churn_flag`, `readmitted_flag`, `holiday_flag`).
+- **Multi-column roles:** a role may declare `multi: true` (`cost`, `latitude`, `longitude`, `city`);
+  every confident column gets it, and overrides of a multi role never unmap other holders.
+  All other roles stay one-column-per-role.
+- **Column usage:** every column gets `usage` ∈ `kpi_role` (has a role) | `measure` (numeric) |
+  `dimension` (categorical) | `flag` (boolean) | `time` (datetime) | `excluded` (id/text without a
+  role). Unmapped measures/dimensions/flags/times ARE used by generic analytics, prediction and
+  what-if (Phases 2–4); only `excluded` columns are ignored. The roles review UI groups columns by
+  usage so nothing important looks discarded.
+- **AI role suggestions** (LLM proposes roles for still-unmapped columns from names + types only,
+  user confirms) are deferred to Phase 5, when the `LLMProvider` exists. Never auto-applied.
