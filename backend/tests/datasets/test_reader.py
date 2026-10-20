@@ -22,6 +22,10 @@ def test_empty_bytes_rejected():
     assert_app_error(lambda: read_dataframe(b"", "csv"), "empty_dataset")
 
 
+def test_ragged_csv_rejected():
+    assert_app_error(lambda: read_dataframe(fixture_bytes("ragged.csv"), "csv"), "parse_error")
+
+
 def test_reads_xlsx():
     assert len(read_dataframe(fixture_bytes("tiny.xlsx"), "xlsx")) > 0
 

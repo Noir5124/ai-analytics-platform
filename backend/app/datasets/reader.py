@@ -54,7 +54,17 @@ def _read_csv(raw: bytes) -> pd.DataFrame:
     delimiter = _sniff_delimiter(text)
     header = next(csv.reader(io.StringIO(text), delimiter=delimiter, skipinitialspace=True), [])
     names = _clean_headers(header)
-    return pd.read_csv(io.StringIO(text), sep=delimiter, skipinitialspace=True, header=0, names=names)
+    _reject_extra_fields(text, delimiter, len(names))
+    return pd.read_csv(
+        io.StringIO(text), sep=delimiter, skipinitialspace=True, header=0, names=names, index_col=False
+    )
+
+
+def _reject_extra_fields(text: str, delimiter: str, width: int) -> None:
+    """Rows wider than the header would silently misalign columns, so refuse the file."""
+    for row in csv.reader(io.StringIO(text), delimiter=delimiter, skipinitialspace=True):
+        if len(row) > width:
+            raise ValueError("row has more fields than the header")
 
 
 def _read_excel(raw: bytes, kind: str) -> pd.DataFrame:

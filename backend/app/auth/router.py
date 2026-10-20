@@ -7,6 +7,7 @@ from app.auth.models import User
 from app.auth.schemas import DeleteAccountIn, LoginIn, RegisterIn, TokenOut, UserOut
 from app.core.config import get_settings
 from app.core.db import get_db
+from app.datasets.storage import delete_user_dir
 from app.core.ratelimit import limiter
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -104,7 +105,9 @@ def delete_me(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    user_id = user.id
     service.delete_account(db, user, body.password, _ip(request))
+    delete_user_dir(user_id)
     response = Response(status_code=204)
     _clear_cookie(response)
     return response

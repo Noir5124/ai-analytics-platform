@@ -1,4 +1,7 @@
+import uuid
+
 from app.audit.models import AuditLog
+from app.datasets.storage import store_encrypted
 from app.auth.models import RefreshToken, User
 
 
@@ -85,15 +88,19 @@ def test_audit_events_written(client, db):
     assert actions == ["register", "login_failed"]
 
 
-def test_delete_account_requires_password_and_cascades(client, db):
-    tok = register(client).json()["access_token"]
+def test_delete_account_requires_password_and_cascades(client, db, tmp_data_dir):
+    reg = register(client).json()
+    tok, user_id = reg["access_token"], reg["user"]["id"]
     headers = {"Authorization": f"Bearer {tok}"}
+    store_encrypted(uuid.UUID(user_id), b"x")
+    assert (tmp_data_dir / user_id).exists()
     r = client.request("DELETE", "/api/auth/me", json={"password": "wrongpassword"}, headers=headers)
     assert r.status_code == 401 and r.json()["code"] == "invalid_credentials"
     assert db.query(User).count() == 1
 
     r = client.request("DELETE", "/api/auth/me", json={"password": "longpassword1"}, headers=headers)
     assert r.status_code == 204
+    assert not (tmp_data_dir / user_id).exists()
     assert db.query(User).count() == 0
     assert db.query(RefreshToken).count() == 0
     assert "delete_account" in [a.action for a in db.query(AuditLog)]

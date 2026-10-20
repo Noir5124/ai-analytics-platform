@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 
 from app.auth.router import router as auth_router
+from app.datasets.router import router as datasets_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.middleware import SecurityHeadersMiddleware
@@ -24,6 +25,7 @@ def create_app() -> FastAPI:
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
     app.include_router(auth_router)
+    app.include_router(datasets_router)
 
     @app.get("/api/health")
     def health() -> dict:

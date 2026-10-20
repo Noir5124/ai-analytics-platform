@@ -1,0 +1,31 @@
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+
+class ProfileOut(BaseModel):
+    columns: dict[str, dict]
+    capabilities: dict[str, bool]
+
+
+class DatasetOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    original_name: str
+    niche: str
+    row_count: int
+    col_count: int
+    size_bytes: int
+    created_at: datetime
+    profile: ProfileOut | None = None
+
+
+class PreviewOut(BaseModel):
+    columns: list[str]
+    rows: list[list[str | None]]
+
+
+class RolesIn(BaseModel):
+    overrides: dict[str, str | None]
