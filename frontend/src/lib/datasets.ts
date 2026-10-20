@@ -141,6 +141,17 @@ export function uploadErrorMessage(err: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
+/** Friendly copy for a failed role save (400 role_type_mismatch names the column, role and types). */
+export function rolesErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.code === "role_type_mismatch") {
+    const d = err.details as { column?: string; role?: string; expected_type?: string; actual_type?: string } | null;
+    if (d?.column && d.role && d.expected_type && d.actual_type) {
+      return `${d.column} is ${d.actual_type}; ${d.role.replace(/_/g, " ")} needs a ${d.expected_type} column.`;
+    }
+  }
+  return "Couldn't save roles. Please try again.";
+}
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;

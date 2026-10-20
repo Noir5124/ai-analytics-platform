@@ -7,7 +7,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
-import { getDataset, getPreview, nicheLabel, updateRoles } from "../lib/datasets";
+import { getDataset, getPreview, nicheLabel, rolesErrorMessage, updateRoles } from "../lib/datasets";
 import type { Capabilities, ColumnProfile, Dataset, DatasetPreview } from "../lib/datasets";
 
 const CAPABILITY_LABELS: [keyof Capabilities, string][] = [
@@ -60,8 +60,8 @@ export default function RolesReviewPage() {
       setDataset(updated);
       setOverrides({});
       toast("Roles saved", "success");
-    } catch {
-      toast("Couldn't save roles. Please try again.", "danger");
+    } catch (err) {
+      toast(rolesErrorMessage(err), "danger");
     } finally {
       setSaving(false);
     }

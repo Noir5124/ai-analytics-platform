@@ -125,9 +125,24 @@ def update_roles(
             raise AppError("unknown_column", f"Unknown column: {column}", 400)
         if role is not None and role not in ROLES:
             raise AppError("unknown_role", f"Unknown role: {role}", 400)
+        actual = profile.columns[column]["type"]
+        if role is not None and ROLES[role].expected_type != actual:
+            expected = ROLES[role].expected_type
+            raise AppError(
+                "role_type_mismatch",
+                f"{column} is {actual}; {role} needs a {expected} column.",
+                400,
+                {"column": column, "role": role, "expected_type": expected, "actual_type": actual},
+            )
     merged = dict(profile.role_overrides or {})
     for column, role in overrides.items():
         merged[column] = role
+        if role is None:
+            continue
+        # A role maps to one column: whichever other column holds it now is explicitly unmapped.
+        for other, info in profile.columns.items():
+            if other != column and merged.get(other, info["role"]) == role:
+                merged[other] = None
     profile.role_overrides = merged
     profile.capabilities = compute_capabilities(effective_columns(profile), ds.row_count)
     db.commit()

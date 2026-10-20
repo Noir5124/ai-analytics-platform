@@ -126,7 +126,7 @@ def test_preview_corrupt_file_is_file_unavailable(client, tmp_data_dir):
 def test_role_override_applies_and_recomputes(client, db, tmp_data_dir):
     h = auth_headers(client, "a@x.com")
     ds = _sample(client, h).json()
-    col = next(n for n, c in ds["profile"]["columns"].items() if c["role"] != "discount")
+    col = next(n for n, c in ds["profile"]["columns"].items() if c["type"] == "numeric" and c["role"] != "discount")
     url = f"/api/datasets/{ds['id']}/roles"
     r = client.patch(url, headers=h, json={"overrides": {col: "discount"}})
     assert r.status_code == 200
@@ -136,7 +136,7 @@ def test_role_override_applies_and_recomputes(client, db, tmp_data_dir):
     got = client.get(f"/api/datasets/{ds['id']}", headers=h).json()
     assert got["profile"]["columns"][col]["role"] == "discount"
     stored = db.get(DatasetProfile, uuid.UUID(ds["id"]))
-    assert stored.role_overrides == {col: "discount"} and stored.columns[col]["role"] != "discount"
+    assert stored.role_overrides == {col: "discount", "discount": None} and stored.columns[col]["role"] != "discount"
 
     # null explicitly unmaps the column; re-picking the detected role reverts
     r = client.patch(url, headers=h, json={"overrides": {col: None}})
@@ -145,7 +145,7 @@ def test_role_override_applies_and_recomputes(client, db, tmp_data_dir):
     got = client.get(f"/api/datasets/{ds['id']}", headers=h).json()
     assert got["profile"]["columns"][col] == c
     assert got["profile"]["capabilities"].keys() == ds["profile"]["capabilities"].keys()
-    assert db.get(DatasetProfile, uuid.UUID(ds["id"])).role_overrides == {col: None}
+    assert db.get(DatasetProfile, uuid.UUID(ds["id"])).role_overrides == {col: None, "discount": None}
 
 
 def test_unknown_role_and_column_rejected(client, tmp_data_dir):
@@ -214,3 +214,44 @@ def test_delete_all_only_own(client, db, tmp_data_dir):
     assert [d["id"] for d in client.get("/api/datasets", headers=hb).json()] == [other]
     assert len(list(tmp_data_dir.rglob("*.bin"))) == 1
     assert db.query(AuditLog).filter_by(action="delete_all").count() == 1
+
+
+def _roles_of(ds_json):
+    return {n: c["role"] for n, c in ds_json["profile"]["columns"].items()}
+
+
+def test_override_unmaps_other_column_holding_the_role(client, db, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    ds = _sample(client, h).json()
+    roles = _roles_of(ds)
+    assert roles["revenue"] == "revenue" and roles["cost"] == "cost"
+    url = f"/api/datasets/{ds['id']}/roles"
+    r = client.patch(url, headers=h, json={"overrides": {"cost": "revenue"}})
+    assert r.status_code == 200
+    after = _roles_of(r.json())
+    assert after["cost"] == "revenue" and after["revenue"] is None
+    assert list(after.values()).count("revenue") == 1
+    assert db.get(DatasetProfile, uuid.UUID(ds["id"])).role_overrides == {"cost": "revenue", "revenue": None}
+    assert _roles_of(client.get(f"/api/datasets/{ds['id']}", headers=h).json()) == after
+
+
+def test_override_unmaps_previous_user_assigned_column(client, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    ds = _sample(client, h).json()
+    url = f"/api/datasets/{ds['id']}/roles"
+    client.patch(url, headers=h, json={"overrides": {"cost": "discount"}})
+    r = client.patch(url, headers=h, json={"overrides": {"price": "discount"}})
+    after = _roles_of(r.json())
+    assert after["price"] == "discount" and after["cost"] is None
+    assert list(after.values()).count("discount") == 1
+
+
+def test_role_type_mismatch_rejected(client, db, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    ds = _sample(client, h).json()
+    r = client.patch(f"/api/datasets/{ds['id']}/roles", headers=h, json={"overrides": {"region": "revenue"}})
+    assert r.status_code == 400 and r.json()["code"] == "role_type_mismatch"
+    assert r.json()["details"] == {
+        "column": "region", "role": "revenue", "expected_type": "numeric", "actual_type": "categorical",
+    }
+    assert db.get(DatasetProfile, uuid.UUID(ds["id"])).role_overrides == {}
