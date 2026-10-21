@@ -131,6 +131,7 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
                 current_df = final_df if final_df is not None else raw_df
             else:
                 db.add(RunResult(run_id=run.id, module=module, payload=payload))
+                ctx.results[module] = payload
                 if record is not None and "model" in result.artifacts:
                     model_path = store_encrypted(run.owner_id, result.artifacts["model"])
                     artifact_paths.append(model_path)

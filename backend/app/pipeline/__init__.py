@@ -21,6 +21,11 @@ def forecast_stage(df, ctx):
     return run(df, ctx)
 
 
+def whatif_stage(df, ctx):
+    from app.simulate.stage import whatif_stage as run
+    return run(df, ctx)
+
+
 # Registration order is execution order; quality scores cleaning's output so it must follow it.
 stages.PIPELINE.extend([
     ("cleaning", cleaning_stage, "Cleaning", None),
@@ -33,4 +38,5 @@ stages.PIPELINE.extend([
     ("top_bottom", top_bottom_stage, "Top and bottom performers", "top_bottom"),
     ("prediction", prediction_stage, "Prediction", "prediction"),
     ("forecast", forecast_stage, "Forecast", "forecast"),
+    ("whatif", whatif_stage, "What-if setup", "whatif"),
 ])

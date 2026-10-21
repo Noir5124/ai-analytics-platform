@@ -86,7 +86,9 @@ def test_whatif_needs_prediction_or_kpis(client, setup):
     assert _post(client, h, ds, ["whatif", "prediction"], {"prediction": {"target": target}}).status_code == 201
 
 
-def test_features_unavailable_without_patch(client, tmp_data_dir):
+def test_unavailable_feature_rejected(client, tmp_data_dir, monkeypatch):
+    monkeypatch.setattr(features_mod, "FEATURES", [dataclasses.replace(f, available=f.id != "whatif")
+                                                   for f in features_mod.FEATURES])
     h, ds = make_dataset(client)
     r = client.post("/api/runs", json={"dataset_id": ds, "features": ["whatif"]}, headers=h)
     assert r.status_code == 400 and r.json()["code"] == "feature_unavailable"

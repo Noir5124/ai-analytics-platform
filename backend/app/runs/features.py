@@ -28,7 +28,8 @@ FEATURES: list[FeatureSpec] = [
                 available=True),
     FeatureSpec("forecast", "Forecast", "Project a metric forward in time.", "predictive", ("has_datetime", "min_rows_for_ml"),
                 available=True),
-    FeatureSpec("whatif", "What-if simulator", "Change inputs and see predicted impact.", "predictive", ("min_rows_for_ml",)),
+    FeatureSpec("whatif", "What-if simulator", "Change inputs and see predicted impact.", "predictive", ("min_rows_for_ml",),
+                available=True),
 ]
 
 FEATURES_BY_ID = {f.id: f for f in FEATURES}
