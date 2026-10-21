@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import type { Kpi } from "../../lib/kpis";
@@ -57,7 +57,7 @@ describe("KpiCard", () => {
 
   it("draws the partial last point dashed and muted", () => {
     const { rerender } = renderCard({ ...base, last_period_partial: true });
-    expect(screen.getByTestId("spark-solid").getAttribute("points")).toBe("3.0,33.0 60.0,18.0");
+    expect(screen.getByTestId("spark-solid").getAttribute("points")).toBe("3.0,37.0 60.0,20.0");
     const tail = screen.getByTestId("spark-partial");
     expect(tail.getAttribute("stroke-dasharray")).toBe("3 3");
     expect(tail.getAttribute("class")).toContain("stroke-muted");
@@ -98,7 +98,7 @@ describe("KpiCard", () => {
   it("mentions filled-in values only when there are some", () => {
     const { unmount } = renderCard({ ...base, imputed_values: 12 });
     fireEvent.click(screen.getByRole("button", { name: "How Late rate is calculated" }));
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Includes 12 filled-in values");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Includes up to 12 filled-in values");
     unmount();
     renderCard({ ...base, imputed_values: 0 });
     fireEvent.click(screen.getByRole("button", { name: "How Late rate is calculated" }));
@@ -154,7 +154,67 @@ describe("KpiCard", () => {
   });
 });
 
+describe("KpiCard visuals", () => {
+  it("tints the trend by meaning: improving, worsening, neutral", () => {
+    const first = renderCard({ ...base, direction: "lower_is_better", delta: -3 });
+    expect(screen.getByTestId("sparkline")).toHaveAttribute("data-colour", "success");
+    first.unmount();
+    const second = renderCard({ ...base, direction: "lower_is_better", delta: 3 });
+    expect(screen.getByTestId("sparkline")).toHaveAttribute("data-colour", "danger");
+    second.unmount();
+    renderCard({ ...base, direction: "neutral", delta: 3 });
+    expect(screen.getByTestId("sparkline")).toHaveAttribute("data-colour", "primary");
+  });
+
+  it("shows a category icon chip with an accessible name", () => {
+    renderCard({ ...base, formula: "sum(revenue)", unit: "currency" });
+    expect(screen.getByTestId("kpi-icon")).toHaveTextContent("Money");
+    expect(screen.getByRole("article", { name: "Late rate" })).toHaveAttribute("data-category", "money");
+  });
+
+  it("marks the lowest and highest complete points and shows a per-period tooltip", () => {
+    renderCard({ ...base, unit: "currency", sparkline: [14_200_000, 9_000_000, 12_000_000], period_labels: ["2025-07", "2025-08", "2025-09"] });
+    expect(screen.getByTestId("spark-min")).toBeInTheDocument();
+    expect(screen.getByTestId("spark-max")).toBeInTheDocument();
+    const spark = screen.getByTestId("sparkline");
+    fireEvent.focus(spark);
+    expect(screen.getByTestId("spark-tip")).toHaveTextContent("Sep 2025 · 12M");
+    fireEvent.keyDown(spark, { key: "ArrowLeft" });
+    fireEvent.keyDown(spark, { key: "ArrowLeft" });
+    expect(screen.getByTestId("spark-tip")).toHaveTextContent("Jul 2025 · 14.2M");
+  });
+
+  it("flags the partial final point in the tooltip", () => {
+    renderCard({ ...base, last_period_partial: true });
+    fireEvent.focus(screen.getByTestId("sparkline"));
+    expect(screen.getByTestId("spark-tip")).toHaveTextContent("(partial)");
+  });
+
+  it("compact cards skip the min/max markers", () => {
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <KpiCard kpi={{ ...base, sparkline: [1, 3, 2] }} variant="compact" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId("spark-min")).not.toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Late rate" })).toHaveAttribute("data-variant", "compact");
+  });
+});
+
 describe("KpiGrid", () => {
+  it("renders the first three available KPIs as hero cards and the rest as standard", () => {
+    const ks = ["a", "b", "c", "d", "e"].map((id) => ({ ...base, id, label: `K${id}` }));
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <KpiGrid kpis={[unavailable, ...ks]} datasetId="ds1" />
+      </MemoryRouter>,
+    );
+    const heroes = within(screen.getByTestId("kpi-heroes")).getAllByRole("article");
+    expect(heroes.map((h) => h.getAttribute("aria-label"))).toEqual(["Ka", "Kb", "Kc"]);
+    expect(screen.getByRole("article", { name: "Kd" })).toHaveAttribute("data-variant", "standard");
+    expect(screen.getByRole("article", { name: "Ke" })).toHaveAttribute("data-variant", "standard");
+  });
+
   it("lists available KPIs first and collapses unavailable ones", () => {
     render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

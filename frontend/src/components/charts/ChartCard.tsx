@@ -2,6 +2,7 @@ import { Download, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ChartSpec } from "../../lib/charts";
+import { insightFor } from "../../lib/insights";
 import { downloadCsv, downloadPng } from "./exportChart";
 
 const UNIT_LABEL: Record<string, string> = {
@@ -41,6 +42,8 @@ export function ChartCard({ spec, children }: { spec: ChartSpec; children: React
   };
 
   const unit = spec.unit ? UNIT_LABEL[spec.unit] : undefined;
+  const insight = spec.insight ?? insightFor(spec);
+  const canPng = spec.type !== "lollipop"; // drawn in HTML, not SVG
   return (
     <section ref={root} aria-label={spec.title} className="min-w-0 rounded-xl border border-frost bg-white p-5 shadow-sm">
       <header className="mb-3 flex items-start justify-between gap-2">
@@ -63,9 +66,9 @@ export function ChartCard({ spec, children }: { spec: ChartSpec; children: React
             </button>
             {open && (
               <div role="menu" className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-frost bg-white py-1 text-sm shadow-lg">
-                <button role="menuitem" type="button" onClick={png} className="flex w-full items-center gap-2 px-3 py-2 text-left text-primary-900 hover:bg-frost-light">
+                {canPng && <button role="menuitem" type="button" onClick={png} className="flex w-full items-center gap-2 px-3 py-2 text-left text-primary-900 hover:bg-frost-light">
                   <Download className="h-4 w-4 text-muted-700" aria-hidden="true" /> Download PNG
-                </button>
+                </button>}
                 <button role="menuitem" type="button" onClick={() => { setOpen(false); downloadCsv(spec); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-primary-900 hover:bg-frost-light">
                   <Download className="h-4 w-4 text-muted-700" aria-hidden="true" /> Download CSV
                 </button>
@@ -74,6 +77,12 @@ export function ChartCard({ spec, children }: { spec: ChartSpec; children: React
           </div>
         </div>
       </header>
+      {insight && (
+        <p data-testid="chart-insight" className="mb-3 flex items-start gap-2 text-sm font-medium text-primary-800">
+          <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+          {insight}
+        </p>
+      )}
       <div ref={body}>{children}</div>
       {failed && <p role="status" className="mt-2 text-xs text-danger">Couldn&apos;t export this chart as an image. Try the CSV instead.</p>}
     </section>

@@ -38,6 +38,16 @@ export default {
         success: "#5E8C6A",
         warning: "#B8925A",
         danger: "#A65E5E",
+        // KPI category accents: a harmonised, desaturated categorical set (validated with the dataviz checks;
+        // identity is never colour-only because every category also has an icon and a name).
+        cat: {
+          money: "#5C7E8F",
+          operations: "#1F8F86",
+          quality: "#8A72BA",
+          people: "#B85C80",
+          marketing: "#C08A2E",
+          other: "#7F9338",
+        },
       },
       fontFamily: {
         sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],

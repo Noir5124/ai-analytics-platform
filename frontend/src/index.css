@@ -16,13 +16,20 @@
   --chart-warning: theme("colors.warning");
   --chart-danger: theme("colors.danger");
   --chart-frost: theme("colors.frost.DEFAULT");
-  /* categorical series order for multi-series charts */
-  --chart-s1: theme("colors.primary.DEFAULT");
-  --chart-s2: theme("colors.primary.300");
-  --chart-s3: theme("colors.primary.700");
-  --chart-s4: theme("colors.warning");
-  --chart-s5: theme("colors.success");
-  --chart-s6: theme("colors.muted.500");
+  /* KPI category accents */
+  --cat-money: theme("colors.cat.money");
+  --cat-operations: theme("colors.cat.operations");
+  --cat-quality: theme("colors.cat.quality");
+  --cat-people: theme("colors.cat.people");
+  --cat-marketing: theme("colors.cat.marketing");
+  --cat-other: theme("colors.cat.other");
+  /* categorical series order for multi-series charts and donuts (fixed order, never cycled by rank) */
+  --chart-s1: var(--cat-money);
+  --chart-s2: var(--cat-marketing);
+  --chart-s3: var(--cat-operations);
+  --chart-s4: var(--cat-quality);
+  --chart-s5: var(--cat-other);
+  --chart-s6: var(--cat-people);
   --chart-text: theme("colors.muted.700");
   --chart-ink: theme("colors.primary.900");
   --chart-on-fill: theme("colors.white"); /* text on the darkest fills */

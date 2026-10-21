@@ -1,6 +1,6 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { isAvailable } from "../../lib/kpis";
+import { splitHeroes } from "../../lib/kpis";
 import type { Kpi } from "../../lib/kpis";
 import { KpiCard } from "./KpiCard";
 
@@ -8,13 +8,19 @@ const GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 
 export function KpiGrid({ kpis, datasetId }: { kpis: Kpi[]; datasetId?: string }) {
   const [showMissing, setShowMissing] = useState(false);
-  const available = kpis.filter(isAvailable);
-  const missing = kpis.filter((k) => !isAvailable(k));
+  const { heroes, rest, missing } = splitHeroes(kpis);
   return (
     <div className="space-y-4">
-      {available.length > 0 && (
+      {heroes.length > 0 && (
+        <div data-testid="kpi-heroes" className="grid gap-4 md:grid-cols-3">
+          {heroes.map((k) => (
+            <KpiCard key={k.id} kpi={k} datasetId={datasetId} variant="hero" />
+          ))}
+        </div>
+      )}
+      {rest.length > 0 && (
         <div className={GRID}>
-          {available.map((k) => (
+          {rest.map((k) => (
             <KpiCard key={k.id} kpi={k} datasetId={datasetId} />
           ))}
         </div>

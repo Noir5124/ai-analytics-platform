@@ -85,3 +85,22 @@ export function periodName(label: string): string {
   if (q) return q[1];
   return label;
 }
+
+/** Long period name for tooltips: "2025-08" -> "Aug 2025", "2025-Q2" -> "Q2 2025", "2025-01-08" -> "8 Jan 2025". */
+export function periodLabelLong(label: string): string {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(label);
+  if (m) {
+    const month = MONTHS[Number(m[2]) - 1];
+    if (month) return `${m[3] ? `${Number(m[3])} ` : ""}${month} ${m[1]}`;
+  }
+  const q = /^(\d{4})-(Q\d)$/.exec(label);
+  if (q) return `${q[2]} ${q[1]}`;
+  return label;
+}
+
+/** The first three available KPIs become larger "hero" cards; the rest stay in the standard grid. */
+export const HERO_COUNT = 3;
+export function splitHeroes(kpis: Kpi[]): { heroes: Kpi[]; rest: Kpi[]; missing: Kpi[] } {
+  const available = kpis.filter(isAvailable);
+  return { heroes: available.slice(0, HERO_COUNT), rest: available.slice(HERO_COUNT), missing: kpis.filter((k) => !isAvailable(k)) };
+}

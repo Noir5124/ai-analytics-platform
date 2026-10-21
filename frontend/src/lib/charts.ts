@@ -1,4 +1,4 @@
-export type ChartType = "line" | "area" | "bar" | "hbar" | "stacked_bar" | "donut" | "histogram" | "box" | "scatter" | "heatmap";
+export type ChartType = "line" | "area" | "bar" | "hbar" | "lollipop" | "stacked_bar" | "donut" | "histogram" | "box" | "scatter" | "heatmap";
 
 export interface ChartSeries {
   key: string;
@@ -22,6 +22,13 @@ export interface ChartSpec {
   unit?: string;
   annotations?: ChartAnnotation[];
   contains_points?: boolean;
+  /** Frontend-only presentation hints (set by the KPI breakdowns; the backend never sends these). */
+  accent?: string;
+  insight?: string;
+  reference?: { value: number; label: string };
+  gradient?: boolean;
+  highlightTop?: boolean;
+  centerTotal?: boolean;
 }
 
 export interface AnalyticsPayload {
@@ -49,6 +56,13 @@ export function seriesColor(index: number): string {
   if (typeof document === "undefined") return "currentColor";
   const v = getComputedStyle(document.documentElement).getPropertyValue(`--chart-s${(index % 6) + 1}`).trim();
   return v || "currentColor";
+}
+
+/** Resolved colour of a KPI category accent (e.g. "money"); resolved so exported SVGs keep their colours. */
+export function accentColor(name: string | undefined): string {
+  if (!name || typeof document === "undefined") return seriesColor(0);
+  const v = getComputedStyle(document.documentElement).getPropertyValue(`--cat-${name}`).trim();
+  return v || seriesColor(0);
 }
 
 export function themeVar(name: "chart-text" | "chart-ink" | "chart-on-fill"): string {

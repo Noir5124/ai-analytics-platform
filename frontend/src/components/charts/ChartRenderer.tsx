@@ -7,6 +7,7 @@ import { ChartCard } from "./ChartCard";
 import { DonutChart } from "./DonutChart";
 import { Heatmap } from "./Heatmap";
 import { HistogramChart } from "./HistogramChart";
+import { LollipopChart } from "./LollipopChart";
 import { LineAreaChart } from "./LineAreaChart";
 import { ScatterChart } from "./ScatterChart";
 import { StackedBarChart } from "./StackedBarChart";
@@ -16,6 +17,7 @@ const RENDERERS: Record<string, (spec: ChartSpec) => ReactElement> = {
   area: (s) => <LineAreaChart spec={s} />,
   bar: (s) => <BarChart spec={s} />,
   hbar: (s) => <BarChart spec={s} />,
+  lollipop: (s) => <LollipopChart spec={s} />,
   stacked_bar: (s) => <StackedBarChart spec={s} />,
   donut: (s) => <DonutChart spec={s} />,
   histogram: (s) => <HistogramChart spec={s} />,

@@ -23,7 +23,7 @@ export function KpiStrip({ kpis, onOpen }: { kpis: Kpi[]; onOpen: () => void }) 
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {top.map((k) => (
-          <KpiCard key={k.id} kpi={k} />
+          <KpiCard key={k.id} kpi={k} variant="compact" />
         ))}
       </div>
     </section>

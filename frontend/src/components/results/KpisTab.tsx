@@ -3,23 +3,9 @@ import { KpiGrid } from "../kpis/KpiGrid";
 import { EmptyState } from "../ui/EmptyState";
 import { StageWarnings } from "./StageWarnings";
 import type { ChartSpec } from "../../lib/charts";
-import { granularityAdverb, isAvailable, roleLabel } from "../../lib/kpis";
-import type { Kpi, KpisPayload } from "../../lib/kpis";
-
-/** A KPI's per-group values as a bar chart. Sorted by value, so the order says nothing about "best". */
-function breakdownSpec(kpi: Kpi): ChartSpec | null {
-  const items = kpi.group?.items ?? [];
-  if (!kpi.group || items.length < 2) return null;
-  return {
-    id: `kpi_group_${kpi.id}`,
-    type: "hbar",
-    title: `${kpi.label} by ${roleLabel(kpi.group.by)}`,
-    subtitle: "Highest values first",
-    series: [{ key: "value", label: kpi.label }],
-    data: items.map((i) => ({ label: i.label, value: i.value })),
-    unit: kpi.unit,
-  };
-}
+import { breakdownSpec } from "../../lib/kpiBreakdown";
+import { granularityAdverb, isAvailable } from "../../lib/kpis";
+import type { KpisPayload } from "../../lib/kpis";
 
 export function KpisTab({ payload, datasetId }: { payload: KpisPayload; datasetId?: string }) {
   if (payload.kpis.length === 0) {

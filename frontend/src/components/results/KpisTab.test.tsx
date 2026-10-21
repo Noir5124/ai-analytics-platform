@@ -56,6 +56,25 @@ describe("KpisTab", () => {
     const chart = screen.getByRole("region", { name: "Revenue by customer segment" });
     expect(within(chart).getByText("Highest values first")).toBeInTheDocument();
     expect(screen.queryByText(/best/i)).not.toBeInTheDocument();
+    expect(within(chart).getByTestId("donut-total")).toHaveTextContent("8.00");
+    expect(within(chart).getByTestId("chart-insight")).toHaveTextContent("A brings 63% of revenue");
+  });
+
+  it("charts averages as a lollipop with the overall value as reference", () => {
+    renderTab({
+      kpis: [
+        kpi({
+          label: "Avg lead time", formula: "mean(lead_time)", unit: "none", value: 5,
+          group: { by: "supplier", items: [{ label: "S1", value: 6 }, { label: "S2", value: 4 }] },
+        }),
+      ],
+      time_column: null,
+      granularity: null,
+    });
+    const chart = screen.getByRole("region", { name: "Avg lead time by supplier" });
+    expect(within(chart).getAllByTestId("lollipop-row")).toHaveLength(2);
+    expect(within(chart).getByTestId("chart-insight")).toHaveTextContent("S1 has the highest avg lead time (6), 20% above the overall value");
+    expect(within(chart).getByText(/Overall 5/)).toBeInTheDocument();
   });
 
   it("skips breakdowns for unavailable KPIs and groups with a single item", () => {
