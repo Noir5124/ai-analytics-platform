@@ -29,3 +29,10 @@ class PreviewOut(BaseModel):
 
 class RolesIn(BaseModel):
     overrides: dict[str, str | None]
+
+
+class TargetOut(BaseModel):
+    column: str
+    task: str  # regression | classification
+    role: str | None
+    reason: str

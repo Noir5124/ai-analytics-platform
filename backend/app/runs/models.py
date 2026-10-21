@@ -28,6 +28,7 @@ class AnalysisRun(Base):
     current_stage: Mapped[str | None] = mapped_column(String(50), nullable=True)
     progress: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    options: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     stage_errors: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     cleaned_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

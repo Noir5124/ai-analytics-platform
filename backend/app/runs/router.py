@@ -18,7 +18,7 @@ def dataset_features(dataset_id: str, db: Session = Depends(get_db), user: User 
 
 @router.post("/runs", response_model=RunOut, status_code=201)
 def create_run(body: RunIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return service.create_run(db, user.id, body.dataset_id, body.features)
+    return service.create_run(db, user.id, body.dataset_id, body.features, body.options)
 
 
 @router.get("/runs", response_model=list[RunSummary])
