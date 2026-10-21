@@ -47,7 +47,7 @@ def test_imputed_mask_from_raw_frame_when_no_flag():
     raw = synthetic().assign(y=lambda d: d.a)
     raw.loc[raw.index[:10], "y"] = np.nan  # under 5% missing: cleaning fills silently and adds no flag
     cleaned = raw.assign(y=raw["y"].fillna(0.0))
-    mask = imputed_target_mask(cleaned, raw, cols(raw), "y", expected_imputed=10)
+    mask = imputed_target_mask(cleaned, raw, cols(raw), "y")
     assert mask.sum() == 10 and mask.iloc[:10].all()
 
 
@@ -56,11 +56,21 @@ def test_imputed_mask_flag_column_wins():
     assert imputed_target_mask(df, None, {}, "y").sum() == 5
 
 
-def test_imputed_mask_refuses_when_rows_cannot_be_matched():
+def test_imputed_mask_refuses_when_index_labels_not_in_raw():
     raw = synthetic().assign(y=lambda d: d.a)
     raw.loc[raw.index[:10], "y"] = np.nan
+    shifted = raw.set_axis(raw.index + 10_000)
     with pytest.raises(PredictionError, match="filled in"):
-        imputed_target_mask(raw.iloc[:300].reset_index(drop=True), raw, cols(raw), "y")
+        imputed_target_mask(shifted, raw, cols(raw), "y")
+
+
+def test_imputed_mask_survives_dropped_duplicates_by_index_label():
+    raw = synthetic().assign(y=lambda d: d.a)
+    raw = pd.concat([raw, raw.iloc[[5, 6]]], ignore_index=True)  # exact duplicates of rows 5 and 6 at the end
+    raw.loc[[0, 3, 6, 601], "y"] = np.nan  # row 6 is missing in both copies (601 is its duplicate)
+    cleaned = raw.drop_duplicates().fillna({"y": 0.0})
+    mask = imputed_target_mask(cleaned, raw, cols(raw), "y")
+    assert list(mask[mask].index) == [0, 3, 6] and len(cleaned) == 600
 
 
 def test_too_many_classes_rejected():

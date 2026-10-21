@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from app.models.leakage import leakage_exclusions
+from app.models.leakage import derived_exclusions, leakage_exclusions
 
 
 def test_leaky_feature_excluded():
@@ -36,3 +36,20 @@ def test_honest_features_kept():
     rng = np.random.default_rng(4)
     X = pd.DataFrame({"a": rng.normal(size=500), "b": rng.normal(size=500)})
     assert leakage_exclusions(X, X["a"] + rng.normal(scale=1.0, size=500), "regression") == []
+
+
+def test_perfectly_leaked_feature_flagged_even_with_99_5_percent_majority():
+    rng = np.random.default_rng(6)
+    leak = rng.random(4000) < 0.005
+    X = pd.DataFrame({"leak": leak.astype(float), "noise": rng.normal(size=4000)})
+    out = leakage_exclusions(X, pd.Series(np.where(leak, "yes", "no")), "classification")
+    assert [e["column"] for e in out] == ["leak"]
+
+
+def test_derivation_rules_by_role():
+    columns = {"revenue": {"role": "revenue"}, "unit_price": {"role": "price"}, "qty": {"role": "quantity"},
+               "region": {"role": "region"}, "cost": {"role": "cost"}}
+    out = derived_exclusions(columns, "revenue", ["unit_price", "qty", "region", "cost", "new_col"])
+    assert out == [{"column": "unit_price", "reason": "derived from the target"},
+                   {"column": "qty", "reason": "derived from the target"}]
+    assert derived_exclusions({"flag": {"role": "return_flag"}, "x": {"role": "price"}}, "flag", ["x"]) == []

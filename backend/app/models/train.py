@@ -22,13 +22,15 @@ SEED = 42
 FOLDS = 5
 MAX_TRAIN_ROWS = 50_000
 MAX_POINTS = 500
-IMPORTANCE_ROWS = 5_000  # permutation importance scores a sample of the holdout; it is the slowest step
+IMPORTANCE_ROWS = 2_000  # permutation importance scores a sample of the holdout; it is the slowest step
 TOP_FEATURES = 10
 WEAK_MARGIN = 0.05
-SUSPICIOUS_SCORE = 0.98  # a best score this high usually means a leak the single-column checks could not see
+SUSPICIOUS_SCORE = 0.95  # a best score this high usually means a leak the single-column checks could not see
+SUSPICIOUS_SCORE_CONCENTRATED = 0.85  # ... or this high with two inputs holding nearly all the importance
+CONCENTRATION = 0.90
 # Forest bounds so a 50k-row run stays inside its time budget: each tree sees at most ~RF_TREE_ROWS rows, leaves hold
 # at least 5, and regression splits consider a third of the columns (classification uses the sqrt default).
-RF_TREE_ROWS = 5_000
+RF_TREE_ROWS = 3_000
 RF_MIN_LEAF = 5
 PRIMARY = {"regression": "r2", "classification": "f1_macro"}
 BASELINE = "baseline"
@@ -116,8 +118,12 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
     it does not clearly beat the baseline."""
     sample_capped = len(X) > MAX_TRAIN_ROWS
     if sample_capped:
-        idx = X.sample(n=MAX_TRAIN_ROWS, random_state=SEED).index
-        X, y = X.loc[idx].reset_index(drop=True), y.loc[idx].reset_index(drop=True)
+        if task == "classification":  # stratified, so rarer classes keep their share
+            X, _, y, _ = train_test_split(X, y, train_size=MAX_TRAIN_ROWS, random_state=SEED, stratify=y)
+        else:
+            idx = X.sample(n=MAX_TRAIN_ROWS, random_state=SEED).index
+            X, y = X.loc[idx], y.loc[idx]
+        X, y = X.reset_index(drop=True), y.reset_index(drop=True)
     scoring = _scoring(task, y)
     cv = (KFold(FOLDS, shuffle=True, random_state=SEED) if task == "regression"
           else StratifiedKFold(FOLDS, shuffle=True, random_state=SEED))
@@ -142,9 +148,11 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
 
     result: dict = {
         "task": task, "primary_metric": primary, "leaderboard": leaderboard, "best_model": best_name,
-        "baseline_model": BASELINE, "weak_model": bool(weak), "suspiciously_good": bool(best_score >= SUSPICIOUS_SCORE),
-        "importance": _importance(held, X_ho, y_ho, task), "sample_capped": sample_capped, "rows_used": int(len(X)),
+        "baseline_model": BASELINE, "weak_model": bool(weak), "importance": _importance(held, X_ho, y_ho, task), "sample_capped": sample_capped, "rows_used": int(len(X)),
     }
+    top2 = sum(i["share"] for i in result["importance"][:2])
+    result["suspiciously_good"] = bool(
+        best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))
     if task == "regression":
         result["holdout_points"] = _holdout_points(y_ho.to_numpy(dtype=float), np.asarray(predicted, dtype=float))
     else:

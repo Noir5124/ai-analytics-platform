@@ -5,7 +5,7 @@ from app.charts.recommend import chart_for_ranking
 from app.charts.spec import clean, make_spec
 from app.kpis.timeaxis import resolve_time_axis
 from app.models.features import PredictionError, build_dataset, imputed_target_mask
-from app.models.leakage import leakage_exclusions
+from app.models.leakage import derived_exclusions, leakage_exclusions
 from app.models.store import dump_pipeline
 from app.models.train import train_and_select
 from app.pipeline.stages import StageContext, StageResult, cleaning_warnings
@@ -52,18 +52,29 @@ def _charts(result: dict, target: str) -> list[dict]:
     return charts
 
 
+def _leakage_warning(result: dict) -> dict | None:
+    """Set when the score is too good to trust: the inputs doing the work may give the target away."""
+    if not result["suspiciously_good"]:
+        return None
+    return {"features": [i["feature"] for i in result["importance"][:2]],
+            "reason": "This model is almost perfectly accurate, which usually means some inputs give the answer away "
+                      "(for example they are part of how the target is calculated). Do not rely on it."}
+
+
 def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     target = (ctx.options.get("prediction") or {}).get("target")
     if not target:
         raise PredictionError("No target column was chosen.")
-    imputed = imputed_target_mask(df, ctx.raw_df, ctx.columns, target, ctx.impute_counts.get(target))
+    imputed = imputed_target_mask(df, ctx.raw_df, ctx.columns, target)
     time_column, _ = resolve_time_axis(df, ctx.columns)
     X, y, task, excluded, rows_usable, dropped_imputed = build_dataset(df, ctx.columns, target, time_column, imputed)
-    leaks = leakage_exclusions(X, y, task)
-    excluded = excluded + leaks
+    derived = derived_exclusions(ctx.columns, target, list(X.columns))
+    X = X.drop(columns=[d["column"] for d in derived])
+    leaks = leakage_exclusions(X, y, task) if not X.empty else []
+    excluded = excluded + derived + leaks
     X = X.drop(columns=[leak["column"] for leak in leaks])
     if X.empty:
-        raise PredictionError("Every input column was removed as a possible leak of the target.")
+        raise PredictionError("Every input column was removed as a leak of the target or derived from it.")
 
     result, pipeline = train_and_select(X, y, task)
     schema = _feature_schema(X)
@@ -73,6 +84,7 @@ def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
         **result,
         "target": target,
         "excluded_features": excluded,
+        "leakage_warning": _leakage_warning(result),
         "rows_usable": rows_usable,
         "rows_dropped_imputed": dropped_imputed,
         "feature_schema": schema,

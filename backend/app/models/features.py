@@ -33,40 +33,27 @@ def _labels(s: pd.Series) -> pd.Series:
     return s.astype(object).map(lambda v: v if v is None or v is pd.NA else _label(v)).where(s.notna(), np.nan)
 
 
-def imputed_target_mask(df: pd.DataFrame, raw_df: pd.DataFrame | None, columns: dict, target: str,
-                        expected_imputed: int | None = None) -> pd.Series:
+def imputed_target_mask(df: pd.DataFrame, raw_df: pd.DataFrame | None, columns: dict, target: str) -> pd.Series:
     """True for rows of the cleaned frame `df` whose target was missing before cleaning (and so was filled in).
 
     1. A `<target>_was_missing` flag (added by cleaning at >= 5% missing) is exact and is used when present.
-    2. Otherwise the raw frame is re-read the way cleaning reads it (blank text -> missing, types coerced) and the
-       target's missing cells are matched to cleaned rows by position. Cleaning only ever removes exact duplicate rows
-       and resets the index, so positions line up when no row was removed, or when dropping duplicates from the
-       re-read frame gives the same row count.
-    3. If the rows cannot be matched (or the number found disagrees with the count cleaning reported filling in), we
-       cannot tell imputed from real values. When the raw target has no missing cells nothing was imputed; otherwise
-       training is refused rather than risk learning from filled-in targets.
+    2. Otherwise the raw frame is re-read the way cleaning reads it (blank text -> missing, types coerced) and its
+       missing target cells are mapped to cleaned rows by index label. Cleaning keeps the raw index labels of the rows
+       it keeps (it only ever removes exact duplicates), so this is exact. If a label of `df` is not in the raw frame
+       the rows cannot be matched and training is refused rather than risk learning from filled-in targets.
     With no raw frame at all (direct callers) nothing can be known and no row is treated as imputed."""
     from app.pipeline.clean import blank_to_nan, coerce_types  # lazy: app.pipeline imports this package
 
     flag = f"{target}_was_missing"
     if flag in df.columns:
         return df[flag].fillna(False).astype(bool)
-    none = pd.Series(False, index=df.index)
     if raw_df is None or target not in raw_df.columns:
-        return none
-    reread, _, _ = coerce_types(blank_to_nan(raw_df, columns), columns)
-    missing = reread[target].isna().to_numpy()
-    if not missing.any():
-        return none
-    if len(df) == len(reread):
-        aligned = missing
-    else:
-        keep = ~reread.duplicated().to_numpy()
-        aligned = missing[keep] if int(keep.sum()) == len(df) else None
-    if aligned is None or (expected_imputed is not None and int(aligned.sum()) != expected_imputed):
+        return pd.Series(False, index=df.index)
+    if not df.index.isin(raw_df.index).all():
         raise PredictionError("Could not tell which values of the target column were filled in during cleaning, "
                               "so it cannot be used for prediction.")
-    return pd.Series(aligned, index=df.index)
+    reread, _, _ = coerce_types(blank_to_nan(raw_df, columns), columns)
+    return reread[target].isna().loc[df.index].astype(bool)
 
 
 def _exclusion(name: str, info: dict | None, s: pd.Series) -> str | None:

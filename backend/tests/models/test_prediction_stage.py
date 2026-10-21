@@ -78,6 +78,75 @@ def test_payload_privacy_and_json_safety():
     assert nums["a"]["min"] <= nums["a"]["p5"] <= nums["a"]["median"] <= nums["a"]["p95"] <= nums["a"]["max"]
 
 
+def _reasons(p):
+    return {e["column"]: e["reason"] for e in p["excluded_features"]}
+
+
+def test_revenue_ingredients_excluded_through_stage():
+    n = 800
+    rng = np.random.default_rng(3)
+    raw = pd.DataFrame({
+        "order_date": pd.Timestamp("2024-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"),
+        "region": rng.choice(["north", "south", "east"], n), "channel": rng.choice(["web", "store"], n),
+        "unit_price": rng.uniform(5, 100, n).round(2), "quantity": rng.integers(1, 20, n)})
+    raw["revenue"] = (raw["unit_price"] * raw["quantity"]).round(2)
+    df, ctx = prepared(raw, ["sales_retail"], "revenue")
+    p = prediction_stage(df, ctx).payload
+    reasons = _reasons(p)
+    assert reasons["unit_price"] == reasons["quantity"] == "derived from the target"
+    assert p["leaderboard"][0]["metrics"]["r2"]["mean"] < 0.95 and p["suspiciously_good"] is False
+    assert p["leakage_warning"] is None
+
+
+def test_late_flag_ingredients_excluded_through_stage():
+    n = 800
+    rng = np.random.default_rng(4)
+    promised = rng.uniform(10, 60, n).round(1)
+    delivery = (promised + rng.normal(0, 8, n)).round(1)
+    raw = pd.DataFrame({
+        "ship_date": pd.Timestamp("2024-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"),
+        "region": rng.choice(["north", "south", "east"], n), "carrier": rng.choice(["a", "b"], n),
+        "distance_km": rng.uniform(5, 500, n).round(1), "delivery_time": delivery, "promised_time": promised,
+        "late_flag": delivery > promised})
+    df, ctx = prepared(raw, ["delivery_logistics"], "late_flag")
+    assert ctx.columns["delivery_time"]["role"] == "delivery_time" and ctx.columns["promised_time"]["role"] == "promised_time"
+    p = prediction_stage(df, ctx).payload
+    reasons = _reasons(p)
+    assert reasons["delivery_time"] == reasons["promised_time"] == "derived from the target"
+    assert p["leaderboard"][0]["metrics"]["f1_macro"]["mean"] < 0.95 and p["suspiciously_good"] is False
+
+
+def test_leakage_warning_when_score_is_too_good():
+    rng = np.random.default_rng(7)
+    n = 800
+    a, b = rng.normal(size=n), rng.normal(size=n)
+    raw = pd.DataFrame({"when": pd.Timestamp("2024-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"),
+                        "a": a, "b": b, "y": np.where(a * b > 0, "pos", "neg")})  # needs both inputs together
+    df, ctx = prepared(raw, ["sales_retail"], "y")
+    p = prediction_stage(df, ctx).payload
+    assert p["suspiciously_good"] is True and set(p["leakage_warning"]["features"]) == {"a", "b"}
+
+
+def test_case_variant_duplicates_and_few_missing_targets_align_by_index():
+    n = 400
+    rng = np.random.default_rng(8)
+    raw = pd.DataFrame({
+        "order_date": pd.Timestamp("2024-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"),
+        "region": rng.choice(["North", "South", "East"], n), "channel": rng.choice(["web", "store"], n),
+        "score": rng.normal(size=n).round(3)})
+    raw["revenue"] = (raw["score"] * 50 + 100 + rng.normal(0, 5, n)).round(2)
+    dup = raw.iloc[:20].copy()
+    dup["region"] = dup["region"].str.upper()  # same rows after case normalisation, so cleaning drops them
+    raw = pd.concat([raw, dup], ignore_index=True)
+    missing = [30, 60, 90, 120, 150, 410]  # 1.4% missing: filled silently, no was_missing flag; 410 is a duplicate row
+    raw.loc[missing, "revenue"] = np.nan
+    df, ctx = prepared(raw, ["sales_retail"], "revenue")
+    assert "revenue_was_missing" not in df.columns and len(df) < len(raw)
+    p = prediction_stage(df, ctx).payload
+    survivors = [m for m in missing if m in df.index]
+    assert p["rows_dropped_imputed"] == len(survivors) and p["rows_used"] == len(df) - len(survivors)
+
+
 def test_pipeline_registers_prediction_last():
     assert [(s[0], s[3]) for s in stages.PIPELINE][-1] == ("prediction", "prediction")
 
@@ -126,12 +195,14 @@ def test_artifact_removed_when_save_fails(client, tmp_data_dir, db, run_session_
 def test_prediction_performance():
     rng = np.random.default_rng(0)
     n = 50_000
-    df = pd.DataFrame({f"n{i}": rng.normal(size=n) for i in range(24)})
-    for i in range(6):
+    df = pd.DataFrame({f"n{i}": rng.normal(size=n) for i in range(40)})
+    for i in range(20):
         df[f"c{i}"] = rng.choice([f"v{j}" for j in range(8)], n)
     df["y"] = df["n0"] * 2 + df["n1"] + (df["c0"] == "v1") + rng.normal(size=n)
     d, ctx = prepared(df, ["sales_retail"], "y")
     start = time.perf_counter()
     p = prediction_stage(d, ctx).payload
-    assert time.perf_counter() - start < 120
+    elapsed = time.perf_counter() - start
+    print(f"prediction 50k x 60: {elapsed:.1f}s")
+    assert elapsed < 120
     assert p["sample_capped"] is False and p["rows_used"] == 50_000

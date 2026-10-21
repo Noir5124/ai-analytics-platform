@@ -11,7 +11,7 @@ def frame(n=600, seed=0, signal=True):
     rng = np.random.default_rng(seed)
     X = pd.DataFrame({"a": rng.normal(size=n), "b": rng.normal(size=n), "grp": rng.choice(["x", "y", "z"], n)})
     if signal:
-        y = X["a"] * 2 + (X["grp"] == "x") * 1.5 + rng.normal(scale=0.5, size=n)
+        y = X["a"] * 2 + (X["grp"] == "x") * 1.5 + rng.normal(scale=1.5, size=n)
     else:
         y = pd.Series(rng.normal(size=n))
     return X, y

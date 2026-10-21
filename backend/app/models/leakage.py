@@ -11,10 +11,27 @@ from app.models.targets import Task
 
 CORRELATION_LIMIT = 0.98
 SINGLE_FEATURE_LIMIT = 0.98
-CLASS_MARGIN = 0.01  # accuracy must beat always guessing the commonest class by this much, or imbalance alone trips it
 CHECK_ROWS = 10_000  # the single-feature check runs on a sample; it only needs to spot near-perfect predictors
 SEED = 42
 REASON = "possible leakage"
+DERIVED_REASON = "derived from the target"
+
+# Target role -> input roles that are the target's own ingredients (or restatements), so a model using them only
+# re-learns the formula. Applied to input columns by their effective role.
+DERIVATION_RULES: dict[str, frozenset[str]] = {
+    "late_flag": frozenset({"delivery_time", "promised_time", "delay"}),
+    "revenue": frozenset({"price", "quantity", "discount"}),
+    "profit": frozenset({"revenue", "cost", "margin"}),
+    "margin": frozenset({"profit", "revenue", "cost"}),
+    "stockout_flag": frozenset({"inventory_level", "safety_stock", "reorder_point"}),
+}
+
+
+def derived_exclusions(columns: dict, target: str, inputs: list[str]) -> list[dict]:
+    """Input columns whose role is one of the target role's ingredients, as `{column, reason}`."""
+    ingredients = DERIVATION_RULES.get(columns.get(target, {}).get("role") or "", frozenset())
+    return [{"column": name, "reason": DERIVED_REASON} for name in inputs
+            if (columns.get(name) or {}).get("role") in ingredients]
 
 
 def _single_feature_score(x: pd.Series, y: pd.Series, task: Task) -> float:
@@ -25,7 +42,7 @@ def _single_feature_score(x: pd.Series, y: pd.Series, task: Task) -> float:
             KFold(3, shuffle=True, random_state=SEED), "r2"
     else:
         tree, cv, scoring = DecisionTreeClassifier(max_depth=8, min_samples_leaf=5, random_state=SEED), \
-            StratifiedKFold(3, shuffle=True, random_state=SEED), "accuracy"
+            StratifiedKFold(3, shuffle=True, random_state=SEED), "balanced_accuracy"
     if numeric:
         model = make_pipeline(SimpleImputer(strategy="median"), tree)
     else:
@@ -52,11 +69,10 @@ def leakage_exclusions(X: pd.DataFrame, y: pd.Series, task: Task) -> list[dict]:
         Xs, ys = X.loc[idx], y.loc[idx]
     else:
         Xs, ys = X, y
-    majority = float(ys.value_counts(normalize=True).iloc[0]) if task == "classification" else 0.0
     for name in X.columns:
         if name in flagged:
             continue
         score = _single_feature_score(Xs[name], ys, task)
-        if score >= SINGLE_FEATURE_LIMIT and (task == "regression" or score - majority >= CLASS_MARGIN):
+        if score >= SINGLE_FEATURE_LIMIT:
             flagged[name] = score
     return [{"column": name, "reason": REASON, "score": round(score, 4)} for name, score in flagged.items()]
