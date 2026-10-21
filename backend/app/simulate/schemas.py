@@ -17,7 +17,7 @@ class SimulateOut(BaseModel):
 
 
 class ScenarioIn(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=60)
     inputs: dict[str, Any] = Field(default_factory=dict)
 
 

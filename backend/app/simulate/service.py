@@ -55,9 +55,14 @@ def _formula_entry(db: Session, run: AnalysisRun) -> formula_whatif.FormulaEntry
 
 def simulate(db: Session, owner_id: uuid.UUID, run_id: str, inputs: dict) -> dict:
     run, config = resolve(db, owner_id, run_id)
+    return run_simulation(db, run, config, inputs)[0]
+
+
+def run_simulation(db: Session, run: AnalysisRun, config: dict, inputs: dict) -> tuple[dict, dict]:
+    """(result, validated inputs) for an already-resolved run."""
     clean, warnings = validate_inputs(config["drivers"], inputs)
     if config["mode"] == "model":
         output, baseline, delta = model_whatif.simulate(_model_entry(db, run), clean)
     else:
         output, baseline, delta = formula_whatif.simulate(_formula_entry(db, run), clean)
-    return {"output": output, "baseline_output": baseline, "delta": delta, "warnings": warnings}
+    return {"output": output, "baseline_output": baseline, "delta": delta, "warnings": warnings}, clean

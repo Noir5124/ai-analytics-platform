@@ -20,4 +20,6 @@ def whatif_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     config = formula_whatif.build_config(kpis, ctx.columns, df)
     if config is None:
         return _unavailable("No available KPI is built from a quantity that can be adjusted (such as revenue or cost).", ctx)
+    if "prediction" in ctx.options:  # prediction was selected but produced no model
+        config["warning"] = "Prediction didn't produce a model — showing KPI-based what-if instead"
     return StageResult(payload=config, warnings=cleaning_warnings(ctx))

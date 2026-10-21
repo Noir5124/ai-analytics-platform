@@ -40,7 +40,7 @@ def test_model_config_published(client, reg):
     cfg = _config(client, h, rid)
     assert cfg["mode"] == "model" and cfg["task"] == "regression" and cfg["target"] == "revenue"
     assert cfg["baseline_output"] is None and cfg["error_band"] > 0
-    assert 0 < len(cfg["drivers"]) <= 8
+    assert 0 < len(cfg["drivers"]) <= 6
     num = next(d for d in cfg["drivers"] if d["kind"] == "numeric")
     assert num["min"] <= num["p5"] <= num["baseline"] <= num["p95"] <= num["max"] and num["step"] > 0
 
@@ -80,6 +80,9 @@ def test_simulate_rejects_out_of_range(client, reg):
     assert simulate(client, h, rid, {num["name"]: num["min"] - 1e6}).status_code == 400
     assert simulate(client, h, rid, {num["name"]: "abc"}).json()["code"] == "invalid_value"
     assert simulate(client, h, rid, {num["name"]: True}).json()["code"] == "invalid_value"
+    big = client.post(f"/api/runs/{rid}/whatif/simulate", content='{"inputs": {"%s": %s}}' % (num["name"], "1" + "0" * 400),
+                      headers={**h, "Content-Type": "application/json"})
+    assert big.status_code == 400 and big.json()["code"] == "invalid_value"
 
 
 def test_unknown_driver_and_category(client, reg):
@@ -177,3 +180,18 @@ def test_lru_evicts_oldest_and_loads_once():
     c.get_or_load(("c",), lambda: load(3))  # evicts b
     assert ("a",) in c and ("c",) in c and ("b",) not in c and len(c) == 2 and calls == [1, 2, 3]
     assert MAX_ENTRIES == 8
+
+
+def test_fallback_warning_when_prediction_has_no_model(client, tmp_data_dir, inline_runs, monkeypatch):
+    from app.models import prediction_stage as ps
+    from app.models.features import PredictionError
+
+    def boom(df, ctx):
+        raise PredictionError("no")
+
+    monkeypatch.setattr(ps, "prediction_stage", boom)
+    whatif_cache.clear()
+    h, ds = dataset(client, "fb@x.com")
+    rid = run(client, h, ds, ["kpis", "prediction", "whatif"], {"prediction": {"target": "revenue"}})
+    cfg = _config(client, h, rid)
+    assert cfg["mode"] == "formula" and cfg["warning"].startswith("Prediction didn't produce a model")

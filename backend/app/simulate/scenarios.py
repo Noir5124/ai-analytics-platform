@@ -18,12 +18,12 @@ def list_scenarios(db: Session, owner_id: uuid.UUID, run_id: str) -> list[WhatIf
 
 
 def create_scenario(db: Session, owner_id: uuid.UUID, run_id: str, name: str, inputs: dict) -> WhatIfScenario:
-    run, _ = service.resolve(db, owner_id, run_id)
+    run, config = service.resolve(db, owner_id, run_id)
     count = db.scalar(select(func.count()).select_from(WhatIfScenario).where(WhatIfScenario.run_id == run.id))
     if count >= MAX_SCENARIOS:
         raise AppError("too_many_scenarios", f"At most {MAX_SCENARIOS} scenarios can be saved per run.", 400)
-    result = service.simulate(db, owner_id, run_id, inputs)  # validates the inputs too
-    scenario = WhatIfScenario(run_id=run.id, name=name.strip() or "Scenario", inputs=inputs,
+    result, clean = service.run_simulation(db, run, config, inputs)  # validates the inputs too
+    scenario = WhatIfScenario(run_id=run.id, name=name.strip() or "Scenario", inputs=clean,
                               outputs={k: result[k] for k in ("output", "baseline_output", "delta")})
     db.add(scenario)
     db.commit()

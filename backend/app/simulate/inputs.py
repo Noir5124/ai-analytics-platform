@@ -17,7 +17,7 @@ def validate_inputs(drivers: list[dict], inputs: dict) -> tuple[dict, list[dict]
     of the listed categories (400 unknown_category); an unlisted driver is 400 unknown_driver. A numeric value outside
     [p5, p95] is accepted but flagged `near_edge`, since the model saw little data there."""
     if len(inputs) > MAX_INPUTS:
-        raise _bad("unknown_driver", "Too many inputs.", {"max": MAX_INPUTS})
+        raise _bad("too_many_inputs", "Too many inputs.", {"max": MAX_INPUTS})
     by_name = {d["name"]: d for d in drivers}
     clean: dict = {}
     warnings: list[dict] = []
@@ -31,7 +31,13 @@ def validate_inputs(drivers: list[dict], inputs: dict) -> tuple[dict, list[dict]
                            {"driver": name, "categories": d["categories"]})
             clean[name] = value
             continue
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise _bad("invalid_value", f"{name} must be a number.", {"driver": name})
+        try:
+            value = float(value)  # a huge int overflows here
+        except OverflowError:
+            raise _bad("invalid_value", f"{name} must be a number.", {"driver": name}) from None
+        if not math.isfinite(value):
             raise _bad("invalid_value", f"{name} must be a number.", {"driver": name})
         if value < d["min"] or value > d["max"]:
             raise _bad("out_of_range", f"{name} must be between {d['min']:g} and {d['max']:g}.",

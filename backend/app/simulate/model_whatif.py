@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-MAX_DRIVERS = 8
+MAX_DRIVERS = 6
 
 
 @dataclass

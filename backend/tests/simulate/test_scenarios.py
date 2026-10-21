@@ -31,7 +31,21 @@ def test_scenario_inputs_validated_and_name_required(client, tmp_data_dir, inlin
     h, rid = _setup(client)
     assert client.post(_url(rid), json={"name": "x", "inputs": {"cost": 99}}, headers=h).json()["code"] == "out_of_range"
     assert client.post(_url(rid), json={"name": "", "inputs": {}}, headers=h).status_code == 422
-    assert client.post(_url(rid), json={"name": "x" * 101, "inputs": {}}, headers=h).status_code == 422
+    assert client.post(_url(rid), json={"name": "x" * 61, "inputs": {}}, headers=h).status_code == 422
+    assert client.post(_url(rid), json={"name": "x" * 60, "inputs": {}}, headers=h).status_code == 201
+
+
+def test_scenario_stores_validated_inputs(client, tmp_data_dir, inline_runs):
+    h, rid = _setup(client)
+    s = client.post(_url(rid), json={"name": "a", "inputs": {"cost": 10}}, headers=h).json()
+    assert s["inputs"] == {"cost": 10.0}
+
+
+def test_too_many_inputs_code(client, tmp_data_dir, inline_runs):
+    from tests.simulate.helpers import simulate
+    h, rid = _setup(client)
+    r = simulate(client, h, rid, {f"c{i}": 1 for i in range(51)})
+    assert r.status_code == 400 and r.json()["code"] == "too_many_inputs"
 
 
 def test_scenario_limit_20(client, tmp_data_dir, inline_runs):
