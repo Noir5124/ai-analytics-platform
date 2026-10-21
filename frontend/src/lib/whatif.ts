@@ -1,0 +1,216 @@
+import { apiFetch } from "./api";
+import { formatValue } from "./format";
+
+export type DriverKind = "numeric" | "percent" | "categorical";
+
+export interface NumericDriver {
+  name: string;
+  kind: "numeric" | "percent";
+  min: number;
+  max: number;
+  step: number;
+  /** The typical range: 90% of the data lies between these. */
+  p5: number;
+  p95: number;
+  baseline: number;
+  role?: string;
+  kpis?: string[];
+}
+
+export interface CategoricalDriver {
+  name: string;
+  kind: "categorical";
+  categories: string[];
+  baseline: string;
+}
+
+export type Driver = NumericDriver | CategoricalDriver;
+export type InputValue = number | string;
+export type Inputs = Record<string, InputValue>;
+
+export interface WhatIfConfig {
+  mode: "model" | "formula";
+  drivers: Driver[];
+  baseline_inputs: Inputs;
+  target?: string;
+  task?: "regression" | "classification";
+  error_band?: number | null;
+  weak_model?: boolean;
+  warning?: string;
+}
+
+export type WhatIfState = { status: "unavailable"; reason: string } | ({ status: "ok" } & WhatIfConfig);
+
+export interface FormulaKpiOut {
+  id: string;
+  label: string;
+  value: number;
+  unit: string;
+  baseline_value?: number;
+  delta?: number;
+}
+
+export interface Outcome {
+  value?: number;
+  error_band?: number;
+  probabilities?: Record<string, number>;
+  predicted_class?: string;
+  kpis?: FormulaKpiOut[];
+}
+
+export interface SimulateResult {
+  output: Outcome;
+  baseline_output: Outcome;
+  /** regression: a number; classification: change in probability per class; formula: change per KPI id */
+  delta: number | Record<string, number>;
+  warnings: { driver: string; kind: string }[];
+}
+
+export interface Scenario {
+  id: string;
+  name: string;
+  inputs: Inputs;
+  outputs: { output: Outcome; baseline_output: Outcome; delta: SimulateResult["delta"] };
+  created_at: string;
+}
+
+export const MAX_COMPARE = 4;
+export const MAX_SCENARIO_NAME = 60;
+export const DEBOUNCE_MS = 250;
+export const WHATIF_DISCLAIMER = "Estimates from a model trained on your data — not guarantees";
+
+export function getWhatIf(results: Record<string, unknown> | undefined): WhatIfState | null {
+  const w = results?.whatif as (Partial<WhatIfConfig> & { status?: string; reason?: string }) | undefined;
+  if (!w) return null;
+  if (w.status === "unavailable") return { status: "unavailable", reason: w.reason ?? "The what-if simulator is not available for this run." };
+  if ((w.mode !== "model" && w.mode !== "formula") || !Array.isArray(w.drivers) || w.drivers.length === 0) return null;
+  return { ...(w as WhatIfConfig), baseline_inputs: w.baseline_inputs ?? {}, status: "ok" };
+}
+
+const base = (runId: string) => `/api/runs/${runId}/whatif`;
+
+export const simulate = (runId: string, inputs: Inputs) =>
+  apiFetch<SimulateResult>(`${base(runId)}/simulate`, { method: "POST", body: JSON.stringify({ inputs }) });
+export const listScenarios = (runId: string) => apiFetch<Scenario[]>(`${base(runId)}/scenarios`);
+export const createScenario = (runId: string, name: string, inputs: Inputs) =>
+  apiFetch<Scenario>(`${base(runId)}/scenarios`, { method: "POST", body: JSON.stringify({ name, inputs }) });
+export const deleteScenario = (runId: string, id: string) => apiFetch<void>(`${base(runId)}/scenarios/${id}`, { method: "DELETE" });
+
+// ---- Drivers -------------------------------------------------------------------------------------------------
+
+/** Keeps a slider value inside what the data covers and on the step grid; the UI can never ask for more. */
+export function clampToDriver(driver: NumericDriver, value: number): number {
+  if (!Number.isFinite(value)) return driver.baseline;
+  const bounded = Math.min(driver.max, Math.max(driver.min, value));
+  if (!(driver.step > 0)) return bounded;
+  const snapped = driver.min + Math.round((bounded - driver.min) / driver.step) * driver.step;
+  return Math.min(driver.max, Math.max(driver.min, Number(snapped.toPrecision(12))));
+}
+
+export function formatDriverValue(driver: Driver, value: InputValue): string {
+  if (driver.kind === "categorical") return String(value);
+  const n = Number(value);
+  if (driver.kind === "percent") return `${n > 0 ? "+" : ""}${formatValue(n, "none")}%`;
+  return formatValue(n, "none");
+}
+
+const pct = (driver: NumericDriver, v: number) => (driver.max === driver.min ? 0 : ((v - driver.min) / (driver.max - driver.min)) * 100);
+
+/** Where the typical range sits on the slider track, as percentages of its width. */
+export function typicalRange(driver: NumericDriver): { left: number; width: number } {
+  const left = Math.max(0, Math.min(100, pct(driver, driver.p5)));
+  const right = Math.max(left, Math.min(100, pct(driver, driver.p95)));
+  return { left, width: right - left };
+}
+
+export const isOutsideTypical = (driver: NumericDriver, value: number): boolean => value < driver.p5 || value > driver.p95;
+
+export const driverByName = (config: WhatIfConfig, name: string): Driver | undefined => config.drivers.find((d) => d.name === name);
+
+/** The value a driver has in a scenario: its saved input, else the baseline. */
+export const inputOf = (config: WhatIfConfig, inputs: Inputs, name: string): InputValue =>
+  inputs[name] ?? config.baseline_inputs[name] ?? driverByName(config, name)?.baseline ?? "";
+
+export const changedCount = (config: WhatIfConfig, inputs: Inputs): number =>
+  config.drivers.filter((d) => inputs[d.name] !== undefined && inputs[d.name] !== config.baseline_inputs[d.name]).length;
+
+// ---- Wording -------------------------------------------------------------------------------------------------
+
+export const nearEdgeText = (driver: string): string =>
+  `${driver} is outside the range most of your data covers, so the estimate there is less reliable.`;
+
+/** "+1,240" / "-80" with the sign always shown. */
+export const signed = (n: number, unit?: string): string => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatValue(Math.abs(n), unit ?? "none")}`;
+
+export function percentChange(from: number, to: number): string | null {
+  if (!Number.isFinite(from) || from === 0) return null;
+  const p = ((to - from) / Math.abs(from)) * 100;
+  return `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p) >= 10 ? Math.round(Math.abs(p)) : Number(Math.abs(p).toFixed(1))}%`;
+}
+
+export const probabilityText = (p: number): string => `${Math.round(p * 1000) / 10}%`;
+
+// ---- Scenario comparison -------------------------------------------------------------------------------------
+
+export interface CompareColumn {
+  key: string;
+  title: string;
+  inputs: Inputs;
+  output: Outcome;
+}
+
+export interface CompareRow {
+  label: string;
+  cells: string[];
+  group: "input" | "output";
+}
+
+/** Baseline plus up to MAX_COMPARE scenarios, side by side. In formula mode the baseline's KPI values come from what
+ *  the saved scenarios were compared against (only KPIs that read a moved column are reported). */
+export function compareColumns(config: WhatIfConfig, baselineOutput: Outcome | undefined, scenarios: Scenario[]): CompareColumn[] {
+  const shown = scenarios.slice(0, MAX_COMPARE);
+  let baseline = baselineOutput;
+  if (config.mode === "formula") {
+    const kpis = new Map<string, FormulaKpiOut>();
+    shown.forEach((s) => s.outputs.baseline_output.kpis?.forEach((k) => kpis.set(k.id, k)));
+    baseline = { kpis: [...kpis.values()] };
+  }
+  const cols: CompareColumn[] = [];
+  if (baseline) cols.push({ key: "baseline", title: "Baseline", inputs: {}, output: baseline });
+  shown.forEach((s) => cols.push({ key: s.id, title: s.name, inputs: s.inputs, output: s.outputs.output }));
+  return cols;
+}
+
+export function compareRows(config: WhatIfConfig, cols: CompareColumn[]): CompareRow[] {
+  const rows: CompareRow[] = config.drivers.map((d) => ({
+    label: d.name,
+    group: "input",
+    cells: cols.map((c) => formatDriverValue(d, inputOf(config, c.inputs, d.name))),
+  }));
+  const outs: CompareRow[] = [];
+  if (config.mode === "model" && config.task === "classification") {
+    outs.push({ label: "Most likely outcome", group: "output", cells: cols.map((c) => c.output.predicted_class ?? "—") });
+    const classes = [...new Set(cols.flatMap((c) => Object.keys(c.output.probabilities ?? {})))];
+    classes.forEach((k) =>
+      outs.push({ label: `Chance of ${k}`, group: "output", cells: cols.map((c) => (c.output.probabilities?.[k] !== undefined ? probabilityText(c.output.probabilities[k]) : "—")) }),
+    );
+  } else if (config.mode === "model") {
+    outs.push({ label: `Estimated ${config.target ?? "value"}`, group: "output", cells: cols.map((c) => formatValue(c.output.value, "none")) });
+  } else {
+    const kpis = new Map<string, FormulaKpiOut>();
+    cols.forEach((c) => c.output.kpis?.forEach((k) => kpis.set(k.id, k)));
+    const baselineKpis = cols.find((c) => c.key === "baseline")?.output.kpis ?? [];
+    kpis.forEach((k) =>
+      outs.push({
+        label: k.label,
+        group: "output",
+        // a scenario that did not move a column this KPI reads leaves it at its baseline value
+        cells: cols.map((c) => {
+          const hit = c.output.kpis?.find((x) => x.id === k.id) ?? baselineKpis.find((x) => x.id === k.id);
+          return hit ? formatValue(hit.value, hit.unit) : "—";
+        }),
+      }),
+    );
+  }
+  return [...rows, ...outs];
+}

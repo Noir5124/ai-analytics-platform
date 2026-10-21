@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ANALYTICS_FEATURES, getAnalytics } from "../../lib/charts";
 import { getKpis } from "../../lib/kpis";
 import { getForecast, getPrediction } from "../../lib/predictions";
+import { getWhatIf } from "../../lib/whatif";
 import { getCleaning, getQuality } from "../../lib/results";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -14,6 +15,7 @@ import { AnalyticsTab } from "./AnalyticsTab";
 import { KpisTab } from "./KpisTab";
 import { Overview } from "./Overview";
 import { QualityDimensions } from "./QualityDimensions";
+import { WhatIfTab } from "../whatif/WhatIfTab";
 import { PredictionsTab } from "./PredictionsTab";
 import { QualityIssuesTable } from "./QualityIssuesTable";
 
@@ -22,6 +24,7 @@ const ALL_TABS = [
   { id: "kpis", label: "KPIs" },
   { id: "analytics", label: "Analytics" },
   { id: "predictions", label: "Predictions" },
+  { id: "whatif", label: "What-if" },
   { id: "quality", label: "Data Quality" },
   { id: "cleaning", label: "Cleaning Report" },
 ] as const;
@@ -46,9 +49,11 @@ interface Props {
   /** Features the run selected. Without it, tabs follow whatever the results contain. */
   features?: string[];
   datasetId?: string;
+  /** Needed by the What-if tab, which talks to the run's simulator. */
+  runId?: string;
 }
 
-export function ResultsTabs({ results, features, datasetId }: Props) {
+export function ResultsTabs({ results, features, datasetId, runId }: Props) {
   const [params, setParams] = useSearchParams();
   const kpis = getKpis(results);
   const included: Record<TabId, boolean> = {
@@ -57,6 +62,7 @@ export function ResultsTabs({ results, features, datasetId }: Props) {
     cleaning: true,
     kpis: features ? features.includes("kpis") : kpis !== null,
     predictions: features ? features.some((f) => f === "prediction" || f === "forecast") : getPrediction(results) !== null || getForecast(results) !== null,
+    whatif: features ? features.includes("whatif") : getWhatIf(results) !== null,
     analytics: features ? features.some((f) => ANALYTICS_IDS.includes(f)) : ANALYTICS_IDS.some((id) => getAnalytics(results, id) !== null),
   };
   const TABS = ALL_TABS.filter((t) => included[t.id]);
@@ -110,7 +116,7 @@ export function ResultsTabs({ results, features, datasetId }: Props) {
         <ErrorBoundary key={active} fallback={panelError}>
         {!activeVisible && (
           <EmptyState
-            title={`This run didn't include ${active === "kpis" ? "KPIs" : active === "predictions" ? "predictions" : "analytics"}`}
+            title={`This run didn't include ${active === "kpis" ? "KPIs" : active === "predictions" ? "predictions" : active === "whatif" ? "the what-if simulator" : "analytics"}`}
             description="Run the analysis again with it selected to see these results."
             action={
               datasetId ? (
@@ -131,6 +137,8 @@ export function ResultsTabs({ results, features, datasetId }: Props) {
           ))}
         {active === "analytics" && activeVisible && <AnalyticsTab results={results} />}
         {active === "predictions" && activeVisible && <PredictionsTab results={results} features={features} />}
+        {active === "whatif" && activeVisible &&
+          (runId ? <WhatIfTab runId={runId} results={results} /> : <EmptyState title="What-if not available" description="Open this run from its page to use the simulator." />)}
         {active === "quality" &&
           (quality ? (
             <div className="space-y-6">
