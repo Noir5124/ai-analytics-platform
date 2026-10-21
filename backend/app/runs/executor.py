@@ -13,6 +13,7 @@ from app.core.db import SessionLocal
 from app.core.errors import AppError
 from app.datasets.models import Dataset, DatasetProfile, effective_columns
 from app.datasets.reader import read_dataframe
+from app.models.records import save_model
 from app.datasets.storage import delete_stored, load_decrypted, store_encrypted
 from app.pipeline import stages as pipeline_stages
 from app.pipeline.clean import impute_counts
@@ -89,6 +90,7 @@ def _handle_crash(db: Session, run_id: uuid.UUID, exc: Exception) -> None:
 def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
     db = session_factory()
     cleaned_path: str | None = None
+    artifact_paths: list[str] = []  # stored but not yet committed with their row; removed if the commit fails
     try:
         run = db.get(AnalysisRun, run_id)
         ds = db.get(Dataset, run.dataset_id) if run else None
@@ -106,7 +108,8 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
             return
 
         ctx = pipeline_stages.StageContext(
-            columns=effective_columns(profile), niches=list(ds.niches), run_id=run.id, raw_df=raw_df
+            columns=effective_columns(profile), niches=list(ds.niches), run_id=run.id, raw_df=raw_df,
+            options=dict(run.options or {}),
         )
         steps = pipeline_stages.selected_steps(list(run.features))
         current_df, final_df = raw_df, None
@@ -117,15 +120,21 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
             try:
                 result = fn(current_df.copy(), ctx)
                 payload = dict(result.payload)
+                record = payload.pop("model_record", None)  # persisted as a trained_models row, not as a result
                 if result.warnings:
                     payload["warnings"] = list(result.warnings)
-                json.dumps(payload, allow_nan=False)  # a non-serialisable payload is this stage's failure, not the run's
+                json.dumps(payload, allow_nan=False)
+                json.dumps(record, allow_nan=False)  # a non-serialisable payload is this stage's failure, not the run's
             except Exception as exc:
                 stage_errors[module] = _describe_error(exc)
                 ctx.warnings_from[module] = stage_errors[module]
                 current_df = final_df if final_df is not None else raw_df
             else:
                 db.add(RunResult(run_id=run.id, module=module, payload=payload))
+                if record is not None and "model" in result.artifacts:
+                    model_path = store_encrypted(run.owner_id, result.artifacts["model"])
+                    artifact_paths.append(model_path)
+                    save_model(db, run.id, model_path=model_path, **record)
                 if module == "cleaning":
                     ctx.impute_counts = impute_counts(payload["actions"])
                 if result.df is not None:
@@ -133,6 +142,7 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
             run.stage_errors = dict(stage_errors)
             run.progress = int(100 * (i + 1) / len(steps))
             db.commit()
+            artifact_paths.clear()  # committed: now owned by trained_models rows
 
         if final_df is not None:
             cleaned_path = store_encrypted(run.owner_id, final_df.to_csv(index=False).encode("utf-8"))
@@ -148,6 +158,8 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
     finally:
         if cleaned_path:
             delete_stored(cleaned_path)
+        for path in artifact_paths:
+            delete_stored(path)
         db.close()
 
 

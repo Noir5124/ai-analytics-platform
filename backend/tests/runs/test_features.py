@@ -10,7 +10,7 @@ def test_features_reflect_capabilities():
     assert out["trends"]["supported"] is False and out["trends"]["reason"] == "Needs a date column"
     assert out["kpis"]["available"] is True and out["kpis"]["reason"] is None
     assert out["distributions"]["available"] is True and out["distributions"]["reason"] is None
-    assert out["prediction"]["available"] is False and out["forecast"]["reason"] == "Needs a date column"
+    assert out["prediction"]["available"] is True and out["forecast"]["reason"] == "Needs a date column"
 
 
 def test_feature_ids_and_groups():
@@ -21,7 +21,7 @@ def test_feature_ids_and_groups():
     ]
     assert {f["group"] for f in out} == {"quality", "kpis", "descriptive", "predictive"}
     assert [f["id"] for f in out if f["available"]] == [
-        "data_quality", "kpis", "distributions", "correlations", "segments", "trends", "top_bottom",
+        "data_quality", "kpis", "distributions", "correlations", "segments", "trends", "top_bottom", "prediction",
     ]
 
 

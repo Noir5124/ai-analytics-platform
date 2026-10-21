@@ -81,9 +81,9 @@ def test_failed_stage_falls_back_to_raw_frame_and_warns(client, setup, monkeypat
 
 def test_unavailable_feature_rejected(client, setup):
     h, ds = setup
-    r = _run(client, h, ds, ["prediction", "nope"])
+    r = _run(client, h, ds, ["forecast", "nope"])
     assert r.status_code == 400 and r.json()["code"] == "feature_unavailable"
-    assert r.json()["details"]["features"] == ["nope", "prediction"]  # sorted
+    assert r.json()["details"]["features"] == ["forecast", "nope"]  # sorted
 
 
 def test_no_features_rejected(client, setup):

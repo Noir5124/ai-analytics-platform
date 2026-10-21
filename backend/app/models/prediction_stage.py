@@ -1,0 +1,89 @@
+"""Prediction stage: build inputs, guard against leakage, train and honestly evaluate, describe, and hand over the model."""
+import pandas as pd
+
+from app.charts.recommend import chart_for_ranking
+from app.charts.spec import clean, make_spec
+from app.kpis.timeaxis import resolve_time_axis
+from app.models.features import PredictionError, build_dataset, imputed_target_mask
+from app.models.leakage import leakage_exclusions
+from app.models.store import dump_pipeline
+from app.models.train import train_and_select
+from app.pipeline.stages import StageContext, StageResult, cleaning_warnings
+
+MAX_CATEGORIES = 20
+
+
+def _feature_schema(X: pd.DataFrame) -> dict:
+    inputs = []
+    for name in X.columns:
+        s = X[name]
+        if pd.api.types.is_numeric_dtype(s):
+            p5, median, p95 = (float(v) for v in s.quantile([0.05, 0.5, 0.95]))
+            inputs.append({"name": str(name), "kind": "numeric", "min": float(s.min()), "max": float(s.max()),
+                           "p5": p5, "p95": p95, "median": median})
+        else:
+            counts = s.value_counts()
+            inputs.append({"name": str(name), "kind": "categorical",
+                           "categories": [str(c) for c in counts.index[:MAX_CATEGORIES]], "mode": str(counts.index[0])})
+    return {"inputs": inputs}
+
+
+def _charts(result: dict, target: str) -> list[dict]:
+    charts = []
+    imp = result["importance"]
+    if imp:
+        charts.append(chart_for_ranking(
+            "prediction_importance", f"What drives {target}", [i["feature"] for i in imp],
+            [i["share"] * 100 for i in imp], unit="percent",
+            subtitle="Share of the model's accuracy each input is responsible for, measured on unseen rows"))
+    if result["task"] == "regression":
+        charts.append(make_spec(
+            "prediction_actual_vs_predicted", "scatter", f"Predicted vs actual {target}",
+            subtitle="Unseen rows (a sample of up to 500); closer to the diagonal is better",
+            x="actual", y="predicted", series=[{"key": "predicted", "label": "Predicted"}],
+            data=[{"x": p["actual"], "y": p["predicted"]} for p in result["holdout_points"]], contains_points=True))
+    else:
+        cm = result["confusion_matrix"]
+        cells = [{"x": f"Predicted {pl}", "y": f"Actual {al}", "value": cm["counts"][i][j]}
+                 for i, al in enumerate(cm["labels"]) for j, pl in enumerate(cm["labels"])]
+        charts.append(make_spec("prediction_confusion", "heatmap", f"Predicted vs actual {target}",
+                                subtitle="Number of unseen rows in each outcome", x="x", y="y",
+                                series=[{"key": "value", "label": "Rows"}], data=cells))
+    return charts
+
+
+def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
+    target = (ctx.options.get("prediction") or {}).get("target")
+    if not target:
+        raise PredictionError("No target column was chosen.")
+    imputed = imputed_target_mask(df, ctx.raw_df, ctx.columns, target, ctx.impute_counts.get(target))
+    time_column, _ = resolve_time_axis(df, ctx.columns)
+    X, y, task, excluded, rows_usable, dropped_imputed = build_dataset(df, ctx.columns, target, time_column, imputed)
+    leaks = leakage_exclusions(X, y, task)
+    excluded = excluded + leaks
+    X = X.drop(columns=[leak["column"] for leak in leaks])
+    if X.empty:
+        raise PredictionError("Every input column was removed as a possible leak of the target.")
+
+    result, pipeline = train_and_select(X, y, task)
+    schema = _feature_schema(X)
+    best = next(row for row in result["leaderboard"] if row["model"] == result["best_model"])
+    baseline = next(row for row in result["leaderboard"] if row["model"] == result["baseline_model"])
+    payload = {
+        **result,
+        "target": target,
+        "excluded_features": excluded,
+        "rows_usable": rows_usable,
+        "rows_dropped_imputed": dropped_imputed,
+        "feature_schema": schema,
+        "charts": _charts(result, target),
+        "contains_points": task == "regression",  # holdout_points are real (actual, predicted) pairs; strip for the LLM
+        "model_record": {
+            "kind": "supervised", "target": target, "algorithm": result["best_model"],
+            "metrics": {"primary_metric": result["primary_metric"], "best": best["metrics"],
+                        "baseline": baseline["metrics"], "weak_model": result["weak_model"],
+                        "rows_used": result["rows_used"], "task": task},
+            "feature_schema": schema,
+        },
+    }
+    return StageResult(payload=clean(payload), warnings=cleaning_warnings(ctx), artifacts={"model": dump_pipeline(pipeline)})

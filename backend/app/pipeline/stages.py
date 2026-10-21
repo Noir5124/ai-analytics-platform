@@ -13,6 +13,7 @@ class StageContext:
     raw_df: pd.DataFrame | None = None
     warnings_from: dict[str, str] = field(default_factory=dict)
     impute_counts: dict[str, int] = field(default_factory=dict)  # column -> cells cleaning filled in
+    options: dict = field(default_factory=dict)  # per-feature run options, e.g. {"prediction": {"target": ...}}
 
 
 @dataclass
@@ -20,6 +21,7 @@ class StageResult:
     payload: dict
     warnings: list[str] = field(default_factory=list)
     df: pd.DataFrame | None = None
+    artifacts: dict[str, bytes] = field(default_factory=dict)  # files the executor stores encrypted (e.g. "model")
 
 
 CLEANING_FAILED_RAW_WARNING = "cleaning failed — computed on raw data"
