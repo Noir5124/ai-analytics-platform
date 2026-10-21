@@ -156,3 +156,62 @@ def test_on_time_rate_on_logistics_sample():
     assert kpis["late_rate"]["reason"] == "missing late_flag"
     assert kpis["cost_per_km"]["status"] == "ok"
     json.dumps(list(kpis.values()), allow_nan=False)
+
+
+def test_empty_frame_kpi_unavailable_no_data():
+    df, columns = finance_frame()
+    k = by_id(compute_kpis(df.iloc[0:0], columns, ["finance"]))
+    assert k["total_revenue"]["status"] == "unavailable" and k["total_revenue"]["reason"] == "not computable: no data"
+
+
+def test_all_missing_column_unavailable_not_zero():
+    df, columns = finance_frame()
+    df["revenue"] = np.nan
+    k = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]
+    assert k["status"] == "unavailable" and "value" not in k
+
+
+def test_groups_without_data_omitted():
+    df, columns = finance_frame()
+    df.loc[df["category"] == "a", "revenue"] = np.nan
+    items = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]["group"]["items"]
+    assert {i["label"] for i in items} == {"b", "c"}
+
+
+def test_one_bad_kpi_cannot_kill_the_stage(monkeypatch):
+    df, columns = finance_frame()
+    bad = KpiDef("bad", "Bad", "d", "sum(revenue)", parse_formula("sum(revenue)"), "currency", "neutral")
+    good = KpiDef("good", "Good", "d", "count()", parse_formula("count()"), "count", "neutral")
+    monkeypatch.setattr(engine, "load_kpis", lambda niches: [bad, good])
+    monkeypatch.setattr(engine, "evaluate", lambda *a: (_ for _ in ()).throw(RuntimeError("boom")))
+    k = by_id(compute_kpis(df, columns, ["finance"]))
+    assert k["bad"]["reason"] == "not computable: evaluation error"
+    assert k["good"]["status"] in {"ok", "unavailable"}
+
+
+def test_string_in_numeric_comparison_is_unavailable(monkeypatch):
+    df, columns = finance_frame()
+    kpi = KpiDef("cmp", "C", "d", "share(revenue < 's')", parse_formula("share(revenue < 's')"), "percent", "neutral")
+    monkeypatch.setattr(engine, "load_kpis", lambda niches: [kpi])
+    k = compute_kpis(df, columns, ["finance"])[0]
+    assert k["status"] == "unavailable" and k["reason"].startswith("not computable")
+
+
+def test_row_count_respects_where(monkeypatch):
+    df, columns = finance_frame()
+    f = "sum(revenue, where=category == 'a')"
+    kpi = KpiDef("w", "W", "d", f, parse_formula(f), "currency", "neutral")
+    monkeypatch.setattr(engine, "load_kpis", lambda niches: [kpi])
+    k = compute_kpis(df, columns, ["finance"])[0]
+    assert k["row_count"] == int((df["category"] == "a").sum())
+
+
+def test_skipped_last_period_flagged(monkeypatch):
+    df, columns = finance_frame(n=200)
+    df.loc[df["day"] >= "2024-07-01", "revenue"] = np.nan  # no data in the final (partial) month
+    f = "sum(revenue)"
+    kpi = KpiDef("s", "S", "d", f, parse_formula(f), "currency", "neutral")
+    monkeypatch.setattr(engine, "load_kpis", lambda niches: [kpi])
+    k = compute_kpis(df, columns, ["finance"])[0]
+    assert k["status"] == "ok" and k["skipped_last_period"] is True
+    assert k["last_period_partial"] is True and "delta" not in k

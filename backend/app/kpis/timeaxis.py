@@ -67,6 +67,7 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
     periods = times[valid].dt.to_period(_FREQ[granularity])
     data_end = times[valid].max().normalize()
     rows = []
+    last_in_data = periods.max()
     for period in sorted(periods.unique())[-MAX_PERIODS:]:
         subset = dated.loc[(periods == period).to_numpy()]
         try:
@@ -78,13 +79,15 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
     out = {
         "granularity": granularity,
         "periods": [{"label": _label(p, granularity), "value": v} for p, v in rows],
-        "delta": None, "delta_pct": None, "last_period_partial": False,
+        "delta": None, "delta_pct": None, "last_period_partial": False, "skipped_last_period": False,
     }
     last_period, last_value = rows[-1]
+    out["skipped_last_period"] = last_period != last_in_data
+    last_period = last_in_data  # partial-ness is judged on the data's real last period
     start, end = last_period.start_time.normalize(), last_period.end_time.normalize()
     covered = (min(data_end, end) - start).days + 1
     out["last_period_partial"] = covered / ((end - start).days + 1) < PARTIAL_THRESHOLD
-    if len(rows) >= 2 and rows[-2][0] == last_period - 1:  # only compare adjacent periods
+    if len(rows) >= 2 and not out["skipped_last_period"] and rows[-2][0] == last_period - 1:  # adjacent only
         prev = rows[-2][1]
         out["delta"] = last_value - prev
         out["delta_pct"] = (last_value - prev) / abs(prev) * 100 if prev != 0 else None

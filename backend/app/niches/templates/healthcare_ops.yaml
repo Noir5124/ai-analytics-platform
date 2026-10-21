@@ -38,7 +38,7 @@ kpis:
     label: "Average length of stay"
     description: "Mean length of stay in days."
     formula: "mean(length_of_stay)"
-    unit: days
+    unit: none
     direction: lower_is_better
     group_by: department
   - id: readmission_rate

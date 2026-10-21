@@ -53,7 +53,7 @@ kpis:
     label: "Average lead time"
     description: "Mean supplier lead time in days."
     formula: "mean(lead_time)"
-    unit: days
+    unit: none
     direction: lower_is_better
     group_by: supplier
   - id: avg_defect_rate

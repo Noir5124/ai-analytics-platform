@@ -2,7 +2,7 @@
 roles are not confidently mapped is reported unavailable, never estimated."""
 import pandas as pd
 
-from app.kpis.formula import FormulaError, evaluate
+from app.kpis.formula import FormulaError, evaluate, matched_rows
 from app.kpis.templates import KpiDef, load_kpis
 from app.kpis.timeaxis import period_series, resolve_time_axis
 
@@ -75,7 +75,12 @@ def _compute(kpi: KpiDef, df: pd.DataFrame, holders: dict[str, list[str]], time_
     except FormulaError as exc:
         return {**out, "status": "unavailable", "reason": f"not computable: {exc.message}"}
     used = list(dict.fromkeys(role_columns[r] for r in sorted(kpi.parsed.roles)))
-    row_count = int(df[used].notna().all(axis=1).sum()) if used else int(len(df))
+    try:
+        row_count = matched_rows(kpi.parsed, df, role_columns)
+    except FormulaError as exc:
+        return {**out, "status": "unavailable", "reason": f"not computable: {exc.message}"}
+    if row_count == 0:
+        return {**out, "status": "unavailable", "reason": "not computable: no data"}
     out.update(status="ok", value=round_sig(value), columns_used=used, row_count=row_count)
     if kpi.target is not None:
         out["target"] = kpi.target
@@ -88,6 +93,8 @@ def _compute(kpi: KpiDef, df: pd.DataFrame, holders: dict[str, list[str]], time_
         out["period_labels"] = [p["label"] for p in series["periods"]]
         out["granularity"] = series["granularity"]
         out["last_period_partial"] = series["last_period_partial"]
+        if series["skipped_last_period"]:
+            out["skipped_last_period"] = True
         if series["delta"] is not None:
             out["delta"] = round_sig(series["delta"])
             if series["delta_pct"] is not None:
@@ -98,7 +105,14 @@ def _compute(kpi: KpiDef, df: pd.DataFrame, holders: dict[str, list[str]], time_
     return out
 
 
+def _safe_compute(kpi: KpiDef, df: pd.DataFrame, holders: dict[str, list[str]], time_col: str | None) -> dict:
+    try:
+        return _compute(kpi, df, holders, time_col)
+    except Exception:  # one KPI must never take the whole stage down
+        return {**_base(kpi), "status": "unavailable", "reason": "not computable: evaluation error"}
+
+
 def compute_kpis(df: pd.DataFrame, columns: dict, niches: list[str]) -> list[dict]:
     holders = _holders(df, columns)
     time_col, _granularity = resolve_time_axis(df, columns)
-    return [_compute(kpi, df, holders, time_col) for kpi in load_kpis(niches)]
+    return [_safe_compute(kpi, df, holders, time_col) for kpi in load_kpis(niches)]

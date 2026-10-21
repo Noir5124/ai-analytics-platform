@@ -96,3 +96,23 @@ def test_other_aggregates():
 def test_empty_mean_is_error():
     with pytest.raises(FormulaError):
         ev("mean(revenue, where=status == 'none')")
+
+
+def test_sum_with_no_values_is_no_data():
+    with pytest.raises(FormulaError, match="no data"):
+        ev("sum(revenue, where=status == 'none')")
+    frame = pd.DataFrame({"revenue": [np.nan, np.nan]})
+    with pytest.raises(FormulaError, match="no data"):
+        ev("sum(revenue)", frame, {"revenue": "revenue"})
+    assert ev("count(where=status == 'none')") == 0  # a count of zero matching rows is real
+
+
+@pytest.mark.parametrize("text", ["share(revenue < 's')", "sum(revenue) + 'x'", "sum(status)", "mean(status + 1)"])
+def test_type_errors_become_formula_errors(text):
+    with pytest.raises(FormulaError):
+        ev(text)
+
+
+def test_deeply_chained_formula_rejected_cleanly():
+    with pytest.raises(FormulaError, match="too complex"):
+        parse_formula(" + ".join(["sum(revenue)"] * 3000))

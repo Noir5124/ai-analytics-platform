@@ -86,10 +86,16 @@ def _check_call(node: ast.Call, roles: set[str]) -> str:
 def parse_formula(text: str) -> Formula:
     try:
         tree = ast.parse(text.strip(), mode="eval")
-    except (SyntaxError, ValueError, RecursionError):
+    except RecursionError:
+        raise FormulaError("formula too complex") from None
+    except (SyntaxError, ValueError):
         raise FormulaError("invalid syntax") from None
     roles: set[str] = set()
-    if _check(tree.body, roles) == "row":
+    try:
+        kind = _check(tree.body, roles)
+    except RecursionError:
+        raise FormulaError("formula too complex") from None
+    if kind == "row":
         raise FormulaError("formula must be an aggregate, e.g. sum(revenue)")
     return Formula(text=text, tree=tree, roles=frozenset(roles))
 
@@ -211,15 +217,54 @@ class _Evaluator:
                 raise FormulaError("no data")
             return _finite(flags.astype(float).mean())
         values = pd.to_numeric(arg, errors="coerce").dropna().astype(float)
+        if values.empty:
+            raise FormulaError("no data")  # never a fabricated 0
         if name == "sum":
             return _finite(values.sum())
-        if values.empty:
-            raise FormulaError("no data")
         return _finite({"mean": np.mean, "median": np.median, "min": np.min, "max": np.max}[name](values))
 
 
+_EVAL_ERRORS = (TypeError, ValueError, OverflowError, ZeroDivisionError, KeyError, RecursionError)
+
+
+def _calls(node: ast.AST) -> list[ast.Call]:
+    return [n for n in ast.walk(node) if isinstance(n, ast.Call)]
+
+
+def matched_rows(formula: Formula, df: pd.DataFrame, role_columns: dict[str, str]) -> int:
+    """Rows backing a value: those passing the `where=` filters (all rows if any aggregate is unfiltered) with a
+    non-null value in every column the formula uses."""
+    ev = _Evaluator(df, role_columns)
+    try:
+        keep = pd.Series(False, index=df.index)
+        unfiltered = False
+        for call in _calls(formula.tree.body):
+            if call.keywords:
+                keep |= _as_bool(ev.node(call.keywords[0].value)).fillna(False).astype(bool)
+            else:
+                unfiltered = True
+        if unfiltered or keep is None:
+            keep = pd.Series(True, index=df.index)
+        used = list(dict.fromkeys(role_columns[r] for r in formula.roles))
+        if used:
+            keep &= df[used].notna().all(axis=1)
+        return int(keep.sum())
+    except FormulaError:
+        raise
+    except _EVAL_ERRORS:
+        raise FormulaError("evaluation error") from None
+
+
 def evaluate(formula: Formula, df: pd.DataFrame, role_columns: dict[str, str]) -> float:
-    result = _Evaluator(df, role_columns).node(formula.tree.body)
+    try:
+        result = _Evaluator(df, role_columns).node(formula.tree.body)
+    except FormulaError:
+        raise
+    except _EVAL_ERRORS:
+        raise FormulaError("evaluation error") from None
     if isinstance(result, pd.Series):
         raise FormulaError("formula must be an aggregate")
-    return _finite(result)
+    try:
+        return _finite(result)
+    except _EVAL_ERRORS:
+        raise FormulaError("evaluation error") from None
