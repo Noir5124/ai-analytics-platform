@@ -1,30 +1,56 @@
 import { useRef } from "react";
 import type { KeyboardEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { ANALYTICS_FEATURES, getAnalytics } from "../../lib/charts";
+import { getKpis } from "../../lib/kpis";
 import { getCleaning, getQuality } from "../../lib/results";
+import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
 import { CleaningReport } from "./CleaningReport";
+import { AnalyticsTab } from "./AnalyticsTab";
+import { KpisTab } from "./KpisTab";
 import { Overview } from "./Overview";
 import { QualityDimensions } from "./QualityDimensions";
 import { QualityIssuesTable } from "./QualityIssuesTable";
 
-const TABS = [
+const ALL_TABS = [
   { id: "overview", label: "Overview" },
+  { id: "kpis", label: "KPIs" },
+  { id: "analytics", label: "Analytics" },
   { id: "quality", label: "Data Quality" },
   { id: "cleaning", label: "Cleaning Report" },
 ] as const;
-type TabId = (typeof TABS)[number]["id"];
+type TabId = (typeof ALL_TABS)[number]["id"];
 
-export function ResultsTabs({ results }: { results: Record<string, unknown> }) {
+const ANALYTICS_IDS: string[] = ANALYTICS_FEATURES.map((f) => f.id);
+
+interface Props {
+  results: Record<string, unknown>;
+  /** Features the run selected. Without it, tabs follow whatever the results contain. */
+  features?: string[];
+  datasetId?: string;
+}
+
+export function ResultsTabs({ results, features, datasetId }: Props) {
   const [params, setParams] = useSearchParams();
+  const kpis = getKpis(results);
+  const included: Record<TabId, boolean> = {
+    overview: true,
+    quality: true,
+    cleaning: true,
+    kpis: features ? features.includes("kpis") : kpis !== null,
+    analytics: features ? features.some((f) => ANALYTICS_IDS.includes(f)) : ANALYTICS_IDS.some((id) => getAnalytics(results, id) !== null),
+  };
+  const TABS = ALL_TABS.filter((t) => included[t.id]);
   const requested = params.get("tab");
-  const active: TabId = TABS.some((t) => t.id === requested) ? (requested as TabId) : "overview";
+  const active: TabId = ALL_TABS.some((t) => t.id === requested) ? (requested as TabId) : "overview";
+  const activeVisible = included[active];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const quality = getQuality(results);
   const cleaning = getCleaning(results);
 
-  const select = (id: TabId) => setParams({ tab: id }, { replace: true });
+  const select = (id: string) => setParams({ tab: id }, { replace: true });
   const onKey = (e: KeyboardEvent, i: number) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -50,7 +76,7 @@ export function ResultsTabs({ results }: { results: Record<string, unknown> }) {
               type="button"
               aria-selected={selected}
               aria-controls={`panel-${t.id}`}
-              tabIndex={selected ? 0 : -1}
+              tabIndex={selected || (!activeVisible && i === 0) ? 0 : -1}
               onClick={() => select(t.id)}
               onKeyDown={(e) => onKey(e, i)}
               className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
@@ -63,8 +89,29 @@ export function ResultsTabs({ results }: { results: Record<string, unknown> }) {
         })}
       </div>
 
-      <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`} tabIndex={0} className="focus-visible:outline-none">
-        {active === "overview" && <Overview quality={quality} cleaning={cleaning} onOpenTab={select} />}
+      <div role="tabpanel" id={`panel-${active}`} aria-labelledby={activeVisible ? `tab-${active}` : undefined} tabIndex={0} className="focus-visible:outline-none">
+        {!activeVisible && (
+          <EmptyState
+            title={`This run didn't include ${active === "kpis" ? "KPIs" : "analytics"}`}
+            description="Run the analysis again with it selected to see these results."
+            action={
+              datasetId ? (
+                <Link to={`/datasets/${datasetId}/analyze`}>
+                  <Button variant="secondary">Run again</Button>
+                </Link>
+              ) : undefined
+            }
+          />
+        )}
+        {active === "overview" && <Overview quality={quality} cleaning={cleaning} kpis={kpis?.kpis ?? null} onOpenTab={select} />}
+        {active === "kpis" &&
+          activeVisible &&
+          (kpis ? (
+            <KpisTab payload={kpis} datasetId={datasetId} />
+          ) : (
+            <EmptyState title="KPIs not available" description="The KPI step did not produce results for this run." />
+          ))}
+        {active === "analytics" && activeVisible && <AnalyticsTab results={results} />}
         {active === "quality" &&
           (quality ? (
             <div className="space-y-6">

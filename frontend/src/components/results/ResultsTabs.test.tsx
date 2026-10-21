@@ -39,3 +39,31 @@ describe("ResultsTabs quality tab", () => {
     expect(screen.getByText("cleaning failed — scored raw data")).toBeInTheDocument();
   });
 });
+
+describe("ResultsTabs tab set", () => {
+  const kpis = { kpis: [], time_column: null, granularity: null };
+
+  function renderAt(tab: string, props: { features?: string[]; results?: Record<string, unknown> }) {
+    return render(
+      <MemoryRouter initialEntries={[`/runs/r1?tab=${tab}`]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ResultsTabs results={props.results ?? {}} features={props.features} datasetId="d1" />
+      </MemoryRouter>,
+    );
+  }
+
+  it("shows KPIs and Analytics tabs, in order, only for the selected features", () => {
+    renderAt("overview", { features: ["data_quality", "kpis", "trends"], results: { kpis } });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "KPIs", "Analytics", "Data Quality", "Cleaning Report"]);
+  });
+
+  it("hides them for a quality-only run", () => {
+    renderAt("overview", { features: ["data_quality"] });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Data Quality", "Cleaning Report"]);
+  });
+
+  it("explains a tab reached by URL that the run did not include", () => {
+    renderAt("kpis", { features: ["data_quality"] });
+    expect(screen.getByText("This run didn't include KPIs")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Run again" })).toHaveAttribute("href", "/datasets/d1/analyze");
+  });
+});

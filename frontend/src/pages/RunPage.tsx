@@ -80,7 +80,7 @@ export default function RunPage() {
 
       {isFinished(run.status) &&
         (results.data ? (
-          <ResultsTabs results={results.data} />
+          <ResultsTabs results={results.data} features={run.features} datasetId={run.dataset_id} />
         ) : results.isError ? (
           <EmptyState title="Couldn't load results" description="Please refresh the page to try again." />
         ) : (

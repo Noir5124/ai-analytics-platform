@@ -40,6 +40,20 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
   await expect(page).toHaveURL(/\/datasets\/[^/]+\/analyze$/);
   await expect(page.getByRole("checkbox", { name: /Cleaning & preprocessing/ })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: /Data quality report/ })).toBeChecked();
+  // every available analysis is pre-selected: remember which descriptive ones will run
+  const analytics = [
+    { feature: /^Trends/, section: "Trends" },
+    { feature: /^Segments/, section: "Segments" },
+    { feature: /^Top and bottom performers/, section: "Top & bottom" },
+    { feature: /^Distributions/, section: "Distributions" },
+    { feature: /^Correlations/, section: "Correlations" },
+  ];
+  const selected: string[] = [];
+  for (const a of analytics) {
+    if (await page.getByRole("checkbox", { name: a.feature }).isChecked()) selected.push(a.section);
+  }
+  expect(selected.length).toBeGreaterThan(0);
+  await expect(page.getByRole("checkbox", { name: /^KPIs/ })).toBeChecked();
   await page.getByRole("button", { name: "Run analysis" }).click();
   await expect(page).toHaveURL(/\/runs\/[^/]+$/);
 
@@ -47,6 +61,22 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
   await expect(panel.getByRole("img", { name: /Data quality score \d+\.\d out of 100/ })).toBeVisible({ timeout: 60_000 });
   await expect(panel.getByText("What cleaning did")).toBeVisible();
   await expect(panel.getByText("Outliers flagged")).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Key metrics" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "KPIs" }).click();
+  await expect(page).toHaveURL(/tab=kpis/);
+  const kpiValues = page.getByRole("tabpanel").getByTestId("kpi-value");
+  await expect(kpiValues.first()).toBeVisible();
+  expect(await kpiValues.count()).toBeGreaterThanOrEqual(3);
+  for (const text of await kpiValues.allTextContents()) expect(text.trim()).not.toMatch(/^(—|)$/);
+
+  await page.getByRole("tab", { name: "Analytics" }).click();
+  await expect(page).toHaveURL(/tab=analytics/);
+  for (const section of selected) {
+    const heading = page.getByRole("heading", { name: section, exact: true });
+    await expect(heading).toBeVisible();
+    await expect(page.locator("section[aria-labelledby]").filter({ has: heading }).locator("section[aria-label]").first()).toBeVisible();
+  }
 
   await page.getByRole("tab", { name: "Data Quality" }).click();
   await expect(page).toHaveURL(/tab=quality/);

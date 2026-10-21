@@ -1,24 +1,28 @@
+import type { Kpi } from "../../lib/kpis";
 import type { CleaningPayload, QualityPayload } from "../../lib/results";
 import { EmptyState } from "../ui/EmptyState";
 import { CleaningSummary } from "./CleaningSummary";
+import { KpiStrip } from "./KpiStrip";
 import { OverviewTiles } from "./OverviewTiles";
 import { ScoreCard } from "./ScoreCard";
 import { TopIssues } from "./TopIssues";
 
-export type OverviewTab = "quality" | "cleaning";
+export type OverviewTab = "quality" | "cleaning" | "kpis";
 
 const n = (v: number) => v.toLocaleString();
 
 export function Overview({
   quality,
   cleaning,
+  kpis = null,
   onOpenTab,
 }: {
   quality: QualityPayload | null;
   cleaning: CleaningPayload | null;
+  kpis?: Kpi[] | null;
   onOpenTab: (tab: OverviewTab) => void;
 }) {
-  if (!quality && !cleaning) {
+  if (!quality && !cleaning && !kpis?.length) {
     return <EmptyState title="No results yet" description="Neither cleaning nor quality results are available for this run." />;
   }
   const summary = cleaning?.summary ?? {};
@@ -30,6 +34,7 @@ export function Overview({
   ];
   return (
     <div className="space-y-6">
+      {kpis && <KpiStrip kpis={kpis} onOpen={() => onOpenTab("kpis")} />}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <ScoreCard quality={quality} note={note} />

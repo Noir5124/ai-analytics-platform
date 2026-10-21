@@ -148,3 +148,25 @@ describe("Overview top issues", () => {
     expect(screen.getByText("From the original data (cleaning failed)")).toBeInTheDocument();
   });
 });
+
+describe("Overview KPI strip", () => {
+  const k = (id: string, ok = true) => ({
+    id, label: `KPI ${id}`, description: "d", unit: "count", direction: "neutral" as const, formula: "count(x)",
+    status: ok ? ("ok" as const) : ("unavailable" as const), value: ok ? 5 : undefined, reason: ok ? undefined : "missing x",
+  });
+  const quality: QualityPayload = { before: q(80), after: q(90), delta: 10 };
+
+  it("shows the first four available KPIs and opens the KPIs tab", () => {
+    const onOpen = vi.fn();
+    render(<Overview quality={quality} cleaning={null} kpis={[k("a", false), k("b"), k("c"), k("d"), k("e"), k("f")]} onOpenTab={onOpen} />);
+    const strip = screen.getByRole("region", { name: "Key metrics" });
+    expect(within(strip).getAllByRole("article").map((a) => a.getAttribute("aria-label"))).toEqual(["KPI b", "KPI c", "KPI d", "KPI e"]);
+    fireEvent.click(within(strip).getByRole("button", { name: /View all KPIs/ }));
+    expect(onOpen).toHaveBeenCalledWith("kpis");
+  });
+
+  it("omits the strip when no KPI is available", () => {
+    render(<Overview quality={quality} cleaning={null} kpis={[k("a", false)]} onOpenTab={noop} />);
+    expect(screen.queryByRole("region", { name: "Key metrics" })).not.toBeInTheDocument();
+  });
+});

@@ -5,6 +5,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { nicheLabel } from "../lib/datasets";
+import { getKpis } from "../lib/kpis";
 import { getCleaning, getQuality } from "../lib/results";
 import { isFinished, useRecentRuns, useRunResults } from "../lib/runs";
 
@@ -49,6 +50,7 @@ export default function DashboardPage() {
         <Overview
           quality={getQuality(results.data)}
           cleaning={getCleaning(results.data)}
+          kpis={getKpis(results.data)?.kpis ?? null}
           onOpenTab={(tab) => navigate(`/runs/${latest.id}?tab=${tab}`)}
         />
       ) : results.isError ? (
