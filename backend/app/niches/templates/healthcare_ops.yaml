@@ -36,7 +36,7 @@ kpis:
     direction: neutral
   - id: avg_length_of_stay
     label: "Average length of stay"
-    description: "Mean length of stay in days."
+    description: "Mean length of stay, in the dataset's own unit."
     formula: "mean(length_of_stay)"
     unit: none
     direction: lower_is_better

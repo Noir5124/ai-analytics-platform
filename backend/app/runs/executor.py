@@ -15,6 +15,7 @@ from app.datasets.models import Dataset, DatasetProfile, effective_columns
 from app.datasets.reader import read_dataframe
 from app.datasets.storage import delete_stored, load_decrypted, store_encrypted
 from app.pipeline import stages as pipeline_stages
+from app.pipeline.clean import impute_counts
 from app.runs.models import AnalysisRun, RunResult, utcnow
 
 logger = logging.getLogger(__name__)
@@ -125,6 +126,8 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
                 current_df = final_df if final_df is not None else raw_df
             else:
                 db.add(RunResult(run_id=run.id, module=module, payload=payload))
+                if module == "cleaning":
+                    ctx.impute_counts = impute_counts(payload["actions"])
                 if result.df is not None:
                     current_df = final_df = result.df
             run.stage_errors = dict(stage_errors)

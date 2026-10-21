@@ -126,3 +126,23 @@ def test_dimension_cap_prefers_moderate_cardinality():
         columns[f"d{i}"] = col("categorical")
     ids = set(by_id(run(segments_stage, df, columns)))
     assert len(ids) == 6 and "seg_big_revenue" not in ids
+
+
+def test_existing_other_category_merges_into_the_pool():
+    rng = np.random.default_rng(0)
+    cats = ["big"] * 50 + ["Other"] * 20 + ["tiny1"] * 2 + ["tiny2"] * 3
+    df = pd.DataFrame({"g": cats, "revenue": rng.uniform(1, 9, len(cats))})
+    p = run(segments_stage, df, {"g": col("categorical"), "revenue": col("numeric", "revenue")})
+    chart = by_id(p)["seg_g_revenue"]
+    labels = [d["label"] for d in chart["data"]]
+    assert sorted(labels) == ["Other", "big"]  # one Other, not two
+    other = next(d["value"] for d in chart["data"] if d["label"] == "Other")
+    assert other == pytest.approx(df.loc[df.g != "big", "revenue"].sum(), rel=1e-8)
+
+
+def test_more_than_half_unique_dimension_is_not_a_grouping():
+    from app.pipeline.analytics.common import dimension_columns
+    df = pd.DataFrame({"half": [f"h{i % 50}" for i in range(100)], "most": [f"m{i % 60}" for i in range(100)],
+                       "revenue": np.arange(100.0)})
+    columns = {"half": col("categorical"), "most": col("categorical"), "revenue": col("numeric", "revenue")}
+    assert dimension_columns(df, columns) == ["half"]  # 60 of 100 rows distinct is near-identifying; 50 is not

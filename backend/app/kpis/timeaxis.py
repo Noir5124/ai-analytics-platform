@@ -1,11 +1,12 @@
 """Time axis for KPI trends: which date column to use, the period size, and per-period values."""
 import pandas as pd
 
-from app.kpis.formula import Formula, FormulaError, evaluate
+from app.core.rules import MIN_GROUP_ROWS, valid_date_mask
+from app.kpis.formula import Formula, FormulaError, evaluate, matched_rows
 
 TIME_ROLE_ORDER = (
-    "date", "ship_date", "pickup_date", "delivery_date", "hire_date", "admission_date", "discharge_date", "due_date",
-)
+    "date", "ship_date", "pickup_date", "delivery_date", "admission_date", "discharge_date",
+)  # hire_date / due_date describe one-off events (a hire, a deadline), so counts per month would mislead
 MAX_PERIODS = 12
 PARTIAL_THRESHOLD = 0.8
 FREQ = {"week": "W-SUN", "month": "M", "quarter": "Q"}
@@ -20,11 +21,24 @@ def pick_time_column(columns: dict) -> str | None:
     return next((by_role[r] for r in TIME_ROLE_ORDER if r in by_role), None)
 
 
-def parse_times(df: pd.DataFrame, time_col: str) -> pd.Series:
+def _parsed(df: pd.DataFrame, time_col: str) -> pd.Series:
     t = df[time_col]
-    if not pd.api.types.is_datetime64_any_dtype(t):
-        t = pd.to_datetime(t, errors="coerce")
-    return t
+    return t if pd.api.types.is_datetime64_any_dtype(t) else pd.to_datetime(t, errors="coerce")
+
+
+def parse_times(df: pd.DataFrame, time_col: str) -> pd.Series:
+    """Parsed dates; unparseable ones and those outside the valid range (see `valid_date_mask`) become NaT."""
+    t = _parsed(df, time_col)
+    return t.where(valid_date_mask(t))
+
+
+def excluded_dates(df: pd.DataFrame, columns: dict) -> int:
+    """Parsed dates of the time column dropped for lying outside the valid range."""
+    col = pick_time_column({n: c for n, c in columns.items() if n in df.columns})
+    if col is None:
+        return 0
+    t = _parsed(df, col)
+    return int((t.notna() & ~valid_date_mask(t)).sum())
 
 
 def granularity_for(times: pd.Series) -> str | None:
@@ -37,7 +51,10 @@ def granularity_for(times: pd.Series) -> str | None:
     return "month" if span <= 3 * 365 else "quarter"
 
 
-def resolve_time_axis(df: pd.DataFrame, columns: dict) -> tuple[str | None, str | None]:
+TimeAxis = tuple[str | None, str | None]
+
+
+def resolve_time_axis(df: pd.DataFrame, columns: dict) -> TimeAxis:
     """(time column, granularity) or (None, None) when there is no usable date column in `df`."""
     present = {n: c for n, c in columns.items() if n in df.columns}
     col = pick_time_column(present)
@@ -56,8 +73,12 @@ def period_label(period: pd.Period, granularity: str) -> str:
 
 
 def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_columns: dict[str, str]) -> dict | None:
-    """Formula value per period (last `MAX_PERIODS`), the delta of the last period vs the one before it, and
-    whether the last period is only partly covered by the data. None when there is no usable time axis."""
+    """Formula value per period (last `MAX_PERIODS`) and the change between the last two comparable periods.
+
+    Periods backed by fewer than `MIN_GROUP_ROWS` rows are left out. When the data's last period is only partly
+    covered, the change compares the last two COMPLETE periods (`delta_periods` names them); a complete last period
+    left out for lack of data is flagged `skipped_last_period` and nothing is compared. None when there is no usable
+    time axis."""
     times = parse_times(df, time_col)
     granularity = granularity_for(times)
     if granularity is None:
@@ -71,6 +92,8 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
     for period in sorted(periods.unique())[-MAX_PERIODS:]:
         subset = dated.loc[(periods == period).to_numpy()]
         try:
+            if matched_rows(formula, subset, role_columns) < MIN_GROUP_ROWS:
+                continue  # too few rows to show on their own
             rows.append((period, evaluate(formula, subset, role_columns)))
         except FormulaError:
             continue  # a period with nothing to measure is left out, not zero-filled
@@ -79,18 +102,23 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
     out = {
         "granularity": granularity,
         "periods": [{"label": period_label(p, granularity), "value": v} for p, v in rows],
-        "delta": None, "delta_pct": None, "last_period_partial": False, "skipped_last_period": False,
+        "delta": None, "delta_pct": None, "delta_periods": None,
+        "last_period_partial": False, "skipped_last_period": False,
     }
-    last_period, last_value = rows[-1]
-    out["skipped_last_period"] = last_period != last_in_data
-    last_period = last_in_data  # partial-ness is judged on the data's real last period
-    start, end = last_period.start_time.normalize(), last_period.end_time.normalize()
+    start, end = last_in_data.start_time.normalize(), last_in_data.end_time.normalize()
     covered = (min(data_end, end) - start).days + 1
     out["last_period_partial"] = covered / ((end - start).days + 1) < PARTIAL_THRESHOLD
-    if len(rows) >= 2 and not out["skipped_last_period"] and rows[-2][0] == last_period - 1:  # adjacent only
-        prev = rows[-2][1]
-        out["delta"] = last_value - prev
-        out["delta_pct"] = (last_value - prev) / abs(prev) * 100 if prev != 0 else None
+    has_last = rows[-1][0] == last_in_data
+    # a complete last period with nothing to show is a gap worth flagging; an incomplete one is just early data
+    out["skipped_last_period"] = not has_last and not out["last_period_partial"]
+    if out["skipped_last_period"]:
+        return out
+    comparable = rows[:-1] if has_last and out["last_period_partial"] else rows
+    if len(comparable) >= 2 and comparable[-2][0] == comparable[-1][0] - 1:  # adjacent only
+        (prev_period, prev), (last_period, last) = comparable[-2], comparable[-1]
+        out["delta"] = last - prev
+        out["delta_pct"] = (last - prev) / abs(prev) * 100 if prev != 0 else None
+        out["delta_periods"] = [period_label(prev_period, granularity), period_label(last_period, granularity)]
     return out
 
 

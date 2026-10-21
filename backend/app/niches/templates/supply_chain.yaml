@@ -51,7 +51,7 @@ kpis:
     group_by: category
   - id: avg_lead_time
     label: "Average lead time"
-    description: "Mean supplier lead time in days."
+    description: "Mean supplier lead time, in the dataset's own unit."
     formula: "mean(lead_time)"
     unit: none
     direction: lower_is_better
@@ -72,7 +72,7 @@ kpis:
     label: "Average inventory level"
     description: "Mean units on hand."
     formula: "mean(inventory_level)"
-    unit: count
+    unit: none
     direction: neutral
   - id: backorder_units
     label: "Backorder units"

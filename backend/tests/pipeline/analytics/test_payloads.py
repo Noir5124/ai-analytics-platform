@@ -37,3 +37,17 @@ def test_stages_do_not_mutate_input():
     for stage in ALL:
         stage(df, ctx(columns))
     pd.testing.assert_frame_equal(df, before)
+
+
+def test_every_stage_warns_when_cleaning_failed():
+    df, columns = sales_frame()
+    for stage in ALL:
+        ok = ctx(columns)
+        assert stage(df, ok).warnings == []
+        failed = ctx(columns)
+        failed.warnings_from["cleaning"] = "boom"
+        assert stage(df, failed).warnings == ["cleaning failed — computed on raw data"], stage.__name__
+    failed = ctx({k: v for k, v in columns.items() if v["type"] == "id"})  # early "nothing to analyse" returns too
+    failed.warnings_from["cleaning"] = "boom"
+    for stage in ALL:
+        assert stage(df, failed).warnings == ["cleaning failed — computed on raw data"], stage.__name__

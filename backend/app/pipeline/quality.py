@@ -11,11 +11,11 @@ from app.pipeline.clean import (
     is_text_like,
     outlier_mask,
 )
+from app.core.rules import max_valid_date, valid_date_mask
 from app.pipeline.stages import StageContext, StageResult
 from app.pipeline.variants import variant_row_count
 
 WEIGHTS = {"completeness": 0.30, "validity": 0.25, "uniqueness": 0.20, "consistency": 0.15, "timeliness": 0.10}
-_MIN_DATE = pd.Timestamp("1900-01-01")
 CLEANING_FAILED_WARNING = "cleaning failed — scored raw data"
 
 
@@ -61,7 +61,7 @@ def _column_stats(s: pd.Series, info: dict, unparsed: int, max_date: pd.Timestam
         elif kind == "datetime":
             present = values.dropna()
             stats["dates"] = len(present)
-            stats["dates_in_range"] = int(((present >= _MIN_DATE) & (present <= max_date)).sum())
+            stats["dates_in_range"] = int(valid_date_mask(present, max_date).sum())
     elif kind == "categorical" and is_text_like(s):
         if pd.api.types.infer_dtype(s, skipna=True) == "string":
             stats["variants"] = variant_row_count(s)
@@ -74,7 +74,7 @@ def quality_scores(df: pd.DataFrame, columns: dict, unparsed: dict[str, int] | N
     (flags) and columns it dropped never count. `unparsed` is {column: values that failed coercion in a coerced view}."""
     unparsed = unparsed or {}
     rows = len(df)
-    max_date = pd.Timestamp.today().normalize() + pd.DateOffset(days=1)
+    max_date = max_valid_date()
     scored = [c for c in df.columns if c in columns and not is_excluded(columns[c])]
     def flag_for(c: str) -> pd.Series | None:
         if not cleaned:

@@ -4,9 +4,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.datasets.models import Dataset, DatasetProfile
+from app.datasets.models import Dataset, DatasetProfile, effective_columns
 from app.datasets.service import get_owned, parse_dataset_id
 from app.pipeline import stages as pipeline_stages
+from app.pipeline.capabilities import compute_capabilities
 from app.runs import executor
 from app.runs.features import evaluate_features
 from app.runs.models import AnalysisRun, RunResult, utcnow
@@ -20,10 +21,15 @@ def _not_found() -> AppError:
     return AppError("not_found", "Run not found.", 404)
 
 
+def _capabilities(ds: Dataset, profile: DatasetProfile) -> dict:
+    """Stored capabilities topped up with any added since the profile was saved (nothing is written back)."""
+    return {**profile.capabilities, **compute_capabilities(effective_columns(profile), ds.row_count)}
+
+
 def dataset_features(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID) -> list[FeatureOut]:
     ds = get_owned(db, owner_id, dataset_id)
     profile = db.get(DatasetProfile, ds.id)
-    return [FeatureOut(**f) for f in evaluate_features(profile.capabilities)]
+    return [FeatureOut(**f) for f in evaluate_features(_capabilities(ds, profile))]
 
 
 def create_run(db: Session, owner_id: uuid.UUID, dataset_id: str, features: list[str]) -> RunOut:
@@ -31,7 +37,7 @@ def create_run(db: Session, owner_id: uuid.UUID, dataset_id: str, features: list
     if not features:
         raise AppError("no_features", "Select at least one feature.", 400)
     profile = db.get(DatasetProfile, ds.id)
-    state = {f["id"]: f for f in evaluate_features(profile.capabilities)}
+    state = {f["id"]: f for f in evaluate_features(_capabilities(ds, profile))}
     bad = sorted({f for f in features if f not in state or not (state[f]["available"] and state[f]["supported"])})
     if bad:
         raise AppError("feature_unavailable", "Some features are unavailable.", 400, {"features": bad})

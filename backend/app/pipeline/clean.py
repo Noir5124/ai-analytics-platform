@@ -291,6 +291,11 @@ def clean_dataframe(df: pd.DataFrame, columns: dict) -> tuple[pd.DataFrame, list
     return work, actions
 
 
+def impute_counts(actions: list[dict]) -> dict[str, int]:
+    """{column: cells filled in} from cleaning's action log."""
+    return {a["column"]: a["rows_affected"] for a in actions if a["action"] in ("impute_median", "impute_mode")}
+
+
 def cleaning_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     cleaned, actions = clean_dataframe(df, ctx.columns)
     summary: dict[str, int] = {}

@@ -207,11 +207,106 @@ def test_row_count_respects_where(monkeypatch):
 
 
 def test_skipped_last_period_flagged(monkeypatch):
-    df, columns = finance_frame(n=200)
-    df.loc[df["day"] >= "2024-07-01", "revenue"] = np.nan  # no data in the final (partial) month
+    df, columns = finance_frame(n=213)  # ends 2024-07-31: July is complete but has no revenue
+    df.loc[df["day"] >= "2024-07-01", "revenue"] = np.nan
     f = "sum(revenue)"
     kpi = KpiDef("s", "S", "d", f, parse_formula(f), "currency", "neutral")
     monkeypatch.setattr(engine, "load_kpis", lambda niches: [kpi])
     k = compute_kpis(df, columns, ["finance"])[0]
     assert k["status"] == "ok" and k["skipped_last_period"] is True
-    assert k["last_period_partial"] is True and "delta" not in k
+    assert k["last_period_partial"] is False and "delta" not in k
+
+
+def test_partial_last_period_without_data_compares_complete_periods(monkeypatch):
+    df, columns = finance_frame(n=200)
+    df.loc[df["day"] >= "2024-07-01", "revenue"] = np.nan  # no revenue yet in the unfinished July
+    f = "sum(revenue)"
+    kpi = KpiDef("s", "S", "d", f, parse_formula(f), "currency", "neutral")
+    monkeypatch.setattr(engine, "load_kpis", lambda niches: [kpi])
+    k = compute_kpis(df, columns, ["finance"])[0]
+    assert k["last_period_partial"] is True and "skipped_last_period" not in k
+    assert k["delta_periods"] == ["2024-05", "2024-06"]
+
+
+def test_small_groups_are_pooled_into_other(monkeypatch):
+    df, columns = finance_frame(n=100)
+    df["category"] = ["a"] * 50 + ["b"] * 40 + ["c"] * 3 + ["d"] * 2 + ["e"] * 5
+    g = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]["group"]
+    labels = {i["label"]: i["value"] for i in g["items"]}
+    assert set(labels) == {"a", "b", "e", "Other"}  # c + d (5 rows) become one pooled group
+    assert labels["Other"] == pytest.approx(df.loc[df.category.isin(["c", "d"]), "revenue"].sum(), rel=1e-5)
+    df["category"] = ["a"] * 50 + ["b"] * 46 + ["c"] * 3 + ["d"]
+    g = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]["group"]
+    assert {i["label"] for i in g["items"]} == {"a", "b"}  # 4 pooled rows are still too few: dropped
+
+
+def test_existing_other_category_merges_with_pooled_groups():
+    df, columns = finance_frame(n=100)
+    df["category"] = ["a"] * 60 + ["Other"] * 30 + ["c"] * 6 + ["d"] * 4
+    items = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]["group"]["items"]
+    labels = [i["label"] for i in items]
+    assert sorted(labels) == ["Other", "a", "c"]
+    other = next(i for i in items if i["label"] == "Other")
+    assert other["value"] == pytest.approx(df.loc[df.category.isin(["Other", "d"]), "revenue"].sum(), rel=1e-5)
+
+
+def test_imputed_values_counted_from_flags_and_cleaning_log():
+    df, columns = finance_frame(n=100)
+    df["revenue_was_missing"] = [i < 7 for i in range(100)]
+    k = by_id(compute_kpis(df, columns, ["finance"], impute_counts={"revenue": 99, "expense": 3}))
+    assert k["total_revenue"]["imputed_values"] == 7  # exact, from the flag column
+    assert k["total_cost"]["imputed_values"] == 3  # no flag: cleaning's own per-column count
+    assert k["net_profit"]["imputed_values"] == 10
+    assert k["transaction_count"]["imputed_values"] == 0
+    k = by_id(compute_kpis(df, columns, ["finance"]))
+    assert k["total_cost"]["imputed_values"] == 0
+
+
+def test_imputed_values_only_within_matched_rows(monkeypatch):
+    df, columns = finance_frame(n=100)
+    df["revenue_was_missing"] = [i < 10 for i in range(100)]
+    f = "sum(revenue, where=category == 'zzz')"
+    kpi = KpiDef("w", "W", "d", f, parse_formula(f), "currency", "neutral")
+    monkeypatch.setattr(engine, "load_kpis", lambda niches: [kpi])
+    df.loc[df.index[:3], "category"] = "zzz"
+    k = compute_kpis(df, columns, ["finance"])[0]
+    assert k["row_count"] == 3 and k["imputed_values"] == 3
+
+
+def test_count_with_no_matching_rows_is_a_real_zero(monkeypatch):
+    df, columns = finance_frame()
+    f = "count(where=category == 'zzz')"
+    kpi = KpiDef("c", "C", "d", f, parse_formula(f), "count", "neutral")
+    monkeypatch.setattr(engine, "load_kpis", lambda niches: [kpi])
+    k = compute_kpis(df, columns, ["finance"])[0]
+    assert k["status"] == "ok" and k["value"] == 0 and k["row_count"] == 0
+    g = "sum(revenue, where=category == 'zzz')"  # a sum over nothing is still not a number
+    monkeypatch.setattr(engine, "load_kpis", lambda niches: [KpiDef("s", "S", "d", g, parse_formula(g), "currency", "neutral")])
+    assert compute_kpis(df, columns, ["finance"])[0]["status"] == "unavailable"
+
+
+def test_partial_last_period_compares_complete_periods():
+    df, columns = finance_frame(n=200)  # 2024-01-01 .. 2024-07-18: July is partial
+    k = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]
+    assert k["last_period_partial"] is True and k["delta_periods"] == ["2024-05", "2024-06"]
+    month = df["day"].dt.to_period("M")
+    sums = df.groupby(month)["revenue"].sum()
+    assert k["delta"] == pytest.approx(sums[pd.Period("2024-06")] - sums[pd.Period("2024-05")], rel=1e-4)
+    assert k["sparkline"][-1] == pytest.approx(sums[pd.Period("2024-07")], rel=1e-5)  # the partial point stays
+
+
+def test_thin_periods_are_left_out_of_the_sparkline():
+    df, columns = finance_frame(n=200)
+    df = df[~((df["day"] >= "2024-03-04") & (df["day"] <= "2024-03-31"))]  # March keeps 3 rows
+    k = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]
+    assert "2024-03" not in k["period_labels"] and "delta" in k
+
+
+def test_time_axis_can_be_passed_in(monkeypatch):
+    df, columns = finance_frame(n=200)
+    calls = []
+    monkeypatch.setattr(engine, "resolve_time_axis", lambda *a: calls.append(a) or ("day", "month"))
+    compute_kpis(df, columns, ["finance"], time_axis=("day", "month"))
+    assert calls == []
+    compute_kpis(df, columns, ["finance"])
+    assert len(calls) == 1

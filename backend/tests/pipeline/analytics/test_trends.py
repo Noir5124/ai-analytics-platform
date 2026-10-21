@@ -50,10 +50,34 @@ def test_seasonality_needs_two_years():
 
 
 def test_period_without_values_is_omitted_not_zero():
-    df = pd.DataFrame({"day": pd.to_datetime(["2024-01-05", "2024-03-05", "2024-06-05", "2024-06-06"]),
-                       "revenue": [1.0, None, 3.0, 4.0]})
+    days = pd.to_datetime(["2024-01-05"] * 5 + ["2024-03-05"] * 5 + ["2024-06-05"] * 5)
+    df = pd.DataFrame({"day": days, "revenue": [1.0, 2, 3, 4, 5] + [None] * 5 + [3.0, 4, 5, 6, 7]})
     p = run(trends_stage, df, {"day": col("datetime", "date"), "revenue": col("numeric", "revenue")})
     assert [d["x"] for d in by_id(p)["trend_revenue"]["data"]] == ["2024-01", "2024-06"]
+
+
+def test_periods_with_fewer_than_5_values_are_omitted():
+    days = pd.to_datetime(["2024-01-05"] * 5 + ["2024-03-05"] * 4 + ["2024-06-05"] * 5)
+    df = pd.DataFrame({"day": days, "revenue": [float(i) for i in range(14)]})
+    p = run(trends_stage, df, {"day": col("datetime", "date"), "revenue": col("numeric", "revenue")})
+    assert [d["x"] for d in by_id(p)["trend_revenue"]["data"]] == ["2024-01", "2024-06"]
+
+
+def test_dates_outside_the_valid_range_are_ignored_and_counted():
+    df, columns = sales_frame()
+    clean = run(trends_stage, df, columns)
+    assert clean["summary"]["excluded_dates"] == 0
+    df.loc[df.index[:3], "day"] = pd.Timestamp("2031-05-01")
+    df.loc[df.index[3], "day"] = pd.Timestamp("1850-01-01")
+    p = run(trends_stage, df, columns)
+    assert p["summary"]["excluded_dates"] == 4 and p["summary"]["granularity"] == "month"
+    assert p["summary"]["last_period"] <= "2024-12"
+
+
+def test_no_axis_still_reports_ignored_dates():
+    df = pd.DataFrame({"day": pd.to_datetime(["2031-05-01"] * 6), "revenue": 1.0})
+    p = run(trends_stage, df, {"day": col("datetime", "date"), "revenue": col("numeric", "revenue")})
+    assert p["charts"] == [] and p["summary"]["excluded_dates"] == 6
 
 
 def test_truncated_to_last_60_periods_reports_chart_start():

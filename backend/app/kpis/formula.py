@@ -231,7 +231,13 @@ def _calls(node: ast.AST) -> list[ast.Call]:
     return [n for n in ast.walk(node) if isinstance(n, ast.Call)]
 
 
-def matched_rows(formula: Formula, df: pd.DataFrame, role_columns: dict[str, str]) -> int:
+def is_pure_count(formula: Formula) -> bool:
+    """A bare count(...): zero matching rows is a real answer (0), not missing data."""
+    body = formula.tree.body
+    return isinstance(body, ast.Call) and isinstance(body.func, ast.Name) and body.func.id == "count"
+
+
+def matched_mask(formula: Formula, df: pd.DataFrame, role_columns: dict[str, str]) -> pd.Series:
     """Rows backing a value: those passing the `where=` filters (all rows if any aggregate is unfiltered) with a
     non-null value in every column the formula uses."""
     ev = _Evaluator(df, role_columns)
@@ -243,16 +249,20 @@ def matched_rows(formula: Formula, df: pd.DataFrame, role_columns: dict[str, str
                 keep |= _as_bool(ev.node(call.keywords[0].value)).fillna(False).astype(bool)
             else:
                 unfiltered = True
-        if unfiltered or keep is None:
+        if unfiltered:
             keep = pd.Series(True, index=df.index)
         used = list(dict.fromkeys(role_columns[r] for r in formula.roles))
         if used:
             keep &= df[used].notna().all(axis=1)
-        return int(keep.sum())
+        return keep
     except FormulaError:
         raise
     except _EVAL_ERRORS:
         raise FormulaError("evaluation error") from None
+
+
+def matched_rows(formula: Formula, df: pd.DataFrame, role_columns: dict[str, str]) -> int:
+    return int(matched_mask(formula, df, role_columns).sum())
 
 
 def evaluate(formula: Formula, df: pd.DataFrame, role_columns: dict[str, str]) -> float:

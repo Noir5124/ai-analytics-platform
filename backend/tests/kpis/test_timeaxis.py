@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from app.kpis.formula import parse_formula
-from app.kpis.timeaxis import period_series, pick_time_column, resolve_time_axis
+from app.kpis.timeaxis import excluded_dates, parse_times, period_series, pick_time_column, resolve_time_axis
 
 
 def cols(**roles):
@@ -10,10 +10,16 @@ def cols(**roles):
 
 
 def test_pick_prefers_date_role_then_specific_order():
-    assert pick_time_column(cols(a="ship_date", b="date", c="hire_date")) == "b"
-    assert pick_time_column(cols(a="hire_date", b="ship_date")) == "b"
+    assert pick_time_column(cols(a="ship_date", b="date", c="discharge_date")) == "b"
+    assert pick_time_column(cols(a="discharge_date", b="ship_date")) == "b"
     assert pick_time_column(cols(a="due_date", b="admission_date")) == "b"
     assert pick_time_column({"x": {"type": "numeric", "role": "revenue"}}) is None
+
+
+def test_one_off_event_dates_are_not_a_time_axis():
+    assert pick_time_column(cols(a="hire_date")) is None
+    assert pick_time_column(cols(a="due_date")) is None
+    assert pick_time_column(cols(a="hire_date", b="due_date", c="discharge_date")) == "c"
 
 
 def frame(start, days):
@@ -46,13 +52,15 @@ def test_partial_last_period_flagged():
     res = period_series(between("2023-01-01", "2024-03-06"), "d", F, RC)  # 6 of 31 days of March
     assert res["granularity"] == "month" and res["last_period_partial"] is True
     assert res["periods"][-1] == {"label": "2024-03", "value": 6.0}
-    assert res["delta"] == 6.0 - 29.0  # still reported, but flagged as partial
+    assert res["delta"] == 29.0 - 31.0  # Feb vs Jan: the partial March is not compared
+    assert res["delta_periods"] == ["2024-01", "2024-02"]
 
 
 def test_complete_last_period_not_partial():
     res = period_series(between("2023-01-01", "2024-02-29"), "d", F, RC)
     assert res["last_period_partial"] is False
     assert res["delta"] == -2.0 and res["delta_pct"] == pytest.approx(-2 / 31 * 100)  # Feb 29 days vs Jan 31
+    assert res["delta_periods"] == ["2024-01", "2024-02"]
 
 
 def test_threshold_is_80_percent_of_period():
@@ -84,3 +92,41 @@ def test_no_dates_returns_none():
     df = between("2022-01-01", "2022-01-05")
     df["d"] = pd.NaT
     assert period_series(df, "d", F, RC) is None
+
+
+def test_partial_last_period_needs_two_complete_periods_for_a_delta():
+    res = period_series(between("2024-01-01", "2024-01-12"), "d", F, RC)  # week 1 complete, week 2 has 5 of 7 days
+    assert res["last_period_partial"] is True and len(res["periods"]) == 2
+    assert res["delta"] is None and res["delta_periods"] is None
+    apart = pd.concat([between("2024-01-01", "2024-01-31"), between("2024-03-01", "2024-04-09")], ignore_index=True)
+    res = period_series(apart, "d", F, RC)  # complete Jan and Mar are not neighbours
+    assert res["last_period_partial"] is True and res["delta"] is None
+
+
+def test_periods_with_fewer_than_5_rows_are_omitted():
+    df = pd.concat([between("2024-01-01", "2024-03-31"), between("2024-04-01", "2024-04-03")], ignore_index=True)
+    res = period_series(df, "d", F, RC)
+    assert [p["label"] for p in res["periods"]] == ["2024-01", "2024-02", "2024-03"]
+    assert res["skipped_last_period"] is False and res["last_period_partial"] is True  # early data, not a gap
+    assert res["delta_periods"] == ["2024-02", "2024-03"]
+    sparse = pd.concat([between("2024-01-01", "2024-02-29"), pd.DataFrame(
+        {"d": pd.to_datetime(["2024-03-01", "2024-03-15", "2024-03-31"]), "revenue": 1.0})], ignore_index=True)
+    res = period_series(sparse, "d", F, RC)  # March is complete but thin: a real gap
+    assert res["skipped_last_period"] is True and res["delta"] is None and res["last_period_partial"] is False
+    df = pd.concat([between("2023-12-01", "2024-01-31"), between("2024-02-01", "2024-02-03"),
+                    between("2024-03-01", "2024-03-31")], ignore_index=True)
+    assert [p["label"] for p in period_series(df, "d", F, RC)["periods"]] == ["2023-12", "2024-01", "2024-03"]
+
+
+def test_dates_outside_the_valid_range_are_ignored():
+    df = between("2024-01-01", "2024-02-25")
+    stretched = pd.concat([df, pd.DataFrame({"d": pd.to_datetime(["2031-05-01", "1850-01-01"]), "revenue": 1.0})],
+                          ignore_index=True)
+    assert resolve_time_axis(stretched, cols(d="date")) == ("d", "week") == resolve_time_axis(df, cols(d="date"))
+    assert parse_times(stretched, "d").notna().sum() == len(df)
+    assert excluded_dates(stretched, cols(d="date")) == 2 and excluded_dates(df, cols(d="date")) == 0
+    res = period_series(stretched, "d", F, RC)
+    assert res["granularity"] == "week" and res["delta"] is not None
+    only_bad = pd.DataFrame({"d": pd.to_datetime(["2031-05-01"] * 6), "revenue": 1.0})
+    assert resolve_time_axis(only_bad, cols(d="date")) == (None, None)
+    assert excluded_dates(only_bad, cols(d="date")) == 6

@@ -1,12 +1,12 @@
 """Shared column selection and aggregation rules for the descriptive analytics stages."""
 import pandas as pd
 
+from app.core.rules import MIN_GROUP_ROWS
 from app.niches.roles import ADDITIVE_ROLES, ROLES
 
 MAX_DIMENSIONS = 6
 MAX_DISTINCT = 200  # beyond this a column is near-identifying, not a grouping
 MAX_DISTINCT_SHARE = 0.5
-MIN_GROUP_ROWS = 5  # smaller groups could point at individual rows
 _CURRENCY_ROLES = frozenset({"revenue", "price", "cost", "profit", "balance", "salary"})
 PREFERRED_CARDINALITY = (2, 50)
 _CLEANING_PREFIXES = ("is_outlier_",)
@@ -85,7 +85,6 @@ def aggregation_phrase(name: str, info: dict) -> str:
 def category_labels(series: pd.Series) -> pd.Series:
     """Category values as strings; a missing value becomes "(missing)"."""
     return series.astype("object").where(series.notna(), "(missing)").astype(str)
-
 
 
 def unit_for(info: dict) -> str | None:

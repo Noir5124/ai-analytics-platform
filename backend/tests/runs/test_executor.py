@@ -133,3 +133,24 @@ def test_nan_payload_is_that_stages_failure(client, tmp_data_dir, db, run_sessio
     executor.execute_run(run.id, run_session_factory)
     db.refresh(run)
     assert run.status == "partial" and list(run.stage_errors) == ["bad"]
+
+
+def test_cleaning_impute_counts_reach_later_stages(client, tmp_data_dir, db, run_session_factory, monkeypatch):
+    from app.pipeline.clean import cleaning_stage
+
+    _, ds = make_dataset(client)
+    run = _make_run(db, ds)
+    seen = {}
+
+    def spy(df, ctx):
+        seen.update(ctx.impute_counts)
+        return stages.StageResult(payload={})
+
+    monkeypatch.setattr(stages, "PIPELINE", [("cleaning", cleaning_stage, "Cleaning", None), ("spy", spy, "Spy", None)])
+    executor.execute_run(run.id, run_session_factory)
+    db.refresh(run)
+    assert run.status == "done"
+    assert all(isinstance(k, str) and isinstance(v, int) and v > 0 for k, v in seen.items())
+    from app.runs.models import RunResult
+    actions = db.query(RunResult).filter_by(run_id=run.id, module="cleaning").one().payload["actions"]
+    assert seen == {a["column"]: a["rows_affected"] for a in actions if a["action"].startswith("impute_")}

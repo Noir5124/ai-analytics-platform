@@ -3,7 +3,7 @@ import pandas as pd
 from app.charts.recommend import chart_for_distribution
 from app.charts.spec import clean
 from app.pipeline.analytics.common import numeric_columns, unit_for
-from app.pipeline.stages import StageContext, StageResult
+from app.pipeline.stages import StageContext, StageResult, cleaning_warnings
 
 MAX_COLUMNS = 12
 
@@ -21,5 +21,5 @@ def distributions_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
         if specs:
             charts += specs
             summary[name] = _stats(df[name].dropna())
-    return StageResult(payload=clean({"charts": charts, "summary": summary}))
+    return StageResult(payload=clean({"charts": charts, "summary": summary}), warnings=cleaning_warnings(ctx))
 
