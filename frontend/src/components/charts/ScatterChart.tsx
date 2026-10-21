@@ -16,6 +16,10 @@ export function ScatterChart({ spec }: { spec: ChartSpec }) {
   const fit = (spec.annotations ?? []).find((a) => a.type === "linear_fit") as unknown as LinearFit | undefined;
   const x0 = Math.min(...xs);
   const x1 = Math.max(...xs);
+  // y = x: where a perfect prediction would sit (set by the predicted-vs-actual chart)
+  const identity = (spec.annotations ?? []).some((a) => a.type === "identity_line");
+  const lo = Math.min(x0, ...spec.data.map((p) => Number(p.y)));
+  const hi = Math.max(x1, ...spec.data.map((p) => Number(p.y)));
   return (
     <div>
       <div className="h-64">
@@ -36,6 +40,9 @@ export function ScatterChart({ spec }: { spec: ChartSpec }) {
             <YAxis type="number" dataKey="y" name={spec.y} tick={tick()} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => formatAxis(v)} domain={["auto", "auto"]} />
             <Tooltip cursor={{ strokeDasharray: "3 3" }} content={<ChartTooltip unit={spec.unit} />} />
             <Scatter data={spec.data} fill={seriesColor(0)} fillOpacity={0.5} isAnimationActive={false} />
+            {identity && (
+              <ReferenceLine segment={[{ x: lo, y: lo }, { x: hi, y: hi }]} stroke={tick().fill} strokeDasharray="5 4" strokeWidth={1.5} ifOverflow="hidden" />
+            )}
             {fit && (
               <ReferenceLine
                 segment={[
@@ -50,6 +57,7 @@ export function ScatterChart({ spec }: { spec: ChartSpec }) {
           </RScatterChart>
         </ResponsiveContainer>
       </div>
+      {identity && <p className="mt-1 text-xs text-muted-700">Dashed line: a perfect prediction. Dots closer to it are better.</p>}
       {fit && (
         <p className="mt-1 text-xs text-muted-700">
           Trend line: r = {formatValue(fit.r, "ratio")} across {formatValue(fit.n, "count")} rows

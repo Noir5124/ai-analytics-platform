@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildRunOptions, confusionInsight, forecastInsight, getForecast, getPrediction, headline, horizonLabel, initialOptions,
+  leakageBannerText, missingOption, sortLeaderboard,
+} from "./predictions";
+import type { ForecastPayload } from "./predictions";
+import { prediction } from "./predictionFixtures";
+
+describe("run options", () => {
+  it("blocks the run until a prediction target is chosen", () => {
+    expect(missingOption(["prediction"], initialOptions)).toMatch(/column to predict/);
+    expect(missingOption(["prediction"], { ...initialOptions, target: "revenue" })).toBeNull();
+    expect(missingOption(["forecast"], initialOptions)).toBeNull();
+  });
+
+  it("blocks what-if without prediction or KPIs", () => {
+    expect(missingOption(["whatif"], initialOptions)).toMatch(/Prediction or KPIs/);
+    expect(missingOption(["whatif", "kpis"], initialOptions)).toBeNull();
+  });
+
+  it("sends options only for selected features, leaving the metric out on automatic", () => {
+    const state = { target: "revenue", metric: "", horizon: 6 };
+    expect(buildRunOptions(["prediction", "forecast"], state)).toEqual({ prediction: { target: "revenue" }, forecast: { horizon: 6 } });
+    expect(buildRunOptions(["forecast"], { ...state, metric: "cost" })).toEqual({ forecast: { horizon: 6, metric: "cost" } });
+    expect(buildRunOptions(["kpis"], state)).toEqual({});
+  });
+
+  it("labels the horizon by period length", () => {
+    expect(horizonLabel(3, "month")).toBe("3 months");
+    expect(horizonLabel(1, "week")).toBe("1 week");
+    expect(horizonLabel(2)).toBe("2 periods");
+  });
+});
+
+describe("prediction wording", () => {
+  it("writes the headline with the spread and the simple-guess score", () => {
+    expect(headline(prediction())).toBe("Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
+  });
+
+  it("orders the leaderboard best first", () => {
+    expect(sortLeaderboard(prediction()).map((r) => r.model)).toEqual(["gradient_boosting", "linear", "baseline"]);
+  });
+
+  it("names the features that may leak", () => {
+    const p = prediction({ suspiciously_good: true, leakage_warning: { features: ["a", "b"], reason: "r" } });
+    expect(leakageBannerText(p)).toBe("Results look too good to be true — a, b may leak the answer");
+    expect(leakageBannerText(prediction())).toBeNull();
+  });
+
+  it("reads a confusion matrix without inventing numbers", () => {
+    const p = prediction({ confusion_matrix: { labels: ["a", "b"], counts: [[8, 2], [1, 9]] } });
+    expect(confusionInsight(p)).toBe("17 of 20 unseen rows were classified correctly (85%)");
+  });
+
+  it("ignores payloads without a leaderboard", () => {
+    expect(getPrediction({})).toBeNull();
+    expect(getPrediction({ prediction: { status: "x" } })).toBeNull();
+  });
+});
+
+describe("forecast wording", () => {
+  const f = (over: Partial<ForecastPayload> = {}) =>
+    ({
+      metric: "revenue", metric_label: "Revenue", unit: "currency", granularity: "month", horizon: 2, seasonal: false,
+      history: [{ label: "2024-11", value: 100 }, { label: "2024-12", value: 100 }],
+      forecast: [
+        { label: "2025-01", value: 105, lo80: 1, hi80: 2, lo95: 0, hi95: 3 },
+        { label: "2025-02", value: 110, lo80: 1, hi80: 2, lo95: 0, hi95: 3 },
+      ],
+      holdout: { periods: 2, mae: 5 }, chart: { id: "forecast_main", type: "line", title: "t", series: [], data: [] },
+      ...over,
+    }) as ForecastPayload;
+
+  it("describes the projected change against the latest period", () => {
+    expect(forecastInsight(f())).toBe("Revenue is projected to rise 10% by Feb, compared with the latest period");
+  });
+
+  it("turns an unavailable forecast into its reason", () => {
+    expect(getForecast({ forecast: { status: "unavailable", reason: "Needs at least 12 periods of history" } })).toEqual({
+      status: "unavailable",
+      reason: "Needs at least 12 periods of history",
+    });
+    expect(getForecast({})).toBeNull();
+  });
+});

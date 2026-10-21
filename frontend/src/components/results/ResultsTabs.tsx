@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ANALYTICS_FEATURES, getAnalytics } from "../../lib/charts";
 import { getKpis } from "../../lib/kpis";
+import { getForecast, getPrediction } from "../../lib/predictions";
 import { getCleaning, getQuality } from "../../lib/results";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -13,12 +14,14 @@ import { AnalyticsTab } from "./AnalyticsTab";
 import { KpisTab } from "./KpisTab";
 import { Overview } from "./Overview";
 import { QualityDimensions } from "./QualityDimensions";
+import { PredictionsTab } from "./PredictionsTab";
 import { QualityIssuesTable } from "./QualityIssuesTable";
 
 const ALL_TABS = [
   { id: "overview", label: "Overview" },
   { id: "kpis", label: "KPIs" },
   { id: "analytics", label: "Analytics" },
+  { id: "predictions", label: "Predictions" },
   { id: "quality", label: "Data Quality" },
   { id: "cleaning", label: "Cleaning Report" },
 ] as const;
@@ -53,6 +56,7 @@ export function ResultsTabs({ results, features, datasetId }: Props) {
     quality: true,
     cleaning: true,
     kpis: features ? features.includes("kpis") : kpis !== null,
+    predictions: features ? features.some((f) => f === "prediction" || f === "forecast") : getPrediction(results) !== null || getForecast(results) !== null,
     analytics: features ? features.some((f) => ANALYTICS_IDS.includes(f)) : ANALYTICS_IDS.some((id) => getAnalytics(results, id) !== null),
   };
   const TABS = ALL_TABS.filter((t) => included[t.id]);
@@ -106,7 +110,7 @@ export function ResultsTabs({ results, features, datasetId }: Props) {
         <ErrorBoundary key={active} fallback={panelError}>
         {!activeVisible && (
           <EmptyState
-            title={`This run didn't include ${active === "kpis" ? "KPIs" : "analytics"}`}
+            title={`This run didn't include ${active === "kpis" ? "KPIs" : active === "predictions" ? "predictions" : "analytics"}`}
             description="Run the analysis again with it selected to see these results."
             action={
               datasetId ? (
@@ -126,6 +130,7 @@ export function ResultsTabs({ results, features, datasetId }: Props) {
             <EmptyState title="KPIs not available" description="The KPI step did not produce results for this run." />
           ))}
         {active === "analytics" && activeVisible && <AnalyticsTab results={results} />}
+        {active === "predictions" && activeVisible && <PredictionsTab results={results} features={features} />}
         {active === "quality" &&
           (quality ? (
             <div className="space-y-6">
