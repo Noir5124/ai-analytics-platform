@@ -21,3 +21,54 @@ synonyms:
   segment: [segment, customer_segment, customer_type]
   payment_method: [payment_method, payment_type, payment_mode]
   return_flag: [return_flag, returned, is_returned]
+
+kpis:
+  - id: total_revenue
+    label: "Total revenue"
+    description: "Sum of revenue over all orders."
+    formula: "sum(revenue)"
+    unit: currency
+    direction: higher_is_better
+    group_by: category
+  - id: gross_profit
+    label: "Gross profit"
+    description: "Revenue minus cost."
+    formula: "sum(revenue) - sum(cost)"
+    unit: currency
+    direction: higher_is_better
+  - id: gross_margin_pct
+    label: "Gross margin"
+    description: "Gross profit as a share of revenue."
+    formula: "(sum(revenue) - sum(cost)) / sum(revenue) * 100"
+    unit: percent
+    direction: higher_is_better
+  - id: avg_order_value
+    label: "Average order value"
+    description: "Revenue per distinct order."
+    formula: "sum(revenue) / count_distinct(order_id)"
+    unit: currency
+    direction: higher_is_better
+  - id: units_sold
+    label: "Units sold"
+    description: "Total quantity sold."
+    formula: "sum(quantity)"
+    unit: count
+    direction: higher_is_better
+  - id: unique_customers
+    label: "Unique customers"
+    description: "Distinct customers."
+    formula: "count_distinct(customer_id)"
+    unit: count
+    direction: higher_is_better
+  - id: revenue_per_customer
+    label: "Revenue per customer"
+    description: "Revenue per distinct customer."
+    formula: "sum(revenue) / count_distinct(customer_id)"
+    unit: currency
+    direction: higher_is_better
+  - id: avg_discount
+    label: "Average discount"
+    description: "Mean of the discount column, in the dataset's own unit."
+    formula: "mean(discount)"
+    unit: none
+    direction: neutral

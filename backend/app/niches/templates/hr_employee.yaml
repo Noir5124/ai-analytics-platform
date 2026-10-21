@@ -22,3 +22,50 @@ synonyms:
   city: [city, work_city]
   country: [country, work_country]
 exact_only: [overtime, pay, rate, status, score]
+
+kpis:
+  - id: headcount
+    label: "Headcount"
+    description: "Distinct employees."
+    formula: "count_distinct(employee_id)"
+    unit: count
+    direction: neutral
+    group_by: department
+  - id: attrition_rate
+    label: "Attrition rate"
+    description: "Share of employees flagged as having left."
+    formula: "share(attrition_flag) * 100"
+    unit: percent
+    direction: lower_is_better
+    group_by: department
+  - id: avg_salary
+    label: "Average salary"
+    description: "Mean salary."
+    formula: "mean(salary)"
+    unit: currency
+    direction: neutral
+    group_by: department
+  - id: avg_tenure
+    label: "Average tenure"
+    description: "Mean tenure, in the dataset's own unit."
+    formula: "mean(tenure)"
+    unit: none
+    direction: neutral
+  - id: avg_performance_rating
+    label: "Average performance rating"
+    description: "Mean performance rating."
+    formula: "mean(rating)"
+    unit: score
+    direction: higher_is_better
+  - id: avg_performance_score
+    label: "Average performance score"
+    description: "Mean performance score."
+    formula: "mean(performance_score)"
+    unit: score
+    direction: higher_is_better
+  - id: overtime_hours
+    label: "Overtime hours"
+    description: "Total overtime."
+    formula: "sum(overtime)"
+    unit: hours
+    direction: lower_is_better

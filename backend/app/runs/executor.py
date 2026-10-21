@@ -107,10 +107,10 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
         ctx = pipeline_stages.StageContext(
             columns=effective_columns(profile), niches=list(ds.niches), run_id=run.id, raw_df=raw_df
         )
-        steps = list(pipeline_stages.PIPELINE)
+        steps = pipeline_stages.selected_steps(list(run.features))
         current_df, final_df = raw_df, None
         stage_errors: dict[str, str] = {}
-        for i, (module, fn, _label) in enumerate(steps):
+        for i, (module, fn, *_rest) in enumerate(steps):
             run.current_stage = module
             db.commit()
             try:

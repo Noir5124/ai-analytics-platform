@@ -79,7 +79,7 @@ def to_out(db: Session, run: AnalysisRun, ds: Dataset) -> RunOut:
     done = set(db.scalars(select(RunResult.module).where(RunResult.run_id == run.id)))
     errors = run.stage_errors or {}
     stages = []
-    for module, _fn, label in pipeline_stages.PIPELINE:
+    for module, _fn, label, *_rest in pipeline_stages.selected_steps(list(run.features)):
         if module in errors:
             status = "failed"
         elif module in done:

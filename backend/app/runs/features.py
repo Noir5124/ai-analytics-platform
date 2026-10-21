@@ -15,7 +15,7 @@ class FeatureSpec:
 
 FEATURES: list[FeatureSpec] = [
     FeatureSpec("data_quality", "Data quality report", "Completeness, validity, uniqueness and issues found.", "quality", available=True),
-    FeatureSpec("kpis", "KPIs", "Key metrics for your niche.", "kpis"),
+    FeatureSpec("kpis", "KPIs", "Key metrics for your niche.", "kpis", available=True),
     FeatureSpec("distributions", "Distributions", "How values are spread in each column.", "descriptive"),
     FeatureSpec("correlations", "Correlations", "Which numeric columns move together.", "descriptive"),
     FeatureSpec("segments", "Segments", "Compare groups within your data.", "descriptive", ("has_segments",)),

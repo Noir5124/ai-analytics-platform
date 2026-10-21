@@ -21,3 +21,48 @@ synonyms:
   churn_flag: [churn, churned, churn_flag, closed_account]
   country: [country, country_code]
 exact_only: [expense, expenses, rate, fee, status]
+
+kpis:
+  - id: total_revenue
+    label: "Total revenue"
+    description: "Sum of revenue."
+    formula: "sum(revenue)"
+    unit: currency
+    direction: higher_is_better
+    group_by: category
+  - id: total_cost
+    label: "Total cost"
+    description: "Sum of cost."
+    formula: "sum(cost)"
+    unit: currency
+    direction: neutral
+  - id: net_profit
+    label: "Net profit"
+    description: "Revenue minus cost."
+    formula: "sum(revenue) - sum(cost)"
+    unit: currency
+    direction: higher_is_better
+  - id: recorded_profit
+    label: "Recorded profit"
+    description: "Sum of the profit column as recorded."
+    formula: "sum(profit)"
+    unit: currency
+    direction: higher_is_better
+  - id: profit_margin
+    label: "Profit margin"
+    description: "Net profit as a share of revenue."
+    formula: "(sum(revenue) - sum(cost)) / sum(revenue) * 100"
+    unit: percent
+    direction: higher_is_better
+  - id: avg_transaction_value
+    label: "Average transaction value"
+    description: "Mean revenue per transaction record."
+    formula: "mean(revenue)"
+    unit: currency
+    direction: neutral
+  - id: transaction_count
+    label: "Transactions"
+    description: "Number of transaction records."
+    formula: "count()"
+    unit: count
+    direction: neutral

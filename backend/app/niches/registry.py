@@ -74,3 +74,8 @@ def load_exact_only(niches: list[str]) -> frozenset[str]:
     validate_niches(niches)
     order = [n for n in niches if n != "other"] + ["other"]
     return frozenset(normalize_name(w) for niche in order for w in _data(niche).get("exact_only", []))
+
+
+def load_kpi_entries(niche: str) -> list[dict]:
+    """Raw KPI definitions declared in a niche template (validated by `app.kpis.templates`)."""
+    return list(_data(niche).get("kpis") or [])

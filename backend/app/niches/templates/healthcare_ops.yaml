@@ -19,3 +19,49 @@ synonyms:
   city: [city, patient_city]
   country: [country]
 exact_only: [score, status]
+
+kpis:
+  - id: admissions
+    label: "Admissions"
+    description: "Number of admission records."
+    formula: "count()"
+    unit: count
+    direction: neutral
+    group_by: department
+  - id: unique_patients
+    label: "Unique patients"
+    description: "Distinct patients."
+    formula: "count_distinct(patient_id)"
+    unit: count
+    direction: neutral
+  - id: avg_length_of_stay
+    label: "Average length of stay"
+    description: "Mean length of stay in days."
+    formula: "mean(length_of_stay)"
+    unit: days
+    direction: lower_is_better
+    group_by: department
+  - id: readmission_rate
+    label: "Readmission rate"
+    description: "Share of admissions flagged as readmitted."
+    formula: "share(readmitted_flag) * 100"
+    unit: percent
+    direction: lower_is_better
+  - id: avg_wait_time
+    label: "Average wait time"
+    description: "Mean wait time, in the dataset's own unit."
+    formula: "mean(wait_time)"
+    unit: none
+    direction: lower_is_better
+  - id: avg_satisfaction
+    label: "Average satisfaction"
+    description: "Mean patient satisfaction."
+    formula: "mean(satisfaction)"
+    unit: score
+    direction: higher_is_better
+  - id: avg_treatment_cost
+    label: "Average treatment cost"
+    description: "Mean cost per record."
+    formula: "mean(cost)"
+    unit: currency
+    direction: neutral

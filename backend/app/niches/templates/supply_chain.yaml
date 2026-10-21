@@ -40,3 +40,55 @@ synonyms:
   segment: [segment, customer_segment, customer_type, channel_type]
 # Generic words that only match when they are the WHOLE column name.
 exact_only: [mode, stock, rate, inventory, units, dc]
+
+kpis:
+  - id: stockout_rate
+    label: "Stockout rate"
+    description: "Share of records with a stockout."
+    formula: "share(stockout_flag) * 100"
+    unit: percent
+    direction: lower_is_better
+    group_by: category
+  - id: avg_lead_time
+    label: "Average lead time"
+    description: "Mean supplier lead time in days."
+    formula: "mean(lead_time)"
+    unit: days
+    direction: lower_is_better
+    group_by: supplier
+  - id: avg_defect_rate
+    label: "Average defect rate"
+    description: "Mean defect rate, in the dataset's own unit."
+    formula: "mean(defect_rate)"
+    unit: none
+    direction: lower_is_better
+  - id: below_reorder_pct
+    label: "Inventory below reorder point"
+    description: "Share of records where stock is under the reorder point."
+    formula: "share(inventory_level < reorder_point) * 100"
+    unit: percent
+    direction: lower_is_better
+  - id: avg_inventory
+    label: "Average inventory level"
+    description: "Mean units on hand."
+    formula: "mean(inventory_level)"
+    unit: count
+    direction: neutral
+  - id: backorder_units
+    label: "Backorder units"
+    description: "Total units on backorder."
+    formula: "sum(backorder_qty)"
+    unit: count
+    direction: lower_is_better
+  - id: on_time_rate
+    label: "On-time rate"
+    description: "Share of orders delivered at or under the promised time."
+    formula: "share(delivery_time <= promised_time) * 100"
+    unit: percent
+    direction: higher_is_better
+  - id: late_rate
+    label: "Late delivery rate"
+    description: "Share of orders flagged late."
+    formula: "share(late_flag) * 100"
+    unit: percent
+    direction: lower_is_better

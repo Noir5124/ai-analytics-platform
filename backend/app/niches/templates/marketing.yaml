@@ -19,3 +19,57 @@ synonyms:
   satisfaction: [satisfaction, csat]
   churn_flag: [churn, churned, churn_flag, unsubscribed]
 exact_only: [budget, score]
+
+kpis:
+  - id: total_spend
+    label: "Total spend"
+    description: "Sum of marketing cost."
+    formula: "sum(cost)"
+    unit: currency
+    direction: neutral
+    group_by: channel
+  - id: impressions
+    label: "Impressions"
+    description: "Total impressions."
+    formula: "sum(impressions)"
+    unit: count
+    direction: higher_is_better
+  - id: clicks
+    label: "Clicks"
+    description: "Total clicks."
+    formula: "sum(clicks)"
+    unit: count
+    direction: higher_is_better
+  - id: ctr
+    label: "Click-through rate"
+    description: "Clicks divided by impressions."
+    formula: "sum(clicks) / sum(impressions) * 100"
+    unit: percent
+    direction: higher_is_better
+    group_by: channel
+  - id: conversions
+    label: "Conversions"
+    description: "Total conversions."
+    formula: "sum(conversions)"
+    unit: count
+    direction: higher_is_better
+  - id: conversion_rate
+    label: "Conversion rate"
+    description: "Conversions divided by clicks."
+    formula: "sum(conversions) / sum(clicks) * 100"
+    unit: percent
+    direction: higher_is_better
+    group_by: channel
+  - id: cost_per_conversion
+    label: "Cost per conversion"
+    description: "Spend divided by conversions."
+    formula: "sum(cost) / sum(conversions)"
+    unit: currency
+    direction: lower_is_better
+  - id: roas
+    label: "Return on ad spend"
+    description: "Revenue divided by spend."
+    formula: "sum(revenue) / sum(cost)"
+    unit: ratio
+    direction: higher_is_better
+    group_by: channel

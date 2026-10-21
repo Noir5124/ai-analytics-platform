@@ -39,3 +39,55 @@ synonyms:
   latitude: [latitude]
   longitude: [longitude, lng]
   segment: [customer_type, segment, customer_segment]
+
+kpis:
+  - id: total_deliveries
+    label: "Deliveries"
+    description: "Number of delivery records."
+    formula: "count()"
+    unit: count
+    direction: neutral
+  - id: on_time_rate
+    label: "On-time delivery rate"
+    description: "Share of deliveries at or under the promised time."
+    formula: "share(delivery_time <= promised_time) * 100"
+    unit: percent
+    direction: higher_is_better
+    group_by: carrier
+  - id: avg_delivery_time
+    label: "Average delivery time"
+    description: "Mean actual delivery time, in the dataset's own unit."
+    formula: "mean(delivery_time)"
+    unit: none
+    direction: lower_is_better
+    group_by: carrier
+  - id: avg_delay
+    label: "Average delay"
+    description: "Mean delay, in the dataset's own unit."
+    formula: "mean(delay)"
+    unit: none
+    direction: lower_is_better
+  - id: late_rate
+    label: "Late delivery rate"
+    description: "Share of deliveries flagged late."
+    formula: "share(late_flag) * 100"
+    unit: percent
+    direction: lower_is_better
+  - id: cost_per_km
+    label: "Cost per km"
+    description: "Delivery cost divided by distance travelled."
+    formula: "sum(cost) / sum(distance)"
+    unit: currency
+    direction: lower_is_better
+  - id: avg_emissions
+    label: "Average emissions per delivery"
+    description: "Mean emissions per delivery record."
+    formula: "mean(emissions)"
+    unit: kg
+    direction: lower_is_better
+  - id: return_rate
+    label: "Return rate"
+    description: "Share of deliveries flagged as returned."
+    formula: "share(return_flag) * 100"
+    unit: percent
+    direction: lower_is_better
