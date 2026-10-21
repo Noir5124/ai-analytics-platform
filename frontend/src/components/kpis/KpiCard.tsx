@@ -1,8 +1,8 @@
 import { Info } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { formatValue } from "../../lib/format";
-import { deltaTone, isAvailable, needsRoleReview } from "../../lib/kpis";
+import { formatValue, formatValueCompact, isCompacted } from "../../lib/format";
+import { deltaTone, isAvailable, needsRoleReview, periodName } from "../../lib/kpis";
 import type { DeltaTone, Kpi } from "../../lib/kpis";
 import { Sparkline } from "./Sparkline";
 
@@ -14,15 +14,19 @@ const TONE_CLASS: Record<DeltaTone, string> = {
 
 function Delta({ kpi }: { kpi: Kpi }) {
   if (kpi.skipped_last_period) {
-    return <span className="rounded-full bg-muted-100 px-2 py-0.5 text-xs font-medium text-muted-700">latest period has no data</span>;
+    return <span className="rounded-full bg-muted-100 px-2 py-0.5 text-xs font-medium text-muted-700">latest period has too little data</span>;
   }
   if (kpi.delta === undefined) return null;
   const tone = deltaTone(kpi.direction, kpi.delta);
   const arrow = kpi.delta > 0 ? "▲" : kpi.delta < 0 ? "▼" : "▬";
+  // a percentage KPI changes by percentage points; a relative % of a percentage would read as the wrong thing
   const amount =
-    kpi.delta_pct !== undefined
-      ? `${Math.abs(kpi.delta_pct).toFixed(1)}%`
-      : formatValue(Math.abs(kpi.delta), kpi.unit);
+    kpi.unit === "percent"
+      ? `${Math.abs(kpi.delta).toFixed(1)} pts`
+      : kpi.delta_pct !== undefined
+        ? `${Math.abs(kpi.delta_pct).toFixed(1)}%`
+        : formatValue(Math.abs(kpi.delta), kpi.unit);
+  const [earlier, later] = kpi.delta_periods ?? [];
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span
@@ -32,9 +36,10 @@ function Delta({ kpi }: { kpi: Kpi }) {
       >
         <span aria-hidden="true">{arrow}</span>
         {amount}
+        {earlier && later && <span className="font-normal">{` ${periodName(later)} vs ${periodName(earlier)}`}</span>}
         <span className="sr-only">{kpi.delta > 0 ? " increase" : kpi.delta < 0 ? " decrease" : " no change"}</span>
       </span>
-      <span className="text-xs text-muted-700">vs previous {kpi.granularity ?? "period"}</span>
+      {!(earlier && later) && <span className="text-xs text-muted-700">vs previous {kpi.granularity ?? "period"}</span>}
     </span>
   );
 }
@@ -49,7 +54,7 @@ function HowCalculated({ kpi }: { kpi: Kpi }) {
         aria-label={`How ${kpi.label} is calculated`}
         aria-describedby={open ? id : undefined}
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
         className="rounded-full p-1 text-muted-600 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
@@ -66,6 +71,12 @@ function HowCalculated({ kpi }: { kpi: Kpi }) {
           )}
           {kpi.row_count !== undefined && (
             <span className="block text-muted-700">Based on <span className="font-medium text-primary-900">{kpi.row_count.toLocaleString()}</span> rows</span>
+          )}
+          {kpi.imputed_values !== undefined && kpi.imputed_values > 0 && (
+            <span className="block text-muted-700">Includes <span className="font-medium text-primary-900">{kpi.imputed_values.toLocaleString()}</span> filled-in values</span>
+          )}
+          {isCompacted(kpi.value, kpi.unit) && (
+            <span className="block text-muted-700">Exact value: <span className="font-medium text-primary-900">{formatValue(kpi.value, kpi.unit)}</span></span>
           )}
           {kpi.target !== undefined && (
             <span className="block text-muted-700">Target: <span className="font-medium text-primary-900">{formatValue(kpi.target, kpi.unit)}</span></span>
@@ -100,7 +111,13 @@ export function KpiCard({ kpi, datasetId }: { kpi: Kpi; datasetId?: string }) {
         <HowCalculated kpi={kpi} />
       </div>
       <div className="flex items-center gap-2">
-        <p data-testid="kpi-value" className="text-2xl font-semibold tabular-nums text-primary-900">{formatValue(kpi.value, kpi.unit)}</p>
+        <p
+          data-testid="kpi-value"
+          title={isCompacted(kpi.value, kpi.unit) ? formatValue(kpi.value, kpi.unit) : undefined}
+          className="text-2xl font-semibold tabular-nums text-primary-900"
+        >
+          {formatValueCompact(kpi.value, kpi.unit)}
+        </p>
         {target && (
           <span
             role="img"
@@ -113,12 +130,16 @@ export function KpiCard({ kpi, datasetId }: { kpi: Kpi; datasetId?: string }) {
       <div className="flex min-h-[1.5rem] flex-wrap items-center gap-2">
         <Delta kpi={kpi} />
         {kpi.last_period_partial && (
-          <span title="The latest period is incomplete, so this change may not be comparable." className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
+          <span title="The latest period is incomplete, so it is left out of the change shown and drawn dashed in the trend." className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
             partial period
           </span>
         )}
       </div>
-      {spark && <Sparkline values={spark} label={`Trend over the last ${spark.length} ${kpi.granularity ?? "period"}s`} />}
+      {spark && <Sparkline
+          values={spark}
+          partialLast={kpi.last_period_partial === true}
+          label={`Trend over the last ${spark.length} ${kpi.granularity ?? "period"}s`}
+        />}
     </article>
   );
 }

@@ -17,7 +17,7 @@ export function BoxPlot({ spec }: { spec: ChartSpec }) {
   const ticks = Array.from({ length: 5 }, (_, i) => min + (span * i) / 4);
   const primary = chartColor("primary");
   const text = themeVar("chart-text");
-  const stats: [string, number][] = [["Min", min], ["Q1", q1], ["Median", median], ["Q3", q3], ["Max", max]];
+  const stats: [string, number][] = [["Lower whisker", min], ["Q1", q1], ["Median", median], ["Q3", q3], ["Upper whisker", max]];
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Box plot, median ${formatValue(median, spec.unit)}`} fontFamily="inherit">

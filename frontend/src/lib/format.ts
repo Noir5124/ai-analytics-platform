@@ -54,3 +54,15 @@ export function formatAxis(value: number, unit?: string | null): string {
   const base = abs >= 1000 ? nf(0, 1, true).format(value) : plain(value, abs < 10 ? 2 : 1);
   return unit === "percent" ? `${base}%` : base;
 }
+
+const COMPACT_FROM = 1_000_000;
+
+/** Whether `formatValueCompact` shortens this value (so the exact figure should be offered elsewhere). */
+export const isCompacted = (value: number | null | undefined, unit?: string | null): boolean =>
+  typeof value === "number" && Number.isFinite(value) && Math.abs(value) >= COMPACT_FROM && unit !== "percent";
+
+/** Like `formatValue`, but values from a million up are shortened ("156.3M") so they fit a KPI card. */
+export function formatValueCompact(value: number | null | undefined, unit?: string | null): string {
+  if (!isCompacted(value, unit)) return formatValue(value, unit);
+  return `${nf(0, 1, true).format(value as number)}${SUFFIX[unit ?? ""] ?? ""}`;
+}

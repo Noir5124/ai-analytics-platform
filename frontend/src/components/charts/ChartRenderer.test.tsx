@@ -1,7 +1,7 @@
 import { cloneElement } from "react";
 import type { ReactElement } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChartSpec } from "../../lib/charts";
 import { ChartRenderer } from "./ChartRenderer";
 
@@ -56,6 +56,8 @@ const specs: Record<string, { spec: ChartSpec; selector: string }> = {
 };
 
 describe("ChartRenderer", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it.each(Object.keys(specs))("renders a %s chart", (type) => {
     const { spec, selector } = specs[type];
     const { container } = render(<ChartRenderer spec={spec} />);
@@ -80,5 +82,51 @@ describe("ChartRenderer", () => {
     expect(screen.getByRole("menuitem", { name: /Download CSV/ })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("shows a notice instead of crashing when a chart throws while rendering", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken: ChartSpec = { id: "bad", type: "heatmap", title: "Broken chart", series: [], data: [{ x: "a" }] };
+    render(
+      <>
+        <ChartRenderer spec={broken} />
+        <ChartRenderer spec={specs.hbar.spec} />
+      </>,
+    );
+    expect(screen.getByText("This chart couldn't be displayed")).toBeInTheDocument();
+    expect(screen.getByText("Broken chart")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: specs.hbar.spec.title })).toBeInTheDocument(); // neighbours unaffected
+  });
+
+  it("labels box plot whisker ends as whiskers, not min and max", () => {
+    const box: ChartSpec = {
+      id: "b", type: "box", title: "Spread", series: VALUE,
+      data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 9, outliers: 2 }],
+    };
+    render(<ChartRenderer spec={box} />);
+    expect(screen.getByText("Lower whisker")).toBeInTheDocument();
+    expect(screen.getByText("Upper whisker")).toBeInTheDocument();
+    expect(screen.queryByText("Min")).not.toBeInTheDocument();
+    expect(screen.queryByText("Max")).not.toBeInTheDocument();
+  });
+
+  it("renders a donut with two categories of the same name without key warnings", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const donut: ChartSpec = {
+      id: "d", type: "donut", title: "Parts", series: VALUE,
+      data: [{ label: "Other", value: 5 }, { label: "Other", value: 3 }, { label: "A", value: 2 }],
+    };
+    render(<ChartRenderer spec={donut} />);
+    expect(screen.getAllByText("Other")).toHaveLength(2);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("draws heatmap values on dark cells with the theme colour, not a literal white", () => {
+    const heat: ChartSpec = {
+      id: "h", type: "heatmap", title: "Corr", series: [],
+      data: [{ x: "a", y: "a", value: 1 }, { x: "b", y: "a", value: 0.1 }],
+    };
+    const { container } = render(<ChartRenderer spec={heat} />);
+    expect(container.querySelector('text[fill="white"]')).toBeNull();
   });
 });

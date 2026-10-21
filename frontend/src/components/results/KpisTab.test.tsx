@@ -16,10 +16,10 @@ const kpi = (over: Partial<Kpi>): Kpi => ({
   status: "ok", value: 1000, columns_used: ["revenue"], row_count: 10, ...over,
 });
 
-const renderTab = (payload: KpisPayload) =>
+const renderTab = (payload: Pick<KpisPayload, "kpis" | "time_column" | "granularity"> & Partial<KpisPayload>) =>
   render(
     <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <KpisTab payload={payload} datasetId="d1" />
+      <KpisTab payload={{ excluded_dates: 0, warnings: [], ...payload }} datasetId="d1" />
     </MemoryRouter>,
   );
 
@@ -27,6 +27,19 @@ describe("KpisTab", () => {
   it("states the period and time column", () => {
     renderTab({ kpis: [kpi({})], time_column: "order_date", granularity: "month" });
     expect(screen.getByText(/Monthly, based on order_date/)).toBeInTheDocument();
+  });
+
+  it("reports ignored out-of-range dates only when there are some", () => {
+    const { unmount } = renderTab({ kpis: [kpi({})], time_column: "d", granularity: "month", excluded_dates: 3 });
+    expect(screen.getByText("3 dates outside the valid range were ignored.")).toBeInTheDocument();
+    unmount();
+    renderTab({ kpis: [kpi({})], time_column: "d", granularity: "month" });
+    expect(screen.queryByText(/outside the valid range/)).not.toBeInTheDocument();
+  });
+
+  it("shows stage warnings as a banner", () => {
+    renderTab({ kpis: [kpi({})], time_column: null, granularity: null, warnings: ["cleaning failed — computed on raw data"] });
+    expect(screen.getByRole("status")).toHaveTextContent("Cleaning failed — computed on raw data");
   });
 
   it("says so when there is no date column", () => {

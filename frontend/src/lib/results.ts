@@ -66,6 +66,13 @@ export const ACTION_LABEL: Record<string, string> = {
   flag_outliers: "Flagged outliers",
 };
 
+/** How much a cleaning step touched: dropping a column is counted in columns, the other steps in rows/cells. */
+export function actionCount(cleaning: CleaningPayload, action: string, count: number): string {
+  if (action !== "drop_column") return count.toLocaleString();
+  const n = cleaning.actions.filter((a) => a.action === "drop_column").length;
+  return `${n.toLocaleString()} ${n === 1 ? "column" : "columns"}`;
+}
+
 export const actionLabel = (action: string): string => ACTION_LABEL[action] ?? action.replace(/_/g, " ");
 
 const SEVERITY_ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2 };

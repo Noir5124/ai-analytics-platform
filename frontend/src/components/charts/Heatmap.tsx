@@ -17,6 +17,7 @@ export function Heatmap({ spec }: { spec: ChartSpec }) {
   const negative = chartColor("danger");
   const text = themeVar("chart-text");
   const ink = themeVar("chart-ink");
+  const onFill = themeVar("chart-on-fill");
   const baseY = TOP + ys.length * CELL + 14;
   return (
     <div>
@@ -39,7 +40,7 @@ export function Heatmap({ spec }: { spec: ChartSpec }) {
             <g key={`${cell.x}|${cell.y}`}>
               <title>{`${cell.y} vs ${cell.x}: ${cell.value.toFixed(2)}`}</title>
               <rect x={LEFT + c * CELL + 1} y={TOP + r * CELL + 1} width={CELL - 2} height={CELL - 2} rx={4} fill={cell.value >= 0 ? positive : negative} fillOpacity={0.08 + strength * 0.85} />
-              <text x={LEFT + c * CELL + CELL / 2} y={TOP + r * CELL + CELL / 2 + 4} textAnchor="middle" fontSize={10} fill={strength > 0.65 ? "white" : ink}>
+              <text x={LEFT + c * CELL + CELL / 2} y={TOP + r * CELL + CELL / 2 + 4} textAnchor="middle" fontSize={10} fill={strength > 0.65 ? onFill : ink}>
                 {cell.value.toFixed(2)}
               </text>
             </g>

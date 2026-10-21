@@ -15,7 +15,7 @@ export function DonutChart({ spec }: { spec: ChartSpec }) {
           <PieChart>
             <Pie data={rows} dataKey="value" nameKey="label" innerRadius="62%" outerRadius="100%" paddingAngle={2} stroke="none" isAnimationActive={false}>
               {rows.map((r, i) => (
-                <Cell key={r.label} fill={seriesColor(i)} />
+                <Cell key={`${i}-${r.label}`} fill={seriesColor(i)} />
               ))}
             </Pie>
             <Tooltip content={<ChartTooltip unit={spec.unit} showNames />} />
@@ -24,7 +24,7 @@ export function DonutChart({ spec }: { spec: ChartSpec }) {
       </div>
       <ul className="w-full min-w-0 flex-1 space-y-1.5 text-xs">
         {rows.map((r, i) => (
-          <li key={r.label} className="flex items-center gap-2">
+          <li key={`${i}-${r.label}`} className="flex items-center gap-2">
             <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: seriesColor(i) }} />
             <span className="min-w-0 flex-1 truncate text-primary-900" title={r.label}>{r.label}</span>
             <span className="tabular-nums text-muted-700">{formatValue(r.value, spec.unit)}</span>

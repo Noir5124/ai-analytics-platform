@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { ChartRenderer } from "../charts/ChartRenderer";
 import { EmptyState } from "../ui/EmptyState";
 import { ANALYTICS_FEATURES, getAnalytics } from "../../lib/charts";
-import type { AnalyticsPayload } from "../../lib/charts";
+import type { AnalyticsPayload, ChartSpec } from "../../lib/charts";
 import { formatValue } from "../../lib/format";
 import { granularityAdverb } from "../../lib/kpis";
+import { StageWarnings } from "./StageWarnings";
+
+const DISTRIBUTION_CHARTS_SHOWN = 4;
 
 interface Pair {
   x: string;
@@ -23,6 +27,8 @@ function notes(id: string, summary: Record<string, unknown>): string[] {
     if (summary.truncated) out.push(`Only the most recent periods are shown (${String(summary.total_periods)} in the data).`);
     if (summary.first_period_partial) out.push(`The first period (${str(summary.first_period) ?? ""}) is incomplete.`);
     if (summary.last_period_partial) out.push(`The last period (${str(summary.last_period) ?? ""}) is incomplete.`);
+    const ignored = Number(summary.excluded_dates ?? 0);
+    if (ignored > 0) out.push(`${ignored.toLocaleString()} ${ignored === 1 ? "date" : "dates"} outside the valid range ${ignored === 1 ? "was" : "were"} ignored.`);
   }
   if (id === "segments" || id === "top_bottom") {
     const measure = str(summary.measure);
@@ -40,12 +46,41 @@ function notes(id: string, summary: Record<string, unknown>): string[] {
   return out;
 }
 
+/** Chart grid; `limit` shows the first few charts with a button for the rest. */
+function ChartGrid({ charts, limit }: { charts: ChartSpec[]; limit?: number }) {
+  const [all, setAll] = useState(false);
+  const shown = limit !== undefined && !all ? charts.slice(0, limit) : charts;
+  const hidden = charts.length - shown.length;
+  return (
+    <>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {shown.map((spec) => (
+          <div key={spec.id} className={spec.type === "heatmap" ? "min-w-0 lg:col-span-2" : "min-w-0"}>
+            <ChartRenderer spec={spec} />
+          </div>
+        ))}
+      </div>
+      {hidden > 0 && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="text-sm font-medium text-primary-700 hover:text-primary-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+        >
+          Show {hidden} more
+        </button>
+      )}
+    </>
+  );
+}
+
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 
 export function AnalyticsTab({ results }: { results: Record<string, unknown> }) {
-  const sections = ANALYTICS_FEATURES.map((f) => ({ ...f, payload: getAnalytics(results, f.id) })).filter(
+  const all = ANALYTICS_FEATURES.map((f) => ({ ...f, payload: getAnalytics(results, f.id) }));
+  const sections = all.filter(
     (s): s is typeof s & { payload: AnalyticsPayload } => s.payload !== null && s.payload.charts.some((c) => c.data?.length > 0),
   );
+  const warnings = [...new Set(all.flatMap((s) => s.payload?.warnings ?? []))];
   if (sections.length === 0) {
     return (
       <EmptyState
@@ -56,6 +91,7 @@ export function AnalyticsTab({ results }: { results: Record<string, unknown> }) 
   }
   return (
     <div className="space-y-8">
+      <StageWarnings warnings={warnings} />
       <nav aria-label="Analytics sections" className="flex flex-wrap gap-2">
         {sections.map((s) => (
           <button
@@ -78,13 +114,7 @@ export function AnalyticsTab({ results }: { results: Record<string, unknown> }) 
                 <p key={l} className="text-sm text-muted-700">{l}</p>
               ))}
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-              {s.payload.charts.map((spec) => (
-                <div key={spec.id} className={spec.type === "heatmap" ? "min-w-0 lg:col-span-2" : "min-w-0"}>
-                  <ChartRenderer spec={spec} />
-                </div>
-              ))}
-            </div>
+            <ChartGrid charts={s.payload.charts} limit={s.id === "distributions" ? DISTRIBUTION_CHARTS_SHOWN : undefined} />
           </section>
         );
       })}

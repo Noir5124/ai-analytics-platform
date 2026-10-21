@@ -21,8 +21,8 @@ const renderCard = (kpi: Kpi) =>
 
 describe("KpiCard", () => {
   it("shows the formatted value and a coloured delta", () => {
-    renderCard(base);
-    expect(screen.getByTestId("kpi-value")).toHaveTextContent("12.3%");
+    renderCard({ ...base, unit: "currency" });
+    expect(screen.getByTestId("kpi-value")).toHaveTextContent("12.34");
     expect(screen.getByText("vs previous month")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Trend over the last 3 months" })).toBeInTheDocument();
   });
@@ -35,11 +35,39 @@ describe("KpiCard", () => {
     ["neutral", 5, "neutral", "text-muted-700"],
     ["neutral", -5, "neutral", "text-muted-700"],
   ] as const)("%s with delta %s is %s", (direction, delta, tone, cls) => {
-    renderCard({ ...base, direction, delta, delta_pct: delta * 10 });
+    renderCard({ ...base, unit: "currency", direction, delta, delta_pct: delta * 10 });
     const chip = screen.getByTestId("kpi-delta");
     expect(chip).toHaveAttribute("data-tone", tone);
     expect(chip.className).toContain(cls);
     expect(chip).toHaveTextContent(`${delta > 0 ? "▲" : "▼"}${Math.abs(delta * 10).toFixed(1)}%`);
+  });
+
+  it("shows percent-unit changes as percentage points, not a relative percent", () => {
+    renderCard({ ...base, unit: "percent", delta: 12.5, delta_pct: 80 });
+    const chip = screen.getByTestId("kpi-delta");
+    expect(chip).toHaveTextContent("▲12.5 pts");
+    expect(chip).not.toHaveTextContent("80");
+  });
+
+  it("names the two complete periods being compared", () => {
+    renderCard({ ...base, unit: "currency", direction: "higher_is_better", delta: 4, delta_pct: 4.1, delta_periods: ["2024-08", "2024-09"] });
+    expect(screen.getByTestId("kpi-delta")).toHaveTextContent("▲4.1% Sep vs Aug");
+    expect(screen.queryByText(/vs previous/)).not.toBeInTheDocument();
+  });
+
+  it("draws the partial last point dashed and muted", () => {
+    const { rerender } = renderCard({ ...base, last_period_partial: true });
+    expect(screen.getByTestId("spark-solid").getAttribute("points")).toBe("3.0,33.0 60.0,18.0");
+    const tail = screen.getByTestId("spark-partial");
+    expect(tail.getAttribute("stroke-dasharray")).toBe("3 3");
+    expect(tail.getAttribute("class")).toContain("stroke-muted");
+    rerender(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <KpiCard kpi={{ ...base, last_period_partial: false }} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId("spark-partial")).not.toBeInTheDocument();
+    expect(screen.getByTestId("spark-solid")).toBeInTheDocument();
   });
 
   it("flags a partial last period", () => {
@@ -47,9 +75,9 @@ describe("KpiCard", () => {
     expect(screen.getByText("partial period")).toBeInTheDocument();
   });
 
-  it("shows a chip instead of a delta when the latest period has no data", () => {
+  it("shows a chip instead of a delta when the latest period has too little data", () => {
     renderCard({ ...base, skipped_last_period: true });
-    expect(screen.getByText("latest period has no data")).toBeInTheDocument();
+    expect(screen.getByText("latest period has too little data")).toBeInTheDocument();
     expect(screen.queryByTestId("kpi-delta")).not.toBeInTheDocument();
   });
 
@@ -65,6 +93,46 @@ describe("KpiCard", () => {
     expect(tip).toHaveTextContent("share(late_flag) * 100");
     expect(tip).toHaveTextContent("Columns: late_flag");
     expect(tip).toHaveTextContent("Based on 1,500 rows");
+  });
+
+  it("mentions filled-in values only when there are some", () => {
+    const { unmount } = renderCard({ ...base, imputed_values: 12 });
+    fireEvent.click(screen.getByRole("button", { name: "How Late rate is calculated" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Includes 12 filled-in values");
+    unmount();
+    renderCard({ ...base, imputed_values: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "How Late rate is calculated" }));
+    expect(screen.getByRole("tooltip")).not.toHaveTextContent("filled-in");
+  });
+
+  it("stays open when clicked while hovered, and closes on leave or Escape", () => {
+    renderCard(base);
+    const button = screen.getByRole("button", { name: "How Late rate is calculated" });
+    const wrapper = button.parentElement as HTMLElement;
+    fireEvent.mouseEnter(wrapper);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.click(button);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.keyDown(button, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    fireEvent.click(button);
+    fireEvent.mouseLeave(wrapper);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("shortens values from a million up and keeps the exact figure in the title and tooltip", () => {
+    renderCard({ ...base, unit: "currency", value: 156_312_345.67, delta: undefined, delta_pct: undefined });
+    const value = screen.getByTestId("kpi-value");
+    expect(value).toHaveTextContent("156.3M");
+    expect(value).toHaveAttribute("title", "156,312,345.67");
+    fireEvent.click(screen.getByRole("button", { name: "How Late rate is calculated" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Exact value: 156,312,345.67");
+  });
+
+  it("leaves smaller values exact", () => {
+    renderCard({ ...base, unit: "currency", value: 999_999.5, delta: undefined, delta_pct: undefined });
+    expect(screen.getByTestId("kpi-value")).toHaveTextContent("999,999.50");
+    expect(screen.getByTestId("kpi-value")).not.toHaveAttribute("title");
   });
 
   it("never shows a value for unavailable KPIs, gives the reason, and links to role review", () => {

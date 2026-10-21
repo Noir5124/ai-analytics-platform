@@ -1,4 +1,4 @@
-export type ChartType = "kpi" | "line" | "area" | "bar" | "hbar" | "stacked_bar" | "donut" | "histogram" | "box" | "scatter" | "heatmap";
+export type ChartType = "line" | "area" | "bar" | "hbar" | "stacked_bar" | "donut" | "histogram" | "box" | "scatter" | "heatmap";
 
 export interface ChartSeries {
   key: string;
@@ -27,6 +27,7 @@ export interface ChartSpec {
 export interface AnalyticsPayload {
   charts: ChartSpec[];
   summary: Record<string, unknown>;
+  warnings: string[];
 }
 
 export const ANALYTICS_FEATURES = [
@@ -36,12 +37,11 @@ export const ANALYTICS_FEATURES = [
   { id: "distributions", label: "Distributions" },
   { id: "correlations", label: "Correlations" },
 ] as const;
-export type AnalyticsFeatureId = (typeof ANALYTICS_FEATURES)[number]["id"];
 
 export const getAnalytics = (results: Record<string, unknown> | undefined, id: string): AnalyticsPayload | null => {
   const payload = results?.[id] as Partial<AnalyticsPayload> | undefined;
   if (!payload || !Array.isArray(payload.charts)) return null;
-  return { charts: payload.charts, summary: payload.summary ?? {} };
+  return { charts: payload.charts, summary: payload.summary ?? {}, warnings: Array.isArray(payload.warnings) ? payload.warnings : [] };
 };
 
 /** Colour of the i-th series, from the theme-derived CSS variables. */
@@ -51,7 +51,7 @@ export function seriesColor(index: number): string {
   return v || "currentColor";
 }
 
-export function themeVar(name: "chart-text" | "chart-ink"): string {
+export function themeVar(name: "chart-text" | "chart-ink" | "chart-on-fill"): string {
   if (typeof document === "undefined") return "currentColor";
   return getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim() || "currentColor";
 }

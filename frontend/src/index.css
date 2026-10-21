@@ -25,4 +25,5 @@
   --chart-s6: theme("colors.muted.500");
   --chart-text: theme("colors.muted.700");
   --chart-ink: theme("colors.primary.900");
+  --chart-on-fill: theme("colors.white"); /* text on the darkest fills */
 }

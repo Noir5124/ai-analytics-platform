@@ -46,3 +46,12 @@ describe("CleaningReport", () => {
     expect(screen.getByText("Nothing needed cleaning")).toBeInTheDocument();
   });
 });
+
+describe("dropped column counts", () => {
+  it("counts columns, not rows, in the summary chips", () => {
+    render(<CleaningReport cleaning={cleaning} />);
+    const chips = screen.getByLabelText("Cleaning summary");
+    expect(chips).toHaveTextContent("Dropped column (too many missing)1 column");
+    expect(chips).not.toHaveTextContent("80");
+  });
+});

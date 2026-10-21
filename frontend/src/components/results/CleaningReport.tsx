@@ -1,4 +1,4 @@
-import { actionLabel } from "../../lib/results";
+import { actionCount, actionLabel } from "../../lib/results";
 import type { CleaningPayload } from "../../lib/results";
 import { Badge } from "../ui/Badge";
 import { EmptyState } from "../ui/EmptyState";
@@ -28,7 +28,7 @@ export function CleaningReport({ cleaning }: { cleaning: CleaningPayload }) {
         {chips.map(([action, rows]) => (
           <span key={action} className="inline-flex items-center gap-2 rounded-full border border-frost bg-frost-light px-3 py-1 text-xs text-primary-800">
             {actionLabel(action)}
-            <span className="font-semibold tabular-nums">{rows.toLocaleString()}</span>
+            <span className="font-semibold tabular-nums">{actionCount(cleaning, action, rows)}</span>
           </span>
         ))}
       </div>

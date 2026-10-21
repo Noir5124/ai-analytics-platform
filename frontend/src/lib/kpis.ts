@@ -19,6 +19,10 @@ export interface Kpi {
   reason?: string;
   delta?: number;
   delta_pct?: number;
+  /** [earlier, later] period labels the delta compares (the last two complete periods). */
+  delta_periods?: [string, string];
+  /** Filled-in (imputed) cells among the columns used, within the rows backing the value. */
+  imputed_values?: number;
   sparkline?: number[];
   period_labels?: string[];
   granularity?: string;
@@ -33,18 +37,24 @@ export interface KpisPayload {
   kpis: Kpi[];
   time_column: string | null;
   granularity: string | null;
+  /** Dates outside the valid range that were ignored for the time axis. */
+  excluded_dates: number;
+  warnings: string[];
 }
 
 export const getKpis = (results: Record<string, unknown> | undefined): KpisPayload | null => {
   const payload = results?.kpis as Partial<KpisPayload> | undefined;
   if (!payload || !Array.isArray(payload.kpis)) return null;
-  return { kpis: payload.kpis, time_column: payload.time_column ?? null, granularity: payload.granularity ?? null };
+  return {
+    kpis: payload.kpis,
+    time_column: payload.time_column ?? null,
+    granularity: payload.granularity ?? null,
+    excluded_dates: payload.excluded_dates ?? 0,
+    warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
+  };
 };
 
 export const isAvailable = (k: Kpi): boolean => k.status === "ok" && typeof k.value === "number";
-
-/** Available KPIs first, each group keeping the template order. */
-export const sortKpis = (kpis: Kpi[]): Kpi[] => [...kpis.filter(isAvailable), ...kpis.filter((k) => !isAvailable(k))];
 
 export type DeltaTone = "good" | "bad" | "neutral";
 
@@ -61,3 +71,17 @@ const GRANULARITY_ADVERB: Record<string, string> = { week: "Weekly", month: "Mon
 export const granularityAdverb = (g: string | null | undefined): string => (g ? (GRANULARITY_ADVERB[g] ?? g) : "");
 
 export const roleLabel = (role: string): string => role.replace(/_/g, " ");
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Short name of a period label from the backend: "2024-09" -> "Sep", "2024-Q2" -> "Q2", "2024-01-08" -> "8 Jan". */
+export function periodName(label: string): string {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(label);
+  if (m) {
+    const month = MONTHS[Number(m[2]) - 1];
+    if (month) return m[3] ? `${Number(m[3])} ${month}` : month;
+  }
+  const q = /^\d{4}-(Q\d)$/.exec(label);
+  if (q) return q[1];
+  return label;
+}

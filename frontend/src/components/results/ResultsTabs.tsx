@@ -7,6 +7,7 @@ import { getCleaning, getQuality } from "../../lib/results";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { EmptyState } from "../ui/EmptyState";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { CleaningReport } from "./CleaningReport";
 import { AnalyticsTab } from "./AnalyticsTab";
 import { KpisTab } from "./KpisTab";
@@ -22,6 +23,18 @@ const ALL_TABS = [
   { id: "cleaning", label: "Cleaning Report" },
 ] as const;
 type TabId = (typeof ALL_TABS)[number]["id"];
+
+const panelError = (
+  <EmptyState
+    title="This tab couldn't be displayed"
+    description="Something went wrong while drawing these results."
+    action={
+      <Button variant="secondary" onClick={() => window.location.reload()}>
+        Reload
+      </Button>
+    }
+  />
+);
 
 const ANALYTICS_IDS: string[] = ANALYTICS_FEATURES.map((f) => f.id);
 
@@ -90,6 +103,7 @@ export function ResultsTabs({ results, features, datasetId }: Props) {
       </div>
 
       <div role="tabpanel" id={`panel-${active}`} aria-labelledby={activeVisible ? `tab-${active}` : undefined} tabIndex={0} className="focus-visible:outline-none">
+        <ErrorBoundary key={active} fallback={panelError}>
         {!activeVisible && (
           <EmptyState
             title={`This run didn't include ${active === "kpis" ? "KPIs" : "analytics"}`}
@@ -141,6 +155,7 @@ export function ResultsTabs({ results, features, datasetId }: Props) {
           ) : (
             <EmptyState title="Cleaning report not available" description="The cleaning step did not produce results for this run." />
           ))}
+        </ErrorBoundary>
       </div>
     </div>
   );

@@ -1,9 +1,9 @@
 import { ArrowRight, Check } from "lucide-react";
-import { ACTION_LABEL, actionLabel } from "../../lib/results";
+import { ACTION_LABEL, actionCount, actionLabel } from "../../lib/results";
 import type { CleaningPayload } from "../../lib/results";
 import { Card } from "../ui/Card";
 
-function cleaningSteps(cleaning: CleaningPayload): { action: string; count: number }[] {
+function cleaningSteps(cleaning: CleaningPayload): { action: string; count: number; text: string }[] {
   const counts = new Map<string, number>(Object.entries(cleaning.summary));
   for (const a of cleaning.actions) if (!counts.has(a.action)) counts.set(a.action, (counts.get(a.action) ?? 0) + a.rows_affected);
   const known = Object.keys(ACTION_LABEL);
@@ -11,7 +11,7 @@ function cleaningSteps(cleaning: CleaningPayload): { action: string; count: numb
   return [...counts.entries()]
     .filter(([, c]) => c > 0)
     .sort((a, b) => rank(a[0]) - rank(b[0]))
-    .map(([action, count]) => ({ action, count }));
+    .map(([action, count]) => ({ action, count, text: actionCount(cleaning, action, count) }));
 }
 
 const linkClass = "mt-auto inline-flex items-center gap-1 self-start text-sm font-medium text-primary-700 hover:text-primary-900";
@@ -33,7 +33,7 @@ export function CleaningSummary({ cleaning, onOpen }: { cleaning: CleaningPayloa
                 <Check className="h-3 w-3" aria-hidden="true" />
               </span>
               <span className="flex-1 text-primary-800">{actionLabel(s.action)}</span>
-              <span className="font-medium tabular-nums text-primary-900">{s.count.toLocaleString()}</span>
+              <span className="font-medium tabular-nums text-primary-900">{s.text}</span>
             </li>
           ))}
         </ol>
