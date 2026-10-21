@@ -92,3 +92,10 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
         out["delta"] = last_value - prev
         out["delta_pct"] = (last_value - prev) / abs(prev) * 100 if prev != 0 else None
     return out
+
+
+def coverage_fraction(period: pd.Period, data_start: pd.Timestamp, data_end: pd.Timestamp) -> float:
+    """Share of `period`'s days that the data's date range covers (1.0 for a period inside the range)."""
+    start, end = period.start_time.normalize(), period.end_time.normalize()
+    covered = (min(data_end.normalize(), end) - max(data_start.normalize(), start)).days + 1
+    return max(covered, 0) / ((end - start).days + 1)

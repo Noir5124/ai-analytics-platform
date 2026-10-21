@@ -1,0 +1,56 @@
+import pandas as pd
+import pytest
+
+from app.pipeline.analytics.trends import trends_stage
+from tests.pipeline.analytics.helpers import by_id, col, run, sales_frame
+
+
+def test_trends_requires_time_axis():
+    df, columns = sales_frame()
+    p = run(trends_stage, df.drop(columns="day"), {k: v for k, v in columns.items() if k != "day"})
+    assert p["charts"] == [] and p["summary"]["time_column"] is None
+
+
+def test_monthly_sum_per_period():
+    df, columns = sales_frame()
+    p = run(trends_stage, df, columns)
+    chart = by_id(p)["trend_revenue"]
+    assert chart["type"] == "area" and chart["subtitle"] == "Sum of revenue per month"
+    expected = df.groupby(df["day"].dt.to_period("M"))["revenue"].sum()
+    got = {d["x"]: d["revenue"] for d in chart["data"]}
+    assert got["2024-03"] == pytest.approx(expected[pd.Period("2024-03")], rel=1e-5)
+    assert p["summary"]["time_column"] == "day" and p["summary"]["granularity"] == "month"
+    assert len(p["charts"]) <= 6
+
+
+def test_mean_for_non_money_measures():
+    df, columns = sales_frame()
+    chart = by_id(run(trends_stage, df, columns))["trend_margin_pct"]
+    assert chart["subtitle"] == "Average of margin_pct per month"
+    expected = df.groupby(df["day"].dt.to_period("M"))["margin_pct"].mean()
+    assert {d["x"]: d["margin_pct"] for d in chart["data"]}["2024-02"] == pytest.approx(
+        expected[pd.Period("2024-02")], rel=1e-5)
+
+
+def test_partial_last_period_flagged():
+    df, columns = sales_frame()
+    df = df[df["day"] <= "2024-12-05"]
+    p = run(trends_stage, df, columns)
+    assert p["summary"]["last_period_partial"] is True
+    assert by_id(p)["trend_revenue"]["annotations"][0]["type"] == "partial_last_period"
+
+
+def test_seasonality_needs_two_years():
+    df, columns = sales_frame(n=3000, years=3)
+    seas = run(trends_stage, df, columns)["summary"]["seasonality"]
+    assert seas["measure"] == "revenue" and len(seas["index"]) == 12
+    assert sum(r["index"] for r in seas["index"]) / 12 == pytest.approx(1, rel=1e-3)
+    one_year, cols = sales_frame()
+    assert "seasonality" not in run(trends_stage, one_year, cols)["summary"]
+
+
+def test_period_without_values_is_omitted_not_zero():
+    df = pd.DataFrame({"day": pd.to_datetime(["2024-01-05", "2024-03-05", "2024-06-05", "2024-06-06"]),
+                       "revenue": [1.0, None, 3.0, 4.0]})
+    p = run(trends_stage, df, {"day": col("datetime", "date"), "revenue": col("numeric", "revenue")})
+    assert [d["x"] for d in by_id(p)["trend_revenue"]["data"]] == ["2024-01", "2024-06"]
