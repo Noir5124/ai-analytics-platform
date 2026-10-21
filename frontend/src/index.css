@@ -16,4 +16,13 @@
   --chart-warning: theme("colors.warning");
   --chart-danger: theme("colors.danger");
   --chart-frost: theme("colors.frost.DEFAULT");
+  /* categorical series order for multi-series charts */
+  --chart-s1: theme("colors.primary.DEFAULT");
+  --chart-s2: theme("colors.primary.300");
+  --chart-s3: theme("colors.primary.700");
+  --chart-s4: theme("colors.warning");
+  --chart-s5: theme("colors.success");
+  --chart-s6: theme("colors.muted.500");
+  --chart-text: theme("colors.muted.700");
+  --chart-ink: theme("colors.primary.900");
 }

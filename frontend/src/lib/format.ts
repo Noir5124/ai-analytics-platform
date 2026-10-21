@@ -1,0 +1,56 @@
+export type Unit = "currency" | "percent" | "count" | "hours" | "days" | "km" | "kg" | "score" | "ratio" | "none";
+
+const formatters = new Map<string, Intl.NumberFormat>();
+function nf(min: number, max: number, compact = false): Intl.NumberFormat {
+  const key = `${min}-${max}-${compact}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat("en-US", {
+      minimumFractionDigits: min,
+      maximumFractionDigits: max,
+      ...(compact ? { notation: "compact" as const } : {}),
+    });
+    formatters.set(key, f);
+  }
+  return f;
+}
+
+const SUFFIX: Partial<Record<string, string>> = { hours: " h", days: " days", km: " km", kg: " kg" };
+
+/** Plain numbers: up to 2 decimals, but tiny non-zero values keep 2 significant digits instead of rounding to 0. */
+function plain(value: number, maxDigits: number): string {
+  if (value !== 0 && Math.abs(value) < 0.01) return Number(value.toPrecision(2)).toString();
+  return nf(0, maxDigits).format(value);
+}
+
+/** Human formatting of a computed value in its unit. Unit "none"/unknown is a plain number with no suffix. */
+export function formatValue(value: number | null | undefined, unit?: string | null): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  switch (unit) {
+    case "currency":
+      return nf(2, 2).format(value);
+    case "percent":
+      return `${nf(1, 1).format(value)}%`;
+    case "count":
+      return nf(0, 0).format(value);
+    case "hours":
+    case "days":
+    case "km":
+    case "kg":
+      return `${nf(0, 1).format(value)}${SUFFIX[unit]}`;
+    case "score":
+      return nf(0, 1).format(value);
+    case "ratio":
+      return plain(value, 2);
+    default:
+      return plain(value, 2);
+  }
+}
+
+/** Short form for chart axes and bar labels (1.2K, 3.4M). */
+export function formatAxis(value: number, unit?: string | null): string {
+  if (!Number.isFinite(value)) return "";
+  const abs = Math.abs(value);
+  const base = abs >= 1000 ? nf(0, 1, true).format(value) : plain(value, abs < 10 ? 2 : 1);
+  return unit === "percent" ? `${base}%` : base;
+}
