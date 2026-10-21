@@ -125,6 +125,7 @@ def _compute(kpi: KpiDef, df: pd.DataFrame, holders: dict[str, list[str]], time_
         out["period_labels"] = [p["label"] for p in series["periods"]]
         out["granularity"] = series["granularity"]
         out["last_period_partial"] = series["last_period_partial"]
+        out["last_point_partial"] = series["last_point_partial"]
         if series["skipped_last_period"]:
             out["skipped_last_period"] = True
         if series["delta"] is not None:

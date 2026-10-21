@@ -36,7 +36,7 @@ export function DonutChart({ spec }: { spec: ChartSpec }) {
           <li key={`${i}-${r.label}`} className="flex items-center gap-2">
             <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: seriesColor(i), opacity: opacityFor(r.value) }} />
             <span className="min-w-0 flex-1 truncate text-primary-900" title={r.label}>{r.label}</span>
-            <span className="tabular-nums text-muted-700">{formatValue(r.value, spec.unit)}</span>
+            <span title={formatValue(r.value, spec.unit)} className="tabular-nums text-muted-700">{formatValueCompact(r.value, spec.unit)}</span>
             <span className="w-12 text-right font-medium tabular-nums text-primary-900">{total > 0 ? `${((r.value / total) * 100).toFixed(1)}%` : "—"}</span>
           </li>
         ))}

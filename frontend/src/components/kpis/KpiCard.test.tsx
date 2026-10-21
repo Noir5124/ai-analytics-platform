@@ -56,22 +56,29 @@ describe("KpiCard", () => {
   });
 
   it("draws the partial last point dashed and muted", () => {
-    const { rerender } = renderCard({ ...base, last_period_partial: true });
+    const { rerender } = renderCard({ ...base, last_point_partial: true });
     expect(screen.getByTestId("spark-solid").getAttribute("points")).toBe("3.0,37.0 60.0,20.0");
     const tail = screen.getByTestId("spark-partial");
     expect(tail.getAttribute("stroke-dasharray")).toBe("3 3");
     expect(tail.getAttribute("class")).toContain("stroke-muted");
     rerender(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <KpiCard kpi={{ ...base, last_period_partial: false }} />
+        <KpiCard kpi={{ ...base, last_point_partial: false }} />
       </MemoryRouter>,
     );
     expect(screen.queryByTestId("spark-partial")).not.toBeInTheDocument();
     expect(screen.getByTestId("spark-solid")).toBeInTheDocument();
   });
 
+  it("shows neither badge nor dashing when the partial period was omitted from the sparkline", () => {
+    renderCard({ ...base, last_period_partial: true, last_point_partial: false });
+    expect(screen.queryByText("partial period")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("spark-partial")).not.toBeInTheDocument();
+    expect(screen.getByTestId("spark-solid")).toBeInTheDocument();
+  });
+
   it("flags a partial last period", () => {
-    renderCard({ ...base, last_period_partial: true });
+    renderCard({ ...base, last_point_partial: true });
     expect(screen.getByText("partial period")).toBeInTheDocument();
   });
 
@@ -185,7 +192,7 @@ describe("KpiCard visuals", () => {
   });
 
   it("flags the partial final point in the tooltip", () => {
-    renderCard({ ...base, last_period_partial: true });
+    renderCard({ ...base, last_point_partial: true });
     fireEvent.focus(screen.getByTestId("sparkline"));
     expect(screen.getByTestId("spark-tip")).toHaveTextContent("(partial)");
   });

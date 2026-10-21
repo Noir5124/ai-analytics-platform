@@ -121,6 +121,17 @@ describe("ChartRenderer", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it("shows compact donut legend values with the exact value in a title", () => {
+    const donut: ChartSpec = {
+      id: "d", type: "donut", title: "Parts", unit: "currency", series: VALUE,
+      data: [{ label: "A", value: 74724200 }, { label: "B", value: 1000 }],
+    };
+    render(<ChartRenderer spec={donut} />);
+    const compact = screen.getByText(/74\.7M/);
+    expect(compact.getAttribute("title")).toMatch(/74,724,200/);
+    expect(screen.queryByText(/74,724,200/)).not.toBeInTheDocument();
+  });
+
   it("draws heatmap values on dark cells with the theme colour, not a literal white", () => {
     const heat: ChartSpec = {
       id: "h", type: "heatmap", title: "Corr", series: [],

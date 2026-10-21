@@ -36,7 +36,7 @@ def test_partial_last_period_flagged():
     df, columns = sales_frame()
     df = df[df["day"] <= "2024-12-05"]
     p = run(trends_stage, df, columns)
-    assert p["summary"]["last_period_partial"] is True
+    assert p["summary"]["last_period_partial"] is True and p["summary"]["last_point_partial"] is True
     assert by_id(p)["trend_revenue"]["annotations"][0]["type"] == "partial_last_period"
 
 

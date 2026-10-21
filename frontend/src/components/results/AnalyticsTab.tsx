@@ -26,7 +26,7 @@ function notes(id: string, summary: Record<string, unknown>): string[] {
     if (col) out.push(`${granularityAdverb(str(summary.granularity))}, based on ${col}.`);
     if (summary.truncated) out.push(`Only the most recent periods are shown (${String(summary.total_periods)} in the data).`);
     if (summary.first_period_partial) out.push(`The first period (${str(summary.first_period) ?? ""}) is incomplete.`);
-    if (summary.last_period_partial) out.push(`The last period (${str(summary.last_period) ?? ""}) is incomplete.`);
+    if (summary.last_point_partial) out.push(`The last period (${str(summary.last_period) ?? ""}) is incomplete.`);
     const ignored = Number(summary.excluded_dates ?? 0);
     if (ignored > 0) out.push(`${ignored.toLocaleString()} ${ignored === 1 ? "date" : "dates"} outside the valid range ${ignored === 1 ? "was" : "were"} ignored.`);
   }

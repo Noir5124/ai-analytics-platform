@@ -31,4 +31,5 @@ def top_bottom_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
             charts.append(chart_for_ranking(f"{kind}_{dim}_{measure}", f"{kind.title()} {dim} by {measure}",
                                             list(part.index), [float(v) for v in part], unit=unit,
                                             subtitle=f"{base}, {word} {k}"))
-    return StageResult(payload=clean({"charts": charts, "summary": {"measure": measure, "aggregation": how}}), warnings=cleaning_warnings(ctx))
+    payload = clean({"charts": charts, "summary": {"measure": measure, "aggregation": how}})
+    return StageResult(payload=payload, warnings=cleaning_warnings(ctx))

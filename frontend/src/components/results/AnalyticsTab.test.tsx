@@ -50,7 +50,7 @@ describe("AnalyticsTab", () => {
         results={{
           trends: {
             charts: [bar("tr", "Revenue over time")],
-            summary: { time_column: "order_date", granularity: "month", last_period: "2024-06", last_period_partial: true, truncated: false },
+            summary: { time_column: "order_date", granularity: "month", last_period: "2024-06", last_period_partial: true, last_point_partial: true, truncated: false },
           },
         }}
       />,

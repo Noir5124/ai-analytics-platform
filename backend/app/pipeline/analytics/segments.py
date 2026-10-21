@@ -53,4 +53,5 @@ def segments_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
             chart = chart_for_category_metric(*args, subtitle=subtitle, unit=unit, agg="mean",
                                               weights=[float(n) for n in grouped["n"]])
         charts.append(chart)
-    return StageResult(payload=clean({"charts": charts, "summary": {"measure": measure, "aggregation": how}}), warnings=cleaning_warnings(ctx))
+    payload = clean({"charts": charts, "summary": {"measure": measure, "aggregation": how}})
+    return StageResult(payload=payload, warnings=cleaning_warnings(ctx))

@@ -77,14 +77,14 @@ def test_kpi_without_time_axis():
     df, columns = finance_frame(with_date=False)
     k = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]
     assert k["status"] == "ok" and k["value"] > 0
-    assert not {"delta", "delta_pct", "sparkline", "period_labels", "granularity", "last_period_partial"} & set(k)
+    assert not {"delta", "delta_pct", "sparkline", "period_labels", "granularity", "last_period_partial", "last_point_partial"} & set(k)
 
 
 def test_time_fields_present_with_date():
     df, columns = finance_frame(n=200)
     k = by_id(compute_kpis(df, columns, ["finance"]))["total_revenue"]
     assert k["granularity"] == "month" and len(k["sparkline"]) == len(k["period_labels"]) >= 2
-    assert k["last_period_partial"] is True and "delta" in k
+    assert k["last_period_partial"] is True and k["last_point_partial"] is True and "delta" in k
 
 
 def test_group_top_items():

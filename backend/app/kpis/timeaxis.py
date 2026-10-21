@@ -78,7 +78,7 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
     Periods backed by fewer than `MIN_GROUP_ROWS` rows are left out. When the data's last period is only partly
     covered, the change compares the last two COMPLETE periods (`delta_periods` names them); a complete last period
     left out for lack of data is flagged `skipped_last_period` and nothing is compared. None when there is no usable
-    time axis."""
+    time axis. `last_point_partial` is true only when the final returned point is that partial period."""
     times = parse_times(df, time_col)
     granularity = granularity_for(times)
     if granularity is None:
@@ -103,12 +103,14 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
         "granularity": granularity,
         "periods": [{"label": period_label(p, granularity), "value": v} for p, v in rows],
         "delta": None, "delta_pct": None, "delta_periods": None,
-        "last_period_partial": False, "skipped_last_period": False,
+        "last_period_partial": False, "last_point_partial": False, "skipped_last_period": False,
     }
     start, end = last_in_data.start_time.normalize(), last_in_data.end_time.normalize()
     covered = (min(data_end, end) - start).days + 1
     out["last_period_partial"] = covered / ((end - start).days + 1) < PARTIAL_THRESHOLD
     has_last = rows[-1][0] == last_in_data
+    # only true when the partial period is actually among the points returned (it may have been left out as too thin)
+    out["last_point_partial"] = has_last and out["last_period_partial"]
     # a complete last period with nothing to show is a gap worth flagging; an incomplete one is just early data
     out["skipped_last_period"] = not has_last and not out["last_period_partial"]
     if out["skipped_last_period"]:

@@ -51,6 +51,7 @@ def between(start, end):
 def test_partial_last_period_flagged():
     res = period_series(between("2023-01-01", "2024-03-06"), "d", F, RC)  # 6 of 31 days of March
     assert res["granularity"] == "month" and res["last_period_partial"] is True
+    assert res["last_point_partial"] is True  # the partial March is the last point returned
     assert res["periods"][-1] == {"label": "2024-03", "value": 6.0}
     assert res["delta"] == 29.0 - 31.0  # Feb vs Jan: the partial March is not compared
     assert res["delta_periods"] == ["2024-01", "2024-02"]
@@ -58,7 +59,7 @@ def test_partial_last_period_flagged():
 
 def test_complete_last_period_not_partial():
     res = period_series(between("2023-01-01", "2024-02-29"), "d", F, RC)
-    assert res["last_period_partial"] is False
+    assert res["last_period_partial"] is False and res["last_point_partial"] is False
     assert res["delta"] == -2.0 and res["delta_pct"] == pytest.approx(-2 / 31 * 100)  # Feb 29 days vs Jan 31
     assert res["delta_periods"] == ["2024-01", "2024-02"]
 
@@ -107,6 +108,7 @@ def test_periods_with_fewer_than_5_rows_are_omitted():
     df = pd.concat([between("2024-01-01", "2024-03-31"), between("2024-04-01", "2024-04-03")], ignore_index=True)
     res = period_series(df, "d", F, RC)
     assert [p["label"] for p in res["periods"]] == ["2024-01", "2024-02", "2024-03"]
+    assert res["last_period_partial"] is True and res["last_point_partial"] is False  # partial April was omitted
     assert res["skipped_last_period"] is False and res["last_period_partial"] is True  # early data, not a gap
     assert res["delta_periods"] == ["2024-02", "2024-03"]
     sparse = pd.concat([between("2024-01-01", "2024-02-29"), pd.DataFrame(

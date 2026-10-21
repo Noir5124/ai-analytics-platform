@@ -26,7 +26,10 @@ export interface Kpi {
   sparkline?: number[];
   period_labels?: string[];
   granularity?: string;
+  /** The data's real last period is incomplete (it may have been left out of the sparkline). */
   last_period_partial?: boolean;
+  /** The last point of `sparkline` is an incomplete period (drives the dashed segment and badge). */
+  last_point_partial?: boolean;
   skipped_last_period?: boolean;
   target?: number;
   target_status?: "on_track" | "off_track";

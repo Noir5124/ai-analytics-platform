@@ -159,7 +159,7 @@ export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; da
       </div>
       <div className="flex min-h-[1.5rem] flex-wrap items-center gap-2">
         <Delta kpi={kpi} />
-        {kpi.last_period_partial && (
+        {kpi.last_point_partial && (
           <span title="The latest period is incomplete, so it is left out of the change shown and drawn dashed in the trend." className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
             partial period
           </span>
@@ -173,7 +173,7 @@ export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; da
             unit={kpi.unit}
             colour={trendColour(kpi)}
             size={variant === "compact" ? "compact" : hero ? "hero" : "standard"}
-            partialLast={kpi.last_period_partial === true}
+            partialLast={kpi.last_point_partial === true}
             label={`Trend over the last ${spark.length} ${kpi.granularity ?? "period"}s`}
           />
         </div>

@@ -28,4 +28,5 @@ def correlations_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
         if scatter:
             charts.append(scatter)
             pairs.append({"x": x, "y": y, "r": matrix[i][j], "n": scatter["annotations"][0]["n"]})
-    return StageResult(payload=clean({"charts": [c for c in charts if c], "summary": {"pairs": pairs}}), warnings=cleaning_warnings(ctx))
+    payload = clean({"charts": [c for c in charts if c], "summary": {"pairs": pairs}})
+    return StageResult(payload=payload, warnings=cleaning_warnings(ctx))
