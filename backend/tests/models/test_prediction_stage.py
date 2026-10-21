@@ -147,8 +147,8 @@ def test_case_variant_duplicates_and_few_missing_targets_align_by_index():
     assert p["rows_dropped_imputed"] == len(survivors) and p["rows_used"] == len(df) - len(survivors)
 
 
-def test_pipeline_registers_prediction_last():
-    assert [(s[0], s[3]) for s in stages.PIPELINE][-1] == ("prediction", "prediction")
+def test_pipeline_registers_prediction_then_forecast_last():
+    assert [(s[0], s[3]) for s in stages.PIPELINE][-2:] == [("prediction", "prediction"), ("forecast", "forecast")]
 
 
 def _make_run(db, ds_id, target):

@@ -88,7 +88,7 @@ def test_whatif_needs_prediction_or_kpis(client, setup):
 
 def test_features_unavailable_without_patch(client, tmp_data_dir):
     h, ds = make_dataset(client)
-    r = client.post("/api/runs", json={"dataset_id": ds, "features": ["forecast"]}, headers=h)
+    r = client.post("/api/runs", json={"dataset_id": ds, "features": ["whatif"]}, headers=h)
     assert r.status_code == 400 and r.json()["code"] == "feature_unavailable"
 
 

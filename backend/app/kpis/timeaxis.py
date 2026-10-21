@@ -72,8 +72,9 @@ def period_label(period: pd.Period, granularity: str) -> str:
     return f"{period.year}-Q{period.quarter}"
 
 
-def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_columns: dict[str, str]) -> dict | None:
-    """Formula value per period (last `MAX_PERIODS`) and the change between the last two comparable periods.
+def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_columns: dict[str, str],
+                  max_periods: int | None = MAX_PERIODS) -> dict | None:
+    """Formula value per period (last `max_periods`, default `MAX_PERIODS`; None keeps them all) and the change between the last two comparable periods.
 
     Periods backed by fewer than `MIN_GROUP_ROWS` rows are left out. When the data's last period is only partly
     covered, the change compares the last two COMPLETE periods (`delta_periods` names them); a complete last period
@@ -89,7 +90,7 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
     data_end = times[valid].max().normalize()
     rows = []
     last_in_data = periods.max()
-    for period in sorted(periods.unique())[-MAX_PERIODS:]:
+    for period in sorted(periods.unique())[-max_periods if max_periods else None:]:
         subset = dated.loc[(periods == period).to_numpy()]
         try:
             if matched_rows(formula, subset, role_columns) < MIN_GROUP_ROWS:
@@ -102,6 +103,7 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
     out = {
         "granularity": granularity,
         "periods": [{"label": period_label(p, granularity), "value": v} for p, v in rows],
+        "period_keys": [p for p, _ in rows],  # pd.Period per point, for callers that need period arithmetic (not JSON)
         "delta": None, "delta_pct": None, "delta_periods": None,
         "last_period_partial": False, "last_point_partial": False, "skipped_last_period": False,
     }

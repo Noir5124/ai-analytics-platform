@@ -27,7 +27,7 @@ def test_payloads_no_raw_values_except_flagged_scatter():
 
 def test_stages_registered_in_order():
     names = [(s[0], s[3]) for s in stages.PIPELINE]
-    assert names[-7:-1] == [("kpis", "kpis"), ("distributions", "distributions"), ("correlations", "correlations"),
+    assert names[-8:-2] == [("kpis", "kpis"), ("distributions", "distributions"), ("correlations", "correlations"),
                           ("segments", "segments"), ("trends", "trends"), ("top_bottom", "top_bottom")]
 
 

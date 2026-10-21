@@ -16,6 +16,11 @@ def prediction_stage(df, ctx):
     return run(df, ctx)
 
 
+def forecast_stage(df, ctx):
+    from app.models.forecast import forecast_stage as run
+    return run(df, ctx)
+
+
 # Registration order is execution order; quality scores cleaning's output so it must follow it.
 stages.PIPELINE.extend([
     ("cleaning", cleaning_stage, "Cleaning", None),
@@ -27,4 +32,5 @@ stages.PIPELINE.extend([
     ("trends", trends_stage, "Trends", "trends"),
     ("top_bottom", top_bottom_stage, "Top and bottom performers", "top_bottom"),
     ("prediction", prediction_stage, "Prediction", "prediction"),
+    ("forecast", forecast_stage, "Forecast", "forecast"),
 ])

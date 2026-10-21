@@ -21,7 +21,7 @@ def test_feature_ids_and_groups():
     ]
     assert {f["group"] for f in out} == {"quality", "kpis", "descriptive", "predictive"}
     assert [f["id"] for f in out if f["available"]] == [
-        "data_quality", "kpis", "distributions", "correlations", "segments", "trends", "top_bottom", "prediction",
+        "data_quality", "kpis", "distributions", "correlations", "segments", "trends", "top_bottom", "prediction", "forecast",
     ]
 
 
