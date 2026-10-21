@@ -13,7 +13,7 @@ def test_histogram_and_box_per_numeric_column():
     assert "dist_order_id_hist" not in charts and "dist_region_hist" not in charts
     s = p["summary"]["revenue"]
     assert set(s) == {"mean", "median", "std", "min", "max", "skew"}
-    assert s["mean"] == float(f"{df['revenue'].mean():.6g}")
+    assert s["mean"] == float(f"{df['revenue'].mean():.10g}")
 
 
 def test_skips_cleaning_columns_excluded_and_constants():

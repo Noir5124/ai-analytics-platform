@@ -54,3 +54,27 @@ def test_period_without_values_is_omitted_not_zero():
                        "revenue": [1.0, None, 3.0, 4.0]})
     p = run(trends_stage, df, {"day": col("datetime", "date"), "revenue": col("numeric", "revenue")})
     assert [d["x"] for d in by_id(p)["trend_revenue"]["data"]] == ["2024-01", "2024-06"]
+
+
+def test_truncated_to_last_60_periods_reports_chart_start():
+    cols = {"day": col("datetime", "date"), "revenue": col("numeric", "revenue")}
+    long = pd.DataFrame({"day": pd.date_range("2000-01-01", "2024-12-31", freq="7D")})
+    long["revenue"] = range(len(long))
+    q = run(trends_stage, long, cols)
+    chart = by_id(q)["trend_revenue"]
+    assert q["summary"]["granularity"] == "quarter"
+    assert q["summary"]["truncated"] is True and q["summary"]["total_periods"] == 100
+    assert len(chart["data"]) == 60 and q["summary"]["first_period"] == chart["data"][0]["x"]
+    assert q["summary"]["first_period_partial"] is False
+    short = run(trends_stage, long[long["day"] >= "2015-01-01"], cols)
+    assert short["summary"]["truncated"] is False and short["summary"]["total_periods"] == 40
+
+
+def test_partial_first_period_flagged():
+    df, columns = sales_frame()
+    df = df[df["day"] >= "2024-01-28"]
+    p = run(trends_stage, df, columns)
+    assert p["summary"]["first_period_partial"] is True
+    assert by_id(p)["trend_revenue"]["annotations"][0]["type"] == "partial_first_period"
+    full, cols = sales_frame()
+    assert run(trends_stage, full, cols)["summary"]["first_period_partial"] is False

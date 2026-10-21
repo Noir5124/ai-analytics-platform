@@ -29,9 +29,11 @@ def chart_for_time_series(id: str, title: str, labels: list[str], series: list[t
 def _bars(labels, values, weights, agg):
     order = sorted(range(len(labels)), key=lambda i: -values[i])
     rows = [(str(labels[i]), values[i], None if weights is None else weights[i]) for i in order]
-    if len(rows) <= MAX_BARS:
-        return [{"label": lab, "value": v} for lab, v, _ in rows]
-    top, rest = rows[:TOP_N], rows[TOP_N:]
+    folded = [r for r in rows if r[0] == "Other"]  # a caller's own "Other" always sits last and joins any overflow
+    rows = [r for r in rows if r[0] != "Other"]
+    if len(rows) + len(folded) <= MAX_BARS:
+        return [{"label": lab, "value": v} for lab, v, _ in rows + folded]
+    top, rest = rows[:TOP_N], rows[TOP_N:] + folded
     if agg == "mean" and weights is not None and sum(w for *_, w in rest) > 0:
         other = sum(v * w for _, v, w in rest) / sum(w for *_, w in rest)  # count-weighted, so it is the true mean
     else:

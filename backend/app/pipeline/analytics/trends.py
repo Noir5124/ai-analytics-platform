@@ -2,7 +2,7 @@ import pandas as pd
 
 from app.charts.recommend import chart_for_time_series
 from app.charts.spec import clean
-from app.kpis.timeaxis import _FREQ, PARTIAL_THRESHOLD, _label, _times, coverage_fraction, resolve_time_axis
+from app.kpis.timeaxis import FREQ, PARTIAL_THRESHOLD, period_label, parse_times, coverage_fraction, resolve_time_axis
 from app.pipeline.analytics.common import aggregation, aggregation_phrase, numeric_columns, primary_measure, unit_for
 from app.pipeline.stages import StageContext, StageResult
 
@@ -35,32 +35,38 @@ def trends_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     if time_col is None:
         return StageResult(payload={"charts": [], "summary": {"time_column": None, "granularity": None,
                                                               "reason": "no usable date column"}})
-    times = _times(df, time_col)
+    times = parse_times(df, time_col)
     valid = times.notna().to_numpy()
     dated, times = df.loc[valid], times[valid]
-    periods = times.dt.to_period(_FREQ[gran])
+    periods = times.dt.to_period(FREQ[gran])
     numeric = numeric_columns(df, ctx.columns)
     primary = primary_measure(df, ctx.columns, numeric)
     measures = ([primary] if primary else []) + [c for c in numeric if c != primary]
-    last, first = periods.max(), periods.min()
-    partial = coverage_fraction(last, times.min(), times.max()) < PARTIAL_THRESHOLD
-    notes = [{"type": "partial_last_period", "label": _label(last, gran)}] if partial else None
+    shown = sorted(periods.unique())[-MAX_PERIODS:]  # the chart axis: the last MAX_PERIODS calendar periods
+    total = periods.nunique()
+    last, first = shown[-1], shown[0]
+    start, end = times.min(), times.max()
+    last_partial = coverage_fraction(last, start, end) < PARTIAL_THRESHOLD
+    first_partial = coverage_fraction(first, start, end) < PARTIAL_THRESHOLD
+    notes = ([{"type": "partial_first_period", "label": period_label(first, gran)}] if first_partial else []) +             ([{"type": "partial_last_period", "label": period_label(last, gran)}] if last_partial else [])
     charts, seasonality = [], None
     for name in measures[:MAX_MEASURES]:
         info, how = ctx.columns[name], aggregation(ctx.columns[name])
         grouped = dated[name].groupby(periods)
-        agg = grouped.agg(how)[grouped.count() > 0].dropna().sort_index().iloc[-MAX_PERIODS:]
+        agg = grouped.agg(how)[grouped.count() > 0].dropna().sort_index()
+        agg = agg[agg.index.isin(shown)]
         if agg.empty:
             continue
-        labels = [_label(p, gran) for p in agg.index]
-        in_chart = notes if notes and labels[-1] == notes[0]["label"] else None
+        labels = [period_label(p, gran) for p in agg.index]
+        in_chart = [n for n in notes if n["label"] in labels] or None
         charts.append(chart_for_time_series(
             f"trend_{name}", f"{name} over time", labels, [(name, name, [float(v) for v in agg])],
             subtitle=f"{aggregation_phrase(name, info)} per {gran}", unit=unit_for(info), annotations=in_chart))
         if name == primary:
             seasonality = _seasonality(dated[name], times, how, name)
-    summary = {"time_column": time_col, "granularity": gran, "last_period_partial": partial,
-               "first_period": _label(first, gran), "last_period": _label(last, gran)}
+    summary = {"time_column": time_col, "granularity": gran, "first_period": period_label(first, gran),
+               "last_period": period_label(last, gran), "first_period_partial": first_partial,
+               "last_period_partial": last_partial, "total_periods": total, "truncated": total > len(shown)}
     if seasonality:
         summary["seasonality"] = seasonality
     return StageResult(payload=clean({"charts": charts, "summary": summary}))

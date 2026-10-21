@@ -9,8 +9,8 @@ from app.charts.spec import make_spec
 
 
 def test_spec_rounds_and_rejects_non_finite():
-    s = make_spec("a", "bar", "t", series=[], data=[{"v": 1.23456789}], unit="count")
-    assert s["data"][0]["v"] == 1.23457
+    s = make_spec("a", "bar", "t", series=[], data=[{"v": 1.23456789012}], unit="count")
+    assert s["data"][0]["v"] == 1.23456789
     with pytest.raises(ValueError):
         make_spec("a", "bar", "t", series=[], data=[{"v": float("nan")}])
     with pytest.raises(ValueError):
@@ -38,6 +38,16 @@ def test_category_metric_over_12_top10_plus_other():
                                         agg="mean", weights=[1.0, 3.0, 1.0] + [1.0] * 10)
     # the three groups folded into Other are 0, 1, 2 with weights 1, 3, 1
     assert mean["data"][-1] == {"label": "Other", "value": pytest.approx(1.0)}
+
+
+def test_callers_other_row_merges_into_overflow_other():
+    labels = [f"k{i}" for i in range(12)] + ["Other"]
+    spec = rc.chart_for_category_metric("c", "C", labels, [float(i) for i in range(12)] + [100.0])
+    names = [d["label"] for d in spec["data"]]
+    assert names.count("Other") == 1 and len(names) == 11
+    assert spec["data"][-1]["value"] == 100 + 0 + 1
+    small = rc.chart_for_category_metric("c", "C", ["a", "Other", "b"], [1.0, 9.0, 2.0])
+    assert [d["label"] for d in small["data"]] == ["b", "a", "Other"]  # Other stays last
 
 
 def test_part_to_whole_donut_up_to_6_else_hbar():

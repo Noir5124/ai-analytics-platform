@@ -1,9 +1,13 @@
 """Shared column selection and aggregation rules for the descriptive analytics stages."""
 import pandas as pd
 
-from app.niches.roles import ROLES
+from app.niches.roles import ADDITIVE_ROLES, ROLES
 
 MAX_DIMENSIONS = 6
+MAX_DISTINCT = 200  # beyond this a column is near-identifying, not a grouping
+MAX_DISTINCT_SHARE = 0.5
+MIN_GROUP_ROWS = 5  # smaller groups could point at individual rows
+_CURRENCY_ROLES = frozenset({"revenue", "price", "cost", "profit", "balance", "salary"})
 PREFERRED_CARDINALITY = (2, 50)
 _CLEANING_PREFIXES = ("is_outlier_",)
 _CLEANING_SUFFIXES = ("_was_missing",)
@@ -43,7 +47,8 @@ def numeric_columns(df: pd.DataFrame, columns: dict) -> list[str]:
 
 
 def dimension_columns(df: pd.DataFrame, columns: dict, limit: int = MAX_DIMENSIONS) -> list[str]:
-    """Categorical columns to group by: cardinality 2-50 first (in column order), then the rest."""
+    """Categorical columns to group by: cardinality 2-50 first (in column order), then up to 200.
+    Near-unique columns (over 200 distinct, or over half the rows) are never used."""
     lo, hi = PREFERRED_CARDINALITY
     found = []
     for name in df.columns:
@@ -51,7 +56,7 @@ def dimension_columns(df: pd.DataFrame, columns: dict, limit: int = MAX_DIMENSIO
         if info is None or info.get("type") != "categorical":
             continue
         card = df[name].nunique(dropna=False)
-        if card < 2:
+        if card < 2 or card > MAX_DISTINCT or card > MAX_DISTINCT_SHARE * len(df):
             continue
         found.append((not lo <= card <= hi, len(found), name))
     return [name for *_, name in sorted(found)][:limit]
@@ -69,8 +74,8 @@ def primary_measure(df: pd.DataFrame, columns: dict, numeric: list[str] | None =
 
 
 def aggregation(info: dict) -> str:
-    """sum for money and quantity roles, mean for everything else (unmapped measures included)."""
-    return "sum" if role_group(info) in ("money", "quantity") else "mean"
+    """sum for additive roles (ADDITIVE_ROLES), mean for everything else (unmapped measures included)."""
+    return "sum" if info.get("role") in ADDITIVE_ROLES else "mean"
 
 
 def aggregation_phrase(name: str, info: dict) -> str:
@@ -84,4 +89,4 @@ def category_labels(series: pd.Series) -> pd.Series:
 
 
 def unit_for(info: dict) -> str | None:
-    return "currency" if role_group(info) == "money" else None
+    return "currency" if info.get("role") in _CURRENCY_ROLES else None

@@ -8,7 +8,7 @@ TIME_ROLE_ORDER = (
 )
 MAX_PERIODS = 12
 PARTIAL_THRESHOLD = 0.8
-_FREQ = {"week": "W-SUN", "month": "M", "quarter": "Q"}
+FREQ = {"week": "W-SUN", "month": "M", "quarter": "Q"}
 
 
 def pick_time_column(columns: dict) -> str | None:
@@ -20,7 +20,7 @@ def pick_time_column(columns: dict) -> str | None:
     return next((by_role[r] for r in TIME_ROLE_ORDER if r in by_role), None)
 
 
-def _times(df: pd.DataFrame, time_col: str) -> pd.Series:
+def parse_times(df: pd.DataFrame, time_col: str) -> pd.Series:
     t = df[time_col]
     if not pd.api.types.is_datetime64_any_dtype(t):
         t = pd.to_datetime(t, errors="coerce")
@@ -43,11 +43,11 @@ def resolve_time_axis(df: pd.DataFrame, columns: dict) -> tuple[str | None, str 
     col = pick_time_column(present)
     if col is None:
         return None, None
-    gran = granularity_for(_times(df, col))
+    gran = granularity_for(parse_times(df, col))
     return (col, gran) if gran else (None, None)
 
 
-def _label(period: pd.Period, granularity: str) -> str:
+def period_label(period: pd.Period, granularity: str) -> str:
     if granularity == "week":
         return period.start_time.strftime("%Y-%m-%d")
     if granularity == "month":
@@ -58,13 +58,13 @@ def _label(period: pd.Period, granularity: str) -> str:
 def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_columns: dict[str, str]) -> dict | None:
     """Formula value per period (last `MAX_PERIODS`), the delta of the last period vs the one before it, and
     whether the last period is only partly covered by the data. None when there is no usable time axis."""
-    times = _times(df, time_col)
+    times = parse_times(df, time_col)
     granularity = granularity_for(times)
     if granularity is None:
         return None
     valid = times.notna().to_numpy()
     dated = df.loc[valid]
-    periods = times[valid].dt.to_period(_FREQ[granularity])
+    periods = times[valid].dt.to_period(FREQ[granularity])
     data_end = times[valid].max().normalize()
     rows = []
     last_in_data = periods.max()
@@ -78,7 +78,7 @@ def period_series(df: pd.DataFrame, time_col: str, formula: Formula, role_column
         return None
     out = {
         "granularity": granularity,
-        "periods": [{"label": _label(p, granularity), "value": v} for p, v in rows],
+        "periods": [{"label": period_label(p, granularity), "value": v} for p, v in rows],
         "delta": None, "delta_pct": None, "last_period_partial": False, "skipped_last_period": False,
     }
     last_period, last_value = rows[-1]

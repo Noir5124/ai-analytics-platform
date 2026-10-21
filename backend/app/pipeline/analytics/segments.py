@@ -3,7 +3,8 @@ import pandas as pd
 from app.charts.recommend import chart_for_category_metric, chart_for_part_to_whole
 from app.charts.spec import clean
 from app.pipeline.analytics.common import (
-    aggregation, aggregation_phrase, category_labels, dimension_columns, numeric_columns, primary_measure, unit_for,
+    MIN_GROUP_ROWS, aggregation, aggregation_phrase, category_labels, dimension_columns, numeric_columns,
+    primary_measure, unit_for,
 )
 from app.pipeline.stages import StageContext, StageResult
 
@@ -15,6 +16,18 @@ def group_metric(df: pd.DataFrame, dimension: str, measure: str, how: str) -> pd
     return out[(out["n"] > 0) & out["value"].notna()]
 
 
+def fold_small_groups(grouped: pd.DataFrame, how: str) -> pd.DataFrame:
+    """Groups under MIN_GROUP_ROWS rows are merged into one "Other" row (dropped if that is still too small)."""
+    small = grouped["n"] < MIN_GROUP_ROWS
+    if not small.any():
+        return grouped
+    kept, rest = grouped[~small], grouped[small]
+    if rest["n"].sum() >= MIN_GROUP_ROWS:
+        value = rest["value"].sum() if how == "sum" else (rest["value"] * rest["n"]).sum() / rest["n"].sum()
+        kept = pd.concat([kept, pd.DataFrame({"value": [value], "n": [rest["n"].sum()]}, index=["Other"])])
+    return kept
+
+
 def segments_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     numeric = numeric_columns(df, ctx.columns)
     measure = primary_measure(df, ctx.columns, numeric)
@@ -24,7 +37,7 @@ def segments_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     how, unit = aggregation(info), unit_for(info)
     charts = []
     for dim in dimension_columns(df, ctx.columns):
-        grouped = group_metric(df, dim, measure, how)
+        grouped = fold_small_groups(group_metric(df, dim, measure, how), how)
         if grouped.empty:
             continue
         labels, values = list(grouped.index), [float(v) for v in grouped["value"]]

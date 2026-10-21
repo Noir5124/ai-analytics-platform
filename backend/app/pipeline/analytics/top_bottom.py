@@ -3,7 +3,7 @@ import pandas as pd
 from app.charts.recommend import chart_for_ranking
 from app.charts.spec import clean
 from app.pipeline.analytics.common import (
-    aggregation, aggregation_phrase, dimension_columns, numeric_columns, primary_measure, unit_for,
+    MIN_GROUP_ROWS, aggregation, aggregation_phrase, dimension_columns, numeric_columns, primary_measure, unit_for,
 )
 from app.pipeline.analytics.segments import group_metric
 from app.pipeline.stages import StageContext, StageResult
@@ -20,7 +20,8 @@ def top_bottom_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     how, unit = aggregation(info), unit_for(info)
     charts = []
     for dim in dimension_columns(df, ctx.columns, MAX_DIMENSIONS):
-        values = group_metric(df, dim, measure, how)["value"].sort_values(ascending=False, kind="stable")
+        grouped = group_metric(df, dim, measure, how)
+        values = grouped.loc[grouped["n"] >= MIN_GROUP_ROWS, "value"].sort_values(ascending=False, kind="stable")
         k = min(LIMIT, len(values) // 2)  # top and bottom never share a category
         if k < 1:
             continue

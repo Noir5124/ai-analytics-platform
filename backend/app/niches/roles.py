@@ -56,3 +56,10 @@ def _roles() -> dict[str, RoleSpec]:
 
 
 ROLES: dict[str, RoleSpec] = _roles()
+
+
+# Roles whose values add up meaningfully across rows (everything else is averaged when aggregated).
+ADDITIVE_ROLES: frozenset[str] = frozenset({
+    "revenue", "cost", "profit", "quantity", "weight", "distance", "stops", "emissions", "salary", "overtime",
+    "backorder_qty", "impressions", "clicks", "conversions", "leads",
+})

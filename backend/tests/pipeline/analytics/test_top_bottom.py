@@ -40,3 +40,13 @@ def test_single_category_skipped_and_cap_4():
         df[f"d{i}"] = rng.choice(list("abcdef"), 200)
         columns[f"d{i}"] = col("categorical")
     assert len(run(top_bottom_stage, df, columns)["charts"]) == 8
+
+
+def test_small_groups_never_ranked():
+    rng = np.random.default_rng(0)
+    cats = [f"big{i}" for i in range(6) for _ in range(20)] + ["tiny"] * 4
+    df = pd.DataFrame({"city": cats, "revenue": rng.uniform(1, 100, len(cats))})
+    df.loc[df.city == "tiny", "revenue"] = 1e6  # would be the top city if it were ranked
+    charts = by_id(run(top_bottom_stage, df, {"city": col("categorical"), "revenue": col("numeric", "revenue")}))
+    shown = {d["label"] for c in charts.values() for d in c["data"]}
+    assert "tiny" not in shown and len(charts["top_city_revenue"]["data"]) == 3  # k from the 6 remaining groups

@@ -1,4 +1,4 @@
-"""ChartSpec: the JSON-safe description of one chart. Numbers are rounded to 6 significant digits and must be finite."""
+"""ChartSpec: the JSON-safe description of one chart. Numbers are rounded to 10 significant digits and must be finite."""
 import math
 from typing import Any, TypedDict
 
@@ -23,7 +23,7 @@ class ChartSpec(TypedDict, total=False):
 
 
 def clean(value: Any) -> Any:
-    """Plain-Python copy of `value` with floats rounded to 6 significant digits. NaN/inf raise ValueError."""
+    """Plain-Python copy of `value` with floats rounded to 10 significant digits. NaN/inf raise ValueError."""
     if isinstance(value, dict):
         return {str(k): clean(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
@@ -35,7 +35,7 @@ def clean(value: Any) -> Any:
     if isinstance(value, (float, np.floating)):
         if not math.isfinite(value):
             raise ValueError("chart values must be finite")
-        return float(f"{float(value):.6g}")
+        return float(f"{float(value):.10g}")
     return value
 
 
