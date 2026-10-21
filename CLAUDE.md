@@ -6,13 +6,14 @@ predictions, a what-if simulator, and a decision-support chatbot — all grounde
 
 ## Status
 
-Done and merged to `master`: Phase 1 (auth, upload, profiling, app shell), Phase 1b (multi-niche, ~90 roles,
-column usage), Phase 2 (feature checklist, run queue/executor, cleaning, data quality, results UI with
-Overview / Data Quality / Cleaning Report), Supply Chain niche.
-**Next: Phase 3** — branch `phase3-kpis-analytics`, plan
-`docs/superpowers/plans/2026-10-21-phase3-kpis-analytics-dashboards.md` (written, not started). Execute it with
-superpowers:subagent-driven-development (user chose subagent-driven; keep usage lean: sonnet implementers/reviewers,
-haiku for small re-reviews, opus only for the final whole-branch review; pair small tasks).
+Done: Phase 1 (auth, upload, profiling, app shell), Phase 1b (multi-niche, ~100 roles, column usage),
+Phase 2 (feature checklist, run queue/executor, cleaning, data quality, results UI), Supply Chain niche, and
+Phase 3 (safe KPI formula language, 6–10 KPIs per niche, time axis with partial-period handling, chart engine,
+5 descriptive analytics stages, KPIs + Analytics tabs, KPI cards with colour-by-meaning, varied breakdown charts,
+computed insight lines). Phase 3 lives on branch `phase3-kpis-analytics` until the user approves the merge.
+**Next: Phase 4** — predictive analytics (supervised models + forecasting) and what-if simulator (spec §6.6–§6.7);
+needs a plan (superpowers:writing-plans), then subagent-driven execution (keep usage lean: sonnet implementers/
+reviewers, haiku for small re-reviews, opus only for the final whole-branch review; pair small tasks).
 Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth, incl. §12 amendment).
 Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders; use niches Supply Chain + Sales/Retail).
 
@@ -57,11 +58,21 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   stored per run.
 - **Quality:** dimensions with nothing to measure are omitted (never a default 100); cleaning failed → after/delta
   null; UI shows "Not enough data" instead of numbers.
-- **KPIs (Phase 3):** multi role with >1 holder → "unavailable: ambiguous"; time axis = `date` role else first
-  specific date role; incomplete last period flagged, not compared silently.
+- **KPIs:** formulas parsed by an AST whitelist (no eval); missing role → unavailable with reason; multi role with >1
+  holder → "unavailable: ambiguous"; aggregates over no data → unavailable (never 0; a pure count may be 0); no KPI
+  targets invented; units `none` when the role doesn't fix the unit. Time axis = `date` role else first of ship/
+  pickup/delivery/admission/discharge date (not hire/due date); dates outside 1900..today+1 ignored and counted;
+  week ≤90d, month ≤3y, else quarter; deltas compare the last two complete periods (named, e.g. "Sep vs Aug");
+  percent deltas in points; partial last point dashed. Imputed values disclosed per KPI ("up to N").
+- **Analytics/charts:** sum only ADDITIVE_ROLES (revenue, cost, profit, quantity, weight, distance, …), else mean;
+  privacy floor: dimensions >200 distinct or >50% unique skipped, groups <5 rows folded/omitted; payloads are
+  aggregates only (scatter ≤500 sampled points flagged `contains_points`, to be stripped from LLM tools).
 - **AI role suggestions** deferred to Phase 5 (LLM proposes from names+types only, user confirms).
 - **UI:** Overview = score card (before→after, dimension bars) + icon tiles + "What cleaning did" + "Top issues";
-  Data Quality chart = dumbbell before→after on a zoomed axis. User reviews visual changes via screenshots.
+  Data Quality chart = dumbbell before→after on a zoomed axis. KPI cards: hero row of 3, colour by meaning
+  (improving green / worsening red), category accent palette (cat-* tokens), area trend with min/max markers;
+  breakdowns: donut (additive ≤6 groups), lollipop (averages/rates), gradient ranked bars (additive >6); every chart
+  card has a deterministic one-line insight. User reviews visual changes via screenshots.
 
 ## Backend layout (planned)
 

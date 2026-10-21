@@ -45,10 +45,21 @@ If the bundled Chromium cannot launch, run the E2E with an installed Chrome: `PW
 React + TypeScript (Vite, Tailwind) frontend, FastAPI + pandas backend, PostgreSQL (JSONB results),
 all via Docker Compose. Vite proxies `/api` to the backend. See the spec and `CLAUDE.md` for details.
 
-## Phase 1 features
+## Features
 
-- Register / login / logout (argon2, JWT access token in memory, httpOnly refresh cookie)
-- CSV/Excel upload with validation (extension, magic bytes, size) and encrypted storage
-- Column profiling with role detection, capability flags, and manual role review
-- Dataset list and delete, settings/privacy page
-- Collapsible sidebar app shell
+- **Accounts & security:** register / login / logout (argon2, in-memory JWT, rotating httpOnly refresh cookie,
+  lockout, rate limits, audit log); per-user data isolation; encrypted file storage; delete data / account.
+- **Upload & profiling:** CSV/Excel with validation (extension, magic bytes, size, decompression limits);
+  1–3 niches per dataset (Sales/Retail, Delivery Logistics, Supply Chain/Inventory, HR, Finance, Marketing,
+  Healthcare Ops, Other); ~100 business roles with confidence; every column gets a usage
+  (KPI role / measure / dimension / flag / time / excluded); manual role review.
+- **Analysis runs:** capability-aware feature checklist; background run queue with live progress; recent runs in
+  the sidebar.
+- **Cleaning & data quality:** logged cleaning actions (types, spellings, duplicates, missing values, outlier flags);
+  quality scored before/after on completeness, uniqueness, validity, consistency, timeliness.
+- **KPIs:** 6–10 evidence-backed KPIs per niche from a safe formula language; period-over-period change on complete
+  periods; "not available" with a reason instead of guesses; formula, columns and row counts shown per KPI.
+- **Analytics & dashboards:** distributions, correlations, segments, trends, top/bottom — chart type chosen from
+  the data shape; computed one-line insights; PNG/CSV export.
+
+Manual test data: `test-data/supply_chain_orders.csv` (use niches Supply Chain / Inventory + Sales / Retail).
