@@ -1,0 +1,172 @@
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+from sklearn.datasets import load_breast_cancer, load_diabetes
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.model_selection import KFold, cross_validate
+from sklearn.pipeline import Pipeline
+
+from app.models import train
+from app.models.train import _candidates, _diagnose, _preprocessor, fit_label, train_and_select
+
+
+def row(name, mean, std, train_score):
+    return {"model": name, "metrics": {"r2": {"mean": mean, "std": std}}, "train_score": train_score}
+
+
+def test_regularised_boosting_overfits_less_than_default():
+    rng = np.random.default_rng(3)
+    X = pd.DataFrame({"a": rng.normal(size=300), "b": rng.normal(size=300), "c": rng.normal(size=300)})
+    y = pd.Series(X["a"] + rng.normal(scale=2.0, size=300))
+    cv = KFold(5, shuffle=True, random_state=42)
+
+    def gap(model):
+        pipe = Pipeline([("prep", _preprocessor(X, False, True)), ("model", model)])
+        s = cross_validate(pipe, X, y, cv=cv, scoring="r2", return_train_score=True)
+        return s["train_score"].mean() - s["test_score"].mean()
+
+    default_gap = gap(HistGradientBoostingRegressor(random_state=42))
+    tuned = _candidates("regression", X)["gradient_boosting"].named_steps["model"]
+    assert default_gap > 0.25
+    assert gap(tuned) < default_gap
+
+
+def test_imbalanced_binary_gets_class_weights_and_beats_baseline():
+    rng = np.random.default_rng(0)
+    n = 1000
+    a = rng.normal(size=n)
+    y = pd.Series(np.where(a > 1.645, "late", "on_time"))  # about 5% late, perfectly separable on `a`
+    X = pd.DataFrame({"a": a, "b": rng.normal(size=n)})
+    res, _ = train_and_select(X, y, "classification")
+    assert res["imbalanced"] is True and 0.03 < res["minority_share"] < 0.07
+    models = _candidates("classification", X, imbalanced=True)
+    assert models["linear"].named_steps["model"].class_weight == "balanced"
+    assert models["gradient_boosting"].named_steps["model"].class_weight == "balanced"
+    assert models["random_forest"].named_steps["model"].class_weight == "balanced_subsample"
+    best = next(r for r in res["leaderboard"] if r["model"] == res["best_model"])
+    base = next(r for r in res["leaderboard"] if r["model"] == "baseline")
+    assert best["metrics"]["f1_macro"]["mean"] > base["metrics"]["f1_macro"]["mean"] + 0.2
+    assert "balanced_accuracy" in best["metrics"] and "accuracy" in best["metrics"] and "roc_auc" in best["metrics"]
+    assert res["primary_metric"] == "f1_macro"
+
+
+def test_balanced_classes_are_not_weighted():
+    X = pd.DataFrame({"a": np.random.default_rng(1).normal(size=400)})
+    y = pd.Series(np.where(X["a"] > 0, "x", "y"))
+    res, _ = train_and_select(X, y, "classification")
+    assert res["imbalanced"] is False and res["minority_share"] > 0.4
+
+
+def test_many_balanced_classes_are_not_called_imbalanced():
+    rng = np.random.default_rng(2)
+    X = pd.DataFrame({"a": rng.normal(size=800)})
+    y = pd.Series(pd.qcut(X["a"], 4, labels=["q1", "q2", "q3", "q4"]).astype(str))
+    res, _ = train_and_select(X, y, "classification")
+    assert res["imbalanced"] is False
+
+
+def test_skewed_target_uses_log_transform_and_lowers_error():
+    rng = np.random.default_rng(4)
+    n = 800
+    X = pd.DataFrame({"a": rng.normal(size=n), "b": rng.normal(size=n)})
+    y = pd.Series(np.exp(1.2 * X["a"] + rng.normal(scale=0.5, size=n)))
+    res, pipe = train_and_select(X, y, "regression")
+    assert res["target_transform"] == "log1p" and res["skewed_target"] is True
+    assert (pipe.predict(X.iloc[:50]) >= 0).all()  # back on the original scale
+    cv = KFold(5, shuffle=True, random_state=42)
+
+    def mae(log_target):
+        pipe = _candidates("regression", X, log_target=log_target)["random_forest"]
+        return -cross_validate(pipe, X, y, cv=cv, scoring="neg_mean_absolute_error")["test_score"].mean()
+
+    assert mae(True) < mae(False)
+    best = next(r for r in res["leaderboard"] if r["model"] == res["best_model"])
+    base = next(r for r in res["leaderboard"] if r["model"] == "baseline")
+    assert res["mae_improvement_vs_baseline"] == pytest.approx(1 - best["metrics"]["mae"]["mean"] / base["metrics"]["mae"]["mean"])
+    assert 0 < res["mae_improvement_vs_baseline"] < 1
+    assert all(r["gap_reliable"] is False for r in res["leaderboard"] if r["model"] != "baseline")
+    assert res["fit_summary"]["gap_reliable"] is False
+    json.dumps(res, allow_nan=False)
+
+
+def test_negative_skewed_target_is_not_log_transformed():
+    rng = np.random.default_rng(6)
+    X = pd.DataFrame({"a": rng.normal(size=500)})
+    y = pd.Series(np.exp(X["a"]) - 2 + rng.normal(scale=0.1, size=500))  # skewed but has negatives
+    res, _ = train_and_select(X, y, "regression")
+    assert res["skewed_target"] is True and res["target_transform"] is None
+
+
+def test_symmetric_target_has_no_transform():
+    X = pd.DataFrame({"a": np.random.default_rng(7).normal(size=300)})
+    res, _ = train_and_select(X, X["a"] * 2 + 10, "regression")
+    assert res["skewed_target"] is False and res["target_transform"] is None
+    assert res["fit_summary"]["gap_reliable"] is True
+
+
+def test_fit_label_thresholds():
+    assert fit_label(0.52, 0.0, 0.05) == ("good", True)
+    assert fit_label(0.52, 0.0, 0.10) == ("good", True)
+    assert fit_label(0.52, 0.0, 0.11) == ("overfitting", True)
+    assert fit_label(0.52, 0.0, 0.25) == ("overfitting", True)
+    assert fit_label(0.52, 0.0, 0.26) == ("overfitting_severe", True)
+    assert fit_label(0.04, 0.0, 0.9) == ("no_signal", True)  # memorising noise is still "no signal"
+    assert fit_label(0.05, 0.0, 0.0) == ("good", True)
+    assert fit_label(0.52, 0.0, 0.9, skewed=True) == ("good", False)
+    assert fit_label(0.02, 0.0, 0.9, skewed=True) == ("no_signal", False)
+
+
+def test_diagnose_adds_train_gap_fit_and_unstable():
+    board = [row("baseline", 0.0, 0.0, 0.0), row("linear", 0.5, 0.2, 0.55), row("gradient_boosting", 0.4, 0.05, 0.9)]
+    _diagnose(board, "r2", skewed=False)
+    by = {r["model"]: r for r in board}
+    assert by["baseline"]["fit"] is None
+    assert by["linear"]["unstable"] is True and by["linear"]["fit"] == "good" and "train_score" not in by["linear"]
+    assert by["linear"]["gap"] == pytest.approx(0.05) and by["linear"]["train"] == 0.55
+    assert by["gradient_boosting"]["unstable"] is False and by["gradient_boosting"]["fit"] == "overfitting_severe"
+
+
+def test_leaderboard_rows_carry_diagnostics():
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(size=400), "b": rng.normal(size=400)})
+    res, _ = train_and_select(X, X["a"] * 2 + rng.normal(size=400), "regression")
+    for r in res["leaderboard"]:
+        assert {"train", "gap", "fit", "unstable", "gap_reliable"} <= r.keys()
+    assert res["fit_summary"]["fit"] == next(r for r in res["leaderboard"] if r["model"] == res["best_model"])["fit"]
+
+
+def test_learning_curve_shape_and_rule():
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(size=500), "b": rng.normal(size=500)})
+    res, _ = train_and_select(X, X["a"] * 2 + rng.normal(size=500), "regression")
+    lc = res["learning_curve"]
+    assert res["learning_curve_skipped"] is None
+    assert len(lc["sizes"]) == len(lc["train"]) == len(lc["cv"]) == 4
+    assert lc["sizes"] == sorted(lc["sizes"]) and isinstance(lc["more_data_helps"], bool)
+    expected = (lc["cv"][-1] - lc["cv"][-2]) > 0.01 and (lc["train"][-1] - lc["cv"][-1]) > 0.05
+    assert lc["more_data_helps"] is expected
+
+
+def test_learning_curve_skipped_above_row_limit(monkeypatch):
+    monkeypatch.setattr(train, "LC_MAX_ROWS", 100)
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(size=300)})
+    res, _ = train_and_select(X, X["a"] + rng.normal(size=300), "regression")
+    assert res["learning_curve"] is None and "Skipped" in res["learning_curve_skipped"]
+    assert train.LC_MAX_ROWS == 100 and train.LC_SIZES == [0.1, 0.3, 0.6, 1.0]
+
+
+def test_diabetes_correctness_anchor():
+    data = load_diabetes(as_frame=True)
+    res, _ = train_and_select(data.data, data.target, "regression")
+    best = next(r for r in res["leaderboard"] if r["model"] == res["best_model"])
+    assert 0.40 <= best["metrics"]["r2"]["mean"] <= 0.55
+
+
+def test_breast_cancer_correctness_anchor():
+    data = load_breast_cancer(as_frame=True)
+    res, _ = train_and_select(data.data, data.target, "classification")
+    best = next(r for r in res["leaderboard"] if r["model"] == res["best_model"])
+    assert best["metrics"]["accuracy"]["mean"] >= 0.94

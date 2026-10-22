@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
-from sklearn.compose import ColumnTransformer
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import (
     HistGradientBoostingClassifier, HistGradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor,
@@ -11,7 +11,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import confusion_matrix
-from sklearn.model_selection import KFold, StratifiedKFold, cross_validate, train_test_split
+from sklearn.model_selection import KFold, StratifiedKFold, cross_validate, learning_curve, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -34,6 +34,16 @@ RF_TREE_ROWS = 3_000
 RF_MIN_LEAF = 5
 PRIMARY = {"regression": "r2", "classification": "f1_macro"}
 BASELINE = "baseline"
+IMBALANCE_SHARE = 0.30  # a class rarer than this makes the classifiers weight classes
+SKEW_LIMIT = 1.0  # sample skewness above this (target >= 0 everywhere) -> fit on log1p(target)
+GAP_OVERFIT = 0.10  # train score minus held-out score
+GAP_SEVERE = 0.25
+UNSTABLE_STD = 0.15  # spread of the primary score across CV folds
+LC_MAX_ROWS = 20_000
+LC_SIZES = [0.1, 0.3, 0.6, 1.0]
+LC_FOLDS = 3
+LC_GAIN = 0.01  # held-out gain over the last step that still counts as "more data helps"
+LC_GAP = 0.05
 
 
 def _preprocessor(X: pd.DataFrame, scale: bool, dense: bool) -> ColumnTransformer:
@@ -50,19 +60,28 @@ def _preprocessor(X: pd.DataFrame, scale: bool, dense: bool) -> ColumnTransforme
     return ColumnTransformer(parts, sparse_threshold=0.0 if dense else 0.3)
 
 
-def _candidates(task: Task, X: pd.DataFrame) -> dict[str, Pipeline]:
+def _candidates(task: Task, X: pd.DataFrame, imbalanced: bool = False, log_target: bool = False) -> dict[str, Pipeline]:
     reg = task == "regression"
     fold_rows = 0.8 * len(X)  # a CV training fold
     rf = dict(n_estimators=200, random_state=SEED, n_jobs=1, min_samples_leaf=RF_MIN_LEAF,
               max_samples=None if fold_rows <= RF_TREE_ROWS else RF_TREE_ROWS / fold_rows)
+    weight = (lambda mode: {"class_weight": mode}) if imbalanced else (lambda mode: {})
+    # Regularised boosting: shallow trees, early stopping and L2 keep it from memorising small datasets.
+    hgb = dict(early_stopping=True, max_leaf_nodes=15, min_samples_leaf=20, l2_regularization=1.0,
+               learning_rate=0.06, max_iter=300, random_state=SEED)
     models = {
         BASELINE: (DummyRegressor(strategy="mean") if reg else DummyClassifier(strategy="most_frequent"), False, False),
-        "linear": (Ridge(alpha=1.0) if reg else LogisticRegression(max_iter=1000), True, False),
+        "linear": (Ridge(alpha=1.0) if reg else LogisticRegression(max_iter=1000, **weight("balanced")), True, False),
         "random_forest": (RandomForestRegressor(max_features=0.33, **rf) if reg else
-                          RandomForestClassifier(**rf), False, True),
-        "gradient_boosting": (HistGradientBoostingRegressor(random_state=SEED) if reg else
-                              HistGradientBoostingClassifier(random_state=SEED), False, True),
+                          RandomForestClassifier(**rf, **weight("balanced_subsample")), False, True),
+        "gradient_boosting": (HistGradientBoostingRegressor(**hgb) if reg else
+                              HistGradientBoostingClassifier(**hgb, **weight("balanced")), False, True),
     }
+    if reg and log_target:
+        models = {name: (est if name == BASELINE else
+                         TransformedTargetRegressor(regressor=est, func=np.log1p, inverse_func=np.expm1),
+                         scale, dense)
+                  for name, (est, scale, dense) in models.items()}
     return {name: Pipeline([("prep", _preprocessor(X, scale, dense)), ("model", est)])
             for name, (est, scale, dense) in models.items()}
 
@@ -70,7 +89,7 @@ def _candidates(task: Task, X: pd.DataFrame) -> dict[str, Pipeline]:
 def _scoring(task: Task, y: pd.Series) -> dict[str, str]:
     if task == "regression":
         return {"r2": "r2", "mae": "neg_mean_absolute_error", "rmse": "neg_root_mean_squared_error"}
-    scoring = {"accuracy": "accuracy", "f1_macro": "f1_macro"}
+    scoring = {"accuracy": "accuracy", "f1_macro": "f1_macro", "balanced_accuracy": "balanced_accuracy"}
     if y.nunique() == 2:
         scoring["roc_auc"] = "roc_auc"  # multiclass AUC is left out
     return scoring
@@ -109,6 +128,51 @@ def _importance(model: Pipeline, X_hold: pd.DataFrame, y_hold: pd.Series, task: 
     return [{"feature": str(X_hold.columns[i]), "share": float(means[i] / total)} for i in order if means[i] > 0]
 
 
+def fit_label(cv_score: float, baseline_score: float, gap: float, skewed: bool = False) -> tuple[str, bool]:
+    """(fit, gap_reliable). "no_signal" beats the gap labels; the gap is not trusted on a skewed regression target."""
+    if cv_score - baseline_score < WEAK_MARGIN:
+        return "no_signal", not skewed
+    if skewed:
+        return "good", False
+    if gap > GAP_SEVERE:
+        return "overfitting_severe", True
+    if gap > GAP_OVERFIT:
+        return "overfitting", True
+    return "good", True
+
+
+def _diagnose(leaderboard: list[dict], primary: str, skewed: bool) -> None:
+    """Add train score, gap, fit label and instability to every row, in place."""
+    base = next(r for r in leaderboard if r["model"] == BASELINE)["metrics"][primary]["mean"]
+    for row in leaderboard:
+        stat = row["metrics"][primary]
+        row["train"] = row.pop("train_score")
+        row["gap"] = row["train"] - stat["mean"]
+        if row["model"] == BASELINE:
+            row["fit"], row["gap_reliable"], row["unstable"] = None, True, False
+            continue
+        row["fit"], row["gap_reliable"] = fit_label(stat["mean"], base, row["gap"], skewed)
+        row["unstable"] = bool(stat["std"] > UNSTABLE_STD)
+
+
+def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict | None, str | None]:
+    """Train vs held-out primary score at growing training sizes, for the chosen model only."""
+    if len(X) > LC_MAX_ROWS:
+        return None, f"Skipped for datasets above {LC_MAX_ROWS:,} rows to keep the run fast."
+    cv = (KFold(LC_FOLDS, shuffle=True, random_state=SEED) if task == "regression"
+          else StratifiedKFold(LC_FOLDS, shuffle=True, random_state=SEED))
+    try:
+        sizes, train, test = learning_curve(clone(pipe), X, y, train_sizes=LC_SIZES, cv=cv, scoring=PRIMARY[task],
+                                            n_jobs=1, error_score="raise")
+    except ValueError:
+        return None, "Not enough data per outcome to draw a learning curve."
+    train_m, cv_m = train.mean(axis=1), test.mean(axis=1)
+    if not (np.isfinite(train_m).all() and np.isfinite(cv_m).all()):
+        return None, "The learning curve could not be computed reliably."
+    helps = bool((cv_m[-1] - cv_m[-2]) > LC_GAIN and (train_m[-1] - cv_m[-1]) > LC_GAP)
+    return {"sizes": [int(n) for n in sizes], "train": train_m.tolist(), "cv": cv_m.tolist(), "more_data_helps": helps}, None
+
+
 def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, Pipeline]:
     """Cross-validate the four candidates, pick the best non-baseline model by mean primary metric, explain it.
 
@@ -128,11 +192,27 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
     cv = (KFold(FOLDS, shuffle=True, random_state=SEED) if task == "regression"
           else StratifiedKFold(FOLDS, shuffle=True, random_state=SEED))
     primary = PRIMARY[task]
-    candidates = _candidates(task, X)
+    imbalanced, minority_share, skewed, log_target = False, None, False, False
+    if task == "classification":
+        shares = y.value_counts(normalize=True)
+        minority_share = float(shares.min())
+        # Rarer than 30% and rarer than an even split would give, so many-class targets are not all "rare".
+        imbalanced = bool(minority_share < min(IMBALANCE_SHARE, 0.75 / len(shares)))
+    else:
+        skewed = bool(y.skew() > SKEW_LIMIT)
+        log_target = skewed and bool((y >= 0).all())
+    candidates = _candidates(task, X, imbalanced, log_target)
     leaderboard = []
     for name, pipe in candidates.items():
-        scores = cross_validate(pipe, X, y, cv=cv, scoring=scoring, n_jobs=1, error_score="raise")
-        leaderboard.append({"model": name, "metrics": _fold_stats(scores, scoring)})
+        scores = cross_validate(pipe, X, y, cv=cv, scoring=scoring, n_jobs=1, error_score="raise",
+                                return_train_score=True)
+        row = {"model": name, "metrics": _fold_stats(scores, scoring)}
+        train_score = float(np.mean(scores[f"train_{primary}"]))
+        if not np.isfinite(train_score):
+            raise ValueError("training score was not finite")
+        row["train_score"] = train_score
+        leaderboard.append(row)
+    _diagnose(leaderboard, primary, skewed)
     leaderboard.sort(key=lambda row: -row["metrics"][primary]["mean"])
     real = [row for row in leaderboard if row["model"] != BASELINE]
     best_row = real[0]
@@ -149,13 +229,22 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
     result: dict = {
         "task": task, "primary_metric": primary, "leaderboard": leaderboard, "best_model": best_name,
         "baseline_model": BASELINE, "weak_model": bool(weak), "importance": _importance(held, X_ho, y_ho, task), "sample_capped": sample_capped, "rows_used": int(len(X)),
+        "fit_summary": {k: best_row[k] for k in ("fit", "train", "gap", "gap_reliable", "unstable")},
     }
+    result["learning_curve"], result["learning_curve_skipped"] = _learning_curve(candidates[best_name], X, y, task)
     top2 = sum(i["share"] for i in result["importance"][:2])
     result["suspiciously_good"] = bool(
         best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))
     if task == "regression":
+        result["skewed_target"] = skewed
+        result["target_transform"] = "log1p" if log_target else None
+        base_mae = baseline_row["metrics"]["mae"]["mean"]
+        best_mae = best_row["metrics"]["mae"]["mean"]
+        result["mae_improvement_vs_baseline"] = float(1 - best_mae / base_mae) if base_mae > 0 else None
         result["holdout_points"] = _holdout_points(y_ho.to_numpy(dtype=float), np.asarray(predicted, dtype=float))
     else:
+        result["imbalanced"] = imbalanced
+        result["minority_share"] = minority_share
         labels = sorted(y.unique().tolist())
         result["classes"] = labels
         result["confusion_matrix"] = {
