@@ -7,7 +7,7 @@ import pandas as pd
 from app.kpis.engine import compute_kpis
 from app.niches.roles import ADDITIVE_ROLES
 
-PCT_MIN, PCT_MAX, PCT_STEP, EDGE = -50, 50, 5, 45
+PCT_MIN, PCT_MAX, PCT_STEP, LARGE_CHANGE = -50, 50, 5, 45
 
 
 def build_config(kpis_payload: dict, columns: dict, df: pd.DataFrame) -> dict | None:
@@ -23,8 +23,9 @@ def build_config(kpis_payload: dict, columns: dict, df: pd.DataFrame) -> dict | 
                 uses.setdefault(col, []).append(k["id"])
     if not uses:
         return None
+    # No p5/p95: a percentage change has no "typical range" in the data; `large_change` only marks big what-ifs.
     drivers = [{"name": c, "kind": "percent", "min": PCT_MIN, "max": PCT_MAX, "step": PCT_STEP,
-                "p5": -EDGE, "p95": EDGE, "baseline": 0, "role": columns[c]["role"], "kpis": ids}
+                "large_change": LARGE_CHANGE, "baseline": 0, "role": columns[c]["role"], "kpis": ids}
                for c, ids in uses.items()]
     return {"mode": "formula", "drivers": drivers, "baseline_inputs": {d["name"]: 0 for d in drivers},
             "baseline_output": None}

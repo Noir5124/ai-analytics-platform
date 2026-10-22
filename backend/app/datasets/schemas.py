@@ -36,3 +36,13 @@ class TargetOut(BaseModel):
     task: str  # regression | classification
     role: str | None
     reason: str
+
+
+class ForecastMetricOut(BaseModel):
+    value: str
+    label: str
+
+
+class ForecastMetricsOut(BaseModel):
+    metrics: list[ForecastMetricOut]
+    granularity: str | None

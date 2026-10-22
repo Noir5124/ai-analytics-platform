@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.datasets import service
-from app.datasets.schemas import DatasetOut, PreviewOut, RolesIn, TargetOut
+from app.datasets.schemas import DatasetOut, ForecastMetricsOut, PreviewOut, RolesIn, TargetOut
 from app.niches.registry import validate_niches
 
 router = APIRouter(prefix="/api/datasets", tags=["datasets"])
@@ -75,6 +75,11 @@ def preview(dataset_id: str, db: Session = Depends(get_db), user: User = Depends
 @router.get("/{dataset_id}/targets", response_model=list[TargetOut])
 def targets(dataset_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return service.targets(db, user.id, service.parse_dataset_id(dataset_id))
+
+
+@router.get("/{dataset_id}/forecast-metrics", response_model=ForecastMetricsOut)
+def forecast_metrics(dataset_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return service.forecast_metrics(db, user.id, service.parse_dataset_id(dataset_id))
 
 
 @router.patch("/{dataset_id}/roles", response_model=DatasetOut)

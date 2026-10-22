@@ -135,7 +135,7 @@ def test_percent_range_enforced(client, frm):
     h, rid = frm
     r = simulate(client, h, rid, {"cost": 51})
     assert r.status_code == 400 and r.json()["details"] == {"driver": "cost", "min": -50, "max": 50}
-    assert simulate(client, h, rid, {"cost": 48}).json()["warnings"] == [{"driver": "cost", "kind": "near_edge"}]
+    assert simulate(client, h, rid, {"cost": 48}).json()["warnings"] == [{"driver": "cost", "kind": "large_change"}]
 
 
 def test_ownership_and_missing_runs_404(client, reg):
@@ -195,3 +195,38 @@ def test_fallback_warning_when_prediction_has_no_model(client, tmp_data_dir, inl
     rid = run(client, h, ds, ["kpis", "prediction", "whatif"], {"prediction": {"target": "revenue"}})
     cfg = _config(client, h, rid)
     assert cfg["mode"] == "formula" and cfg["warning"].startswith("Prediction didn't produce a model")
+
+
+def test_model_config_carries_leakage_flags_and_driver_source(client, reg):
+    cfg = _config(client, *reg)
+    assert cfg["suspiciously_good"] is False and cfg["leakage_warning"] is None
+    assert cfg["drivers_from_importance"] is True and cfg["error_metric"] == "mae"
+
+
+def test_leakage_warning_copied_into_whatif_config():
+    from app.simulate.model_whatif import build_config
+
+    warning = {"features": ["a"], "reason": "too good"}
+    stat = {"mean": 1.0, "std": 0.1}
+    prediction = {
+        "task": "regression", "target": "y", "best_model": "m", "weak_model": False, "suspiciously_good": True,
+        "leakage_warning": warning, "importance": [],
+        "leaderboard": [{"model": "m", "metrics": {"mae": stat, "rmse": {"mean": 2.0, "std": 0.1}}}],
+        "feature_schema": {"inputs": [{"name": "a", "kind": "numeric", "min": 0, "max": 10, "p5": 1, "p95": 9, "median": 5}]},
+    }
+    cfg = build_config(prediction)
+    assert cfg["suspiciously_good"] is True and cfg["leakage_warning"] == warning
+    assert cfg["drivers_from_importance"] is False  # no importance: drivers are just the columns in order
+    assert cfg["error_band"] == 1.0 and cfg["error_metric"] == "mae"
+    del prediction["leaderboard"][0]["metrics"]["mae"]
+    cfg = build_config(prediction)
+    assert cfg["error_band"] == 2.0 and cfg["error_metric"] == "rmse"
+
+
+def test_formula_drivers_have_no_typical_range_and_flag_large_changes(client, frm):
+    h, rid = frm
+    cfg = _config(client, h, rid)
+    cost = next(d for d in cfg["drivers"] if d["name"] == "cost")
+    assert "p5" not in cost and "p95" not in cost and cost["large_change"] == 45
+    assert simulate(client, h, rid, {"cost": 40}).json()["warnings"] == []
+    assert simulate(client, h, rid, {"cost": 50}).json()["warnings"] == [{"driver": "cost", "kind": "large_change"}]

@@ -15,7 +15,8 @@ def validate_inputs(drivers: list[dict], inputs: dict) -> tuple[dict, list[dict]
 
     Numeric/percent values must lie in [min, max] (400 out_of_range with the bounds); categorical values must be one
     of the listed categories (400 unknown_category); an unlisted driver is 400 unknown_driver. A numeric value outside
-    [p5, p95] is accepted but flagged `near_edge`, since the model saw little data there."""
+    [p5, p95] is accepted but flagged `near_edge`, since the model saw little data there. Percent drivers (formula mode) have no typical range: a
+    change beyond `large_change` is flagged `large_change` instead."""
     if len(inputs) > MAX_INPUTS:
         raise _bad("too_many_inputs", "Too many inputs.", {"max": MAX_INPUTS})
     by_name = {d["name"]: d for d in drivers}
@@ -43,6 +44,9 @@ def validate_inputs(drivers: list[dict], inputs: dict) -> tuple[dict, list[dict]
             raise _bad("out_of_range", f"{name} must be between {d['min']:g} and {d['max']:g}.",
                        {"driver": name, "min": d["min"], "max": d["max"]})
         clean[name] = float(value)
-        if value < d["p5"] or value > d["p95"]:
+        if "large_change" in d:  # formula mode: a big percentage change, not a data-range claim
+            if abs(value) > d["large_change"]:
+                warnings.append({"driver": name, "kind": "large_change"})
+        elif value < d["p5"] or value > d["p95"]:
             warnings.append({"driver": name, "kind": "near_edge"})
     return clean, warnings

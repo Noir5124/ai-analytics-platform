@@ -34,11 +34,16 @@ def _driver(spec: dict) -> dict:
             "p5": spec["p5"], "p95": spec["p95"], "baseline": spec["median"]}
 
 
-def cv_rmse(metrics: dict) -> float | None:
-    """Regression error band: the best model's cross-validated RMSE, as stored with the model."""
+def error_band(metrics: dict) -> tuple[float | None, str | None]:
+    """(band, metric name) for regression: the best model's cross-validated MAE (the same typical error the Predictions
+    tab reports), else RMSE, as stored with the model."""
     if metrics.get("task") != "regression":
-        return None
-    return float(metrics["best"]["rmse"]["mean"])
+        return None, None
+    best = metrics["best"]
+    for name in ("mae", "rmse"):
+        if name in best:
+            return float(best[name]["mean"]), name
+    return None, None
 
 
 def build_config(prediction: dict) -> dict:
@@ -46,12 +51,16 @@ def build_config(prediction: dict) -> dict:
     inputs = {i["name"]: i for i in prediction["feature_schema"]["inputs"]}
     ranked = [i["feature"] for i in prediction.get("importance", []) if i["feature"] in inputs]
     names = (ranked + [n for n in inputs if n not in ranked])[:MAX_DRIVERS]
+    drivers_from_importance = bool(ranked)
     drivers = [_driver(inputs[n]) for n in names]
     best = next(r for r in prediction["leaderboard"] if r["model"] == prediction["best_model"])
-    error_band = cv_rmse({"task": prediction["task"], "best": best["metrics"]})
+    band, error_metric = error_band({"task": prediction["task"], "best": best["metrics"]})
     return {"mode": "model", "target": prediction["target"], "task": prediction["task"], "drivers": drivers,
             "baseline_inputs": {d["name"]: d["baseline"] for d in drivers}, "baseline_output": None,
-            "error_band": error_band, "weak_model": bool(prediction.get("weak_model"))}
+            "error_band": band, "weak_model": bool(prediction.get("weak_model")),
+            "suspiciously_good": bool(prediction.get("suspiciously_good")),
+            "leakage_warning": prediction.get("leakage_warning"),
+            "drivers_from_importance": drivers_from_importance, "error_metric": error_metric}
 
 
 def _baseline_row(feature_schema: dict) -> dict:
@@ -75,7 +84,7 @@ def _score(entry_pipeline, row: dict, task: str, error_band: float | None) -> di
 def load_entry(pipeline, record) -> ModelEntry:
     task = record.metrics["task"]
     row = _baseline_row(record.feature_schema)
-    band = cv_rmse(record.metrics)
+    band, _ = error_band(record.metrics)
     return ModelEntry(pipeline, row, task, band, _score(pipeline, row, task, band))
 
 

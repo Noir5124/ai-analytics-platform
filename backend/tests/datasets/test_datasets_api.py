@@ -356,3 +356,24 @@ def test_other_niche_cannot_be_combined(client, tmp_data_dir):
         assert r.status_code == 400 and r.json()["code"] == "invalid_niches"
     assert list(tmp_data_dir.rglob("*.bin")) == []
     assert upload(client, h, sample_path("finance.csv"), ["other"]).status_code == 201
+
+
+def test_forecast_metrics_lists_mapped_kpis_and_additive_columns(client, tmp_data_dir):
+    h = auth_headers(client, "a@x.com")
+    ds = _sample(client, h).json()
+    url = f"/api/datasets/{ds['id']}/forecast-metrics"
+    body = client.get(url, headers=h).json()
+    values = [m["value"] for m in body["metrics"]]
+    assert "total_revenue" in values and "revenue" in values  # a KPI and an additive measure column
+    assert all(m["label"] for m in body["metrics"]) and len(values) == len(set(values))
+    assert body["granularity"] in ("week", "month", "quarter")
+    # unmapping revenue (explicit "no role") removes what needs it
+    client.patch(f"/api/datasets/{ds['id']}/roles", headers=h, json={"overrides": {"revenue": None}})
+    after = [m["value"] for m in client.get(url, headers=h).json()["metrics"]]
+    assert "total_revenue" not in after and "revenue" not in after
+
+
+def test_forecast_metrics_is_owner_scoped(client, tmp_data_dir):
+    ds = _sample(client, auth_headers(client, "a@x.com")).json()["id"]
+    r = client.get(f"/api/datasets/{ds}/forecast-metrics", headers=auth_headers(client, "b@x.com"))
+    assert r.status_code == 404 and r.json()["code"] == "not_found"
