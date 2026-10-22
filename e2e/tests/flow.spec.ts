@@ -142,7 +142,7 @@ test("predict revenue -> forecast -> what-if -> save a scenario", async ({ page 
   await expect(outcome).toBeVisible({ timeout: 30_000 });
   const before = await outcome.textContent();
   const slider = page.getByRole("slider").first();
-  await slider.fill(await slider.getAttribute("max") as string);
+  await slider.press("End"); // End is valid even when max is not on the slider step grid
   await expect(outcome).not.toHaveText(before as string, { timeout: 15_000 });
   await expect(page.getByText("Estimates from a model trained on your data — not guarantees")).toBeVisible();
 
