@@ -2,6 +2,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 const SAMPLE = path.resolve(__dirname, "../../samples/delivery_logistics.csv");
+const SALES_SAMPLE = path.resolve(__dirname, "../../samples/sales_retail.csv");
 
 test("register -> upload -> roles -> run -> results -> delete", async ({ page }) => {
   const email = `e2e-${Date.now()}@example.com`;
@@ -99,4 +100,57 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/datasets");
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("predict revenue -> forecast -> what-if -> save a scenario", async ({ page }) => {
+  test.setTimeout(180_000);
+  const email = `e2e-ml-${Date.now()}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Full name").fill("E2E Predictor");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("Str0ng-Passw0rd!x");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/new$/);
+
+  await page.getByRole("checkbox", { name: /Sales \/ Retail/ }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Choose dataset file").setInputFiles(SALES_SAMPLE);
+  await expect(page).toHaveURL(/\/datasets\/[^/]+\/roles$/);
+  await page.getByRole("link", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/analyze$/);
+
+  // prediction needs a target; forecast and what-if come with their own options
+  await expect(page.getByRole("checkbox", { name: /^Prediction/ })).toBeChecked();
+  await page.getByLabel("Column to predict").selectOption("revenue");
+  await expect(page.getByRole("checkbox", { name: /^Forecast/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^What-if simulator/ })).toBeChecked();
+  await expect(page.getByText("Uses the prediction model, or KPI inputs if no model.")).toBeVisible();
+  await page.getByRole("button", { name: "Run analysis" }).click();
+  await expect(page).toHaveURL(/\/runs\/[^/]+$/);
+
+  await expect(page.getByRole("tab", { name: "Predictions" })).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("tab", { name: "Predictions" }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByTestId("model-headline")).toContainText("Best model:", { timeout: 60_000 });
+  await expect(panel.getByRole("table")).toContainText("Simple guess");
+  await expect(panel.getByTestId("forecast-chart")).toBeVisible();
+
+  // what-if: move the first slider to its far end and the estimate changes
+  await page.getByRole("tab", { name: "What-if" }).click();
+  const outcome = page.getByTestId("outcome-value");
+  await expect(outcome).toBeVisible({ timeout: 30_000 });
+  const before = await outcome.textContent();
+  const slider = page.getByRole("slider").first();
+  await slider.fill(await slider.getAttribute("max") as string);
+  await expect(outcome).not.toHaveText(before as string, { timeout: 15_000 });
+  await expect(page.getByText("Estimates from a model trained on your data — not guarantees")).toBeVisible();
+
+  await page.getByLabel("Scenario name").fill("Maxed out");
+  await page.getByRole("button", { name: "Save scenario" }).click();
+  await expect(page.getByRole("list", { name: "Saved scenarios" })).toContainText("Maxed out");
+
+  await page.getByRole("link", { name: "Datasets" }).click();
+  await page.getByRole("button", { name: /^Delete sales_retail/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("No datasets yet")).toBeVisible();
 });
