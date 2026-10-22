@@ -19,7 +19,8 @@ DERIVED_REASON = "derived from the target"
 # Target role -> input roles that are the target's own ingredients (or restatements), so a model using them only
 # re-learns the formula. Applied to input columns by their effective role.
 DERIVATION_RULES: dict[str, frozenset[str]] = {
-    "late_flag": frozenset({"delivery_time", "promised_time", "delay"}),
+    "late_flag": frozenset({"delivery_time", "promised_time", "delay", "status"}),
+    "status": frozenset({"late_flag", "delivery_time", "promised_time", "delay"}),
     "revenue": frozenset({"price", "quantity", "discount"}),
     "profit": frozenset({"revenue", "cost", "margin"}),
     "margin": frozenset({"profit", "revenue", "cost"}),
@@ -55,8 +56,8 @@ def leakage_exclusions(X: pd.DataFrame, y: pd.Series, task: Task) -> list[dict]:
     """Inputs to drop as `{column, reason: "possible leakage", score}`.
 
     A column is flagged when, for a numeric target, |Pearson r| >= 0.98 with it, or when a model using only that column
-    scores >= 0.98 in 3-fold cross-validation (R2 for regression, accuracy for classification — and for classification
-    also clearly above the majority-class rate, so a very imbalanced target alone does not flag everything)."""
+    scores >= 0.98 in 3-fold cross-validation (R2 for regression, balanced accuracy for classification, which sits at
+    chance for a column that does not help, so a very imbalanced target alone does not flag everything)."""
     flagged: dict[str, float] = {}
     if task == "regression":
         for name in X.columns:

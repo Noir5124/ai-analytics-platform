@@ -189,7 +189,11 @@ def test_artifact_removed_when_save_fails(client, tmp_data_dir, db, run_session_
 
     monkeypatch.setattr(executor, "save_model", boom)
     executor.execute_run(run.id, run_session_factory)
-    assert set(tmp_data_dir.rglob("*.bin")) - before == set()
+    db.refresh(run)
+    assert run.status == "partial" and list(run.stage_errors) == ["prediction"]  # only the prediction stage failed
+    assert db.query(TrainedModel).filter_by(run_id=run.id).count() == 0
+    # the stored model file is gone; the only new file is the run's cleaned data
+    assert {p.name for p in set(tmp_data_dir.rglob("*.bin")) - before} == {p.rsplit("/", 1)[-1] for p in [run.cleaned_path]}
 
 
 @pytest.mark.slow
@@ -207,3 +211,14 @@ def test_prediction_performance():
     print(f"prediction 50k x 60: {elapsed:.1f}s")
     assert elapsed < 120
     assert p["sample_capped"] is False and p["rows_used"] == 50_000
+
+
+def test_leak_suspects_named_by_cumulative_share_and_minimum():
+    from app.models.prediction_stage import _leak_suspects
+
+    imp = lambda *shares: [{"feature": f"f{i}", "share": s} for i, s in enumerate(shares)]  # noqa: E731
+    assert _leak_suspects(imp(0.95, 0.03, 0.02)) == ["f0"]  # the top input already covers 90%
+    assert _leak_suspects(imp(0.5, 0.45, 0.05)) == ["f0", "f1"]  # needs both to reach 90%
+    assert _leak_suspects(imp(0.5, 0.2, 0.15, 0.15)) == ["f0", "f1"]  # f2 is under 20%
+    assert _leak_suspects(imp(0.15, 0.15)) == ["f0"]  # the top one is always named
+    assert _leak_suspects([]) == []

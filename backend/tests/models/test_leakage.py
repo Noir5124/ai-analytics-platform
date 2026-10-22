@@ -53,3 +53,17 @@ def test_derivation_rules_by_role():
     assert out == [{"column": "unit_price", "reason": "derived from the target"},
                    {"column": "qty", "reason": "derived from the target"}]
     assert derived_exclusions({"flag": {"role": "return_flag"}, "x": {"role": "price"}}, "flag", ["x"]) == []
+
+
+def test_late_flag_target_excludes_status_column():
+    columns = {"late": {"role": "late_flag"}, "order_status": {"role": "status"}, "carrier": {"role": "carrier"},
+               "days": {"role": "delivery_time"}}
+    out = derived_exclusions(columns, "late", ["order_status", "carrier", "days"])
+    assert [e["column"] for e in out] == ["order_status", "days"]
+
+
+def test_status_target_excludes_late_and_timing_columns():
+    columns = {"order_status": {"role": "status"}, "late": {"role": "late_flag"}, "days": {"role": "delivery_time"},
+               "promised": {"role": "promised_time"}, "lag": {"role": "delay"}, "carrier": {"role": "carrier"}}
+    out = derived_exclusions(columns, "order_status", ["late", "days", "promised", "lag", "carrier"])
+    assert [e["column"] for e in out] == ["late", "days", "promised", "lag"]

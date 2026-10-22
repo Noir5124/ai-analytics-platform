@@ -26,7 +26,7 @@ FEATURES: list[FeatureSpec] = [
                 ("has_segments",), available=True),
     FeatureSpec("prediction", "Prediction", "Predict an outcome column.", "predictive", ("min_rows_for_ml", "target"),
                 available=True),
-    FeatureSpec("forecast", "Forecast", "Project a metric forward in time.", "predictive", ("has_datetime", "min_rows_for_ml"),
+    FeatureSpec("forecast", "Forecast", "Project a metric forward in time.", "predictive", ("has_time_axis", "min_rows_for_ml"),
                 available=True),
     FeatureSpec("whatif", "What-if simulator", "Change inputs and see predicted impact.", "predictive", ("min_rows_for_ml",),
                 available=True),

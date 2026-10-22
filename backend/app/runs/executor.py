@@ -117,6 +117,7 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
         for i, (module, fn, *_rest) in enumerate(steps):
             run.current_stage = module
             db.commit()
+            model_path: str | None = None
             try:
                 result = fn(current_df.copy(), ctx)
                 payload = dict(result.payload)
@@ -125,17 +126,21 @@ def execute_run(run_id: uuid.UUID, session_factory=SessionLocal) -> None:
                     payload["warnings"] = list(result.warnings)
                 json.dumps(payload, allow_nan=False)
                 json.dumps(record, allow_nan=False)  # a non-serialisable payload is this stage's failure, not the run's
+                if record is not None and "model" in result.artifacts:  # a storage failure fails this stage only
+                    model_path = store_encrypted(run.owner_id, result.artifacts["model"])
+                    artifact_paths.append(model_path)
+                    save_model(db, run.id, model_path=model_path, **record)
             except Exception as exc:
+                if model_path is not None:
+                    db.rollback()  # drops a half-written trained_models row; earlier stages are already committed
+                    delete_stored(model_path)
+                    artifact_paths.remove(model_path)
                 stage_errors[module] = _describe_error(exc)
                 ctx.warnings_from[module] = stage_errors[module]
                 current_df = final_df if final_df is not None else raw_df
             else:
                 db.add(RunResult(run_id=run.id, module=module, payload=payload))
                 ctx.results[module] = payload
-                if record is not None and "model" in result.artifacts:
-                    model_path = store_encrypted(run.owner_id, result.artifacts["model"])
-                    artifact_paths.append(model_path)
-                    save_model(db, run.id, model_path=model_path, **record)
                 if module == "cleaning":
                     ctx.impute_counts = impute_counts(payload["actions"])
                 if result.df is not None:

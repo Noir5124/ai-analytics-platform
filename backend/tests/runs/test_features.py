@@ -47,5 +47,25 @@ def test_descriptive_features_need_what_they_analyse():
 def test_trends_need_a_usable_time_axis_not_just_a_datetime_column():
     out = {f["id"]: f for f in evaluate_features({**CAPS, "has_datetime": True, "has_time_axis": False})}
     assert out["trends"]["supported"] is False and out["trends"]["reason"] == "Needs a date column"
-    assert out["forecast"]["supported"] is True
     assert {f["id"]: f for f in evaluate_features({**CAPS, "has_time_axis": True})}["trends"]["supported"] is True
+
+
+def test_forecast_needs_the_same_time_axis_as_the_forecast_stage():
+    """A dataset whose only date is hire_date has a datetime column but no usable time axis: forecast is disabled."""
+    out = {f["id"]: f for f in evaluate_features({**CAPS, "has_datetime": True, "has_time_axis": False})}
+    assert out["forecast"]["supported"] is False and out["forecast"]["reason"] == "Needs a date column"
+    assert {f["id"]: f for f in evaluate_features({**CAPS, "has_time_axis": True})}["forecast"]["supported"] is True
+
+
+def test_hr_sample_with_only_hire_date_disables_forecast():
+    import pandas as pd
+
+    from app.pipeline.capabilities import compute_capabilities
+    from app.pipeline.profile import profile_dataframe
+
+    df = pd.DataFrame({"employee_id": range(150), "salary": [50_000 + i for i in range(150)],
+                       "hire_date": pd.date_range("2018-01-01", periods=150, freq="7D").astype(str)})
+    profile = profile_dataframe(df, ["hr_employee"])
+    caps = compute_capabilities(profile["columns"], len(df))
+    out = {f["id"]: f for f in evaluate_features(caps)}
+    assert out["forecast"]["supported"] is False and out["forecast"]["reason"] == "Needs a date column"

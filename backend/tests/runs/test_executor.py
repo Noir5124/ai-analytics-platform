@@ -3,7 +3,7 @@ import uuid
 from app.datasets.models import Dataset
 from app.pipeline import stages
 from app.runs import executor
-from app.runs.models import AnalysisRun
+from app.runs.models import AnalysisRun, RunResult
 from tests.runs.helpers import df_stage, make_dataset
 
 
@@ -154,3 +154,28 @@ def test_cleaning_impute_counts_reach_later_stages(client, tmp_data_dir, db, run
     from app.runs.models import RunResult
     actions = db.query(RunResult).filter_by(run_id=run.id, module="cleaning").one().payload["actions"]
     assert seen == {a["column"]: a["rows_affected"] for a in actions if a["action"].startswith("impute_")}
+
+
+def test_model_storage_failure_fails_only_the_prediction_stage(client, tmp_data_dir, db, run_session_factory, monkeypatch):
+    from app.models.records import TrainedModel
+
+    _, ds = make_dataset(client)
+    run = _make_run(db, ds)
+    model_stage = lambda df, ctx: stages.StageResult(  # noqa: E731
+        payload={"ok": 1, "model_record": {"kind": "supervised", "target": "t", "algorithm": "a", "metrics": {},
+                                           "feature_schema": {}}}, artifacts={"model": b"bytes"})
+    after = lambda df, ctx: stages.StageResult(payload={"n": 1})  # noqa: E731
+    monkeypatch.setattr(stages, "PIPELINE", [("first", df_stage, "F"), ("prediction", model_stage, "P"), ("after", after, "A")])
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    real = executor.store_encrypted
+    monkeypatch.setattr(executor, "store_encrypted", lambda owner, data: boom() if data == b"bytes" else real(owner, data))
+    executor.execute_run(run.id, run_session_factory)
+    db.refresh(run)
+    assert run.status == "partial" and list(run.stage_errors) == ["prediction"]
+    assert "disk" not in run.stage_errors["prediction"]
+    assert db.query(TrainedModel).filter_by(run_id=run.id).count() == 0
+    modules = {r.module for r in db.query(RunResult).filter_by(run_id=run.id)}
+    assert modules == {"first", "after"}

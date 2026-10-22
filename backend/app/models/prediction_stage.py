@@ -52,11 +52,27 @@ def _charts(result: dict, target: str) -> list[dict]:
     return charts
 
 
+LEAK_COVERAGE = 0.9  # name inputs, biggest first, until together they account for this share of the importance
+LEAK_MIN_SHARE = 0.2  # ... but never an input that accounts for less than this
+
+
+def _leak_suspects(importance: list[dict]) -> list[str]:
+    """The inputs that carry the model: descending importance until the cumulative share reaches LEAK_COVERAGE, each
+    with at least LEAK_MIN_SHARE (the top input is always named)."""
+    names, total = [], 0.0
+    for item in importance:
+        if names and (total >= LEAK_COVERAGE or item["share"] < LEAK_MIN_SHARE):
+            break
+        names.append(item["feature"])
+        total += item["share"]
+    return names
+
+
 def _leakage_warning(result: dict) -> dict | None:
     """Set when the score is too good to trust: the inputs doing the work may give the target away."""
     if not result["suspiciously_good"]:
         return None
-    return {"features": [i["feature"] for i in result["importance"][:2]],
+    return {"features": _leak_suspects(result["importance"]),
             "reason": "This model is almost perfectly accurate, which usually means some inputs give the answer away "
                       "(for example they are part of how the target is calculated). Do not rely on it."}
 
