@@ -84,6 +84,14 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   bands and a holdout error, never fits the partial last period, else "unavailable" with a reason. What-if is
   bounded to the observed range (400 `out_of_range`; UI sliders clamp), flags values outside p5–p95, shows ≤6 drivers,
   falls back to formula mode (KPI inputs scaled by %) when no model exists; outputs labelled estimates.
+- **Model set & fit diagnostics (benchmarked, see `.superpowers/model-benchmark.md`):** candidates = simple guess,
+  linear (Ridge/Logistic), bounded random forest, *regularised* HistGradientBoosting (early stopping, 15 leaves,
+  min leaf 20, L2 1.0, lr 0.06). No XGBoost/LightGBM/ExtraTrees (no measured gain). Minority class < 30% → class
+  weights (weighted boosting on ≤10k stratified rows, 1 thread). Skewed non-negative regression targets (skew > 1)
+  → log1p for RF/boosting only, and MAE drives best-model choice, weak flag (<10% better than guess), unstable
+  (MAE std/mean > 0.30) and fit gap; otherwise R²/macro-F1. Every model shows training vs held-out score and a fit
+  badge (good / overfitting gap > 0.10 (MAE rel. 0.30) / severe > 0.25 (0.50) / no signal / unstable). Learning
+  curve (shuffled, 3-fold) on the best model when ≤20k rows; failures skip it, never fail the run.
 
 ## Backend layout (planned)
 
