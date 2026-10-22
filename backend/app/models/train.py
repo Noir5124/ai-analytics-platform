@@ -1,7 +1,10 @@
 """Train the fixed candidate models with cross-validation, pick the best, and explain it. All metrics are held-out."""
+import logging
+
 import numpy as np
 import pandas as pd
-from sklearn.base import clone
+from threadpoolctl import threadpool_limits
+from sklearn.base import BaseEstimator, ClassifierMixin, clone
 from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import (
@@ -18,6 +21,8 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from app.charts.spec import clean
 from app.models.targets import Task
 
+logger = logging.getLogger(__name__)
+
 SEED = 42
 FOLDS = 5
 MAX_TRAIN_ROWS = 50_000
@@ -32,6 +37,10 @@ CONCENTRATION = 0.90
 # at least 5, and regression splits consider a third of the columns (classification uses the sqrt default).
 RF_TREE_ROWS = 3_000
 RF_MIN_LEAF = 5
+# Class-weighted boosting is several times slower per fit in scikit-learn (and badly so with many OpenMP threads), so
+# it runs on one thread and, on big training sets, learns from a stratified sample of this many rows (the forests are
+# capped in the same spirit by RF_TREE_ROWS).
+WEIGHTED_HGB_ROWS = 10_000
 PRIMARY = {"regression": "r2", "classification": "f1_macro"}
 BASELINE = "baseline"
 IMBALANCE_SHARE = 0.30  # a class rarer than this makes the classifiers weight classes
@@ -49,7 +58,32 @@ MAE_GAP_OVERFIT = 0.30  # relative: (held-out MAE - training MAE) / held-out MAE
 MAE_GAP_SEVERE = 0.50
 MAE_NO_SIGNAL = 0.10  # MAE improvement over the simple guess below this = no signal
 LC_MAE_GAIN = 0.03  # last step lowers held-out MAE by more than this share ...
+LC_FAILED = "Learning curve could not be computed"
 LC_MAE_RATIO = 1.3  # ... and held-out MAE is still above training MAE x this
+MAE_UNSTABLE_CV = 0.30  # skewed targets: spread of the held-out MAE across folds, relative to its mean
+
+
+class _RowCapped(ClassifierMixin, BaseEstimator):
+    """Fits the wrapped classifier on one thread, on a seeded, class-stratified sample of at most `max_rows` rows."""
+
+    def __init__(self, estimator, max_rows):
+        self.estimator = estimator
+        self.max_rows = max_rows
+
+    def fit(self, X, y):
+        keep = np.arange(len(y))
+        if len(keep) > self.max_rows:
+            keep, _ = train_test_split(keep, train_size=self.max_rows, random_state=SEED, stratify=y)
+        with threadpool_limits(limits=1, user_api="openmp"):
+            self.estimator_ = clone(self.estimator).fit(X[keep], np.asarray(y)[keep])
+        self.classes_ = self.estimator_.classes_
+        return self
+
+    def predict(self, X):
+        return self.estimator_.predict(X)
+
+    def predict_proba(self, X):
+        return self.estimator_.predict_proba(X)
 
 
 def _preprocessor(X: pd.DataFrame, scale: bool, dense: bool) -> ColumnTransformer:
@@ -83,6 +117,9 @@ def _candidates(task: Task, X: pd.DataFrame, imbalanced: bool = False, log_targe
         "gradient_boosting": (HistGradientBoostingRegressor(**hgb) if reg else
                               HistGradientBoostingClassifier(**hgb, **weight("balanced")), False, True),
     }
+    if imbalanced:
+        est, scale, dense = models["gradient_boosting"]
+        models["gradient_boosting"] = (_RowCapped(est, WEIGHTED_HGB_ROWS), scale, dense)
     if reg and log_target:
         # log1p is not applied to the linear model: exp() of a linear extrapolation blows up on unseen rows
         models = {name: (est if name in (BASELINE, "linear") else
@@ -135,17 +172,15 @@ def _importance(model: Pipeline, X_hold: pd.DataFrame, y_hold: pd.Series, task: 
     return [{"feature": str(X_hold.columns[i]), "share": float(means[i] / total)} for i in order if means[i] > 0]
 
 
-def fit_label(cv_score: float, baseline_score: float, gap: float, skewed: bool = False) -> tuple[str, bool]:
-    """(fit, gap_reliable). "no_signal" beats the gap labels; the gap is not trusted on a skewed regression target."""
+def fit_label(cv_score: float, baseline_score: float, gap: float) -> str:
+    """Fit label from scores: "no_signal" beats the gap labels."""
     if cv_score - baseline_score < WEAK_MARGIN:
-        return "no_signal", not skewed
-    if skewed:
-        return "good", False
+        return "no_signal"
     if gap > GAP_SEVERE:
-        return "overfitting_severe", True
+        return "overfitting_severe"
     if gap > GAP_OVERFIT:
-        return "overfitting", True
-    return "good", True
+        return "overfitting"
+    return "good"
 
 
 def fit_label_mae(improvement: float, rel_gap: float) -> str:
@@ -175,15 +210,18 @@ def _diagnose(leaderboard: list[dict], primary: str, skewed: bool) -> None:
         else:
             row.pop("train_mae", None)
             row["gap"] = row["train"] - stat["mean"]
+        row["gap_reliable"] = True
         if row["model"] == BASELINE:
-            row["fit"], row["gap_reliable"], row["unstable"] = None, True, False
+            row["fit"], row["unstable"] = None, False
             continue
         if skewed:
             improvement = 1 - row["cv_mae"] / base_mae if base_mae > 0 else 0.0
-            row["fit"], row["gap_reliable"] = fit_label_mae(improvement, row["gap"]), True
+            row["fit"] = fit_label_mae(improvement, row["gap"])
+            mae_stat = row["metrics"]["mae"]
+            row["unstable"] = bool(mae_stat["mean"] > 0 and mae_stat["std"] / mae_stat["mean"] > MAE_UNSTABLE_CV)
         else:
-            row["fit"], row["gap_reliable"] = fit_label(stat["mean"], base, row["gap"], False)
-        row["unstable"] = bool(stat["std"] > UNSTABLE_STD)
+            row["fit"] = fit_label(stat["mean"], base, row["gap"])
+            row["unstable"] = bool(stat["std"] > UNSTABLE_STD)
 
 
 def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task,
@@ -194,15 +232,17 @@ def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task,
     cv = (KFold(LC_FOLDS, shuffle=True, random_state=SEED) if task == "regression"
           else StratifiedKFold(LC_FOLDS, shuffle=True, random_state=SEED))
     try:
-        sizes, train, test = learning_curve(clone(pipe), X, y, train_sizes=LC_SIZES, cv=cv, scoring="neg_mean_absolute_error" if mae else PRIMARY[task],
-                                            n_jobs=1, error_score="raise")
-    except ValueError:
-        return None, "Not enough data per outcome to draw a learning curve."
+        sizes, train, test = learning_curve(
+            clone(pipe), X, y, train_sizes=LC_SIZES, cv=cv, shuffle=True, random_state=SEED,  # sorted uploads
+            scoring="neg_mean_absolute_error" if mae else PRIMARY[task], n_jobs=1, error_score="raise")
+    except Exception as exc:  # a missing curve must never fail the run
+        logger.warning("learning curve failed: %s", type(exc).__name__)
+        return None, LC_FAILED
     train_m, cv_m = train.mean(axis=1), test.mean(axis=1)
     if mae:  # sklearn reports errors negated
         train_m, cv_m = -train_m, -cv_m
     if not (np.isfinite(train_m).all() and np.isfinite(cv_m).all()):
-        return None, "The learning curve could not be computed reliably."
+        return None, LC_FAILED
     if mae:
         helps = bool(cv_m[-2] > 0 and (cv_m[-2] - cv_m[-1]) / cv_m[-2] > LC_MAE_GAIN and cv_m[-1] > train_m[-1] * LC_MAE_RATIO)
     else:
@@ -212,7 +252,8 @@ def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task,
 
 
 def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, Pipeline]:
-    """Cross-validate the four candidates, pick the best non-baseline model by mean primary metric, explain it.
+    """Cross-validate the four candidates, pick the best non-baseline model, explain it. The best is the highest mean
+    primary metric, or for a skewed number target the lowest held-out MAE.
 
     Returns (result, pipeline). `result` is JSON-safe and holds aggregates only (the holdout points are the one
     row-level piece, capped at 500 and flagged by the caller). `pipeline` is the best model refit on all training rows.
@@ -253,13 +294,19 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
             row["train_mae"] = float(-np.mean(scores["train_mae"]))
         leaderboard.append(row)
     _diagnose(leaderboard, primary, skewed)
-    leaderboard.sort(key=lambda row: -row["metrics"][primary]["mean"])
+    # Skewed number targets rank by typical error (lowest MAE first): R2 is dominated by a few extreme rows there.
+    leaderboard.sort(key=(lambda row: row["metrics"]["mae"]["mean"]) if skewed
+                     else (lambda row: -row["metrics"][primary]["mean"]))
     real = [row for row in leaderboard if row["model"] != BASELINE]
     best_row = real[0]
     best_name = best_row["model"]
     baseline_row = next(row for row in leaderboard if row["model"] == BASELINE)
     best_score = best_row["metrics"][primary]["mean"]
-    weak = best_score - baseline_row["metrics"][primary]["mean"] < WEAK_MARGIN
+    if skewed:
+        base_mae = baseline_row["metrics"]["mae"]["mean"]
+        weak = not (base_mae > 0 and 1 - best_row["metrics"]["mae"]["mean"] / base_mae >= MAE_NO_SIGNAL)
+    else:
+        weak = best_score - baseline_row["metrics"][primary]["mean"] < WEAK_MARGIN
 
     X_tr, X_ho, y_tr, y_ho = train_test_split(
         X, y, test_size=0.2, random_state=SEED, stratify=y if task == "classification" else None)
@@ -268,13 +315,15 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
 
     result: dict = {
         "task": task, "primary_metric": primary, "leaderboard": leaderboard, "best_model": best_name,
-        "baseline_model": BASELINE, "weak_model": bool(weak), "importance": _importance(held, X_ho, y_ho, task), "sample_capped": sample_capped, "rows_used": int(len(X)),
+        "baseline_model": BASELINE, "weak_model": bool(weak),
+        "importance": _importance(held, X_ho, y_ho, task), "sample_capped": sample_capped, "rows_used": int(len(X)),
         "fit_summary": {k: best_row[k] for k in ("fit", "train", "gap", "gap_reliable", "unstable")},
         "diagnostic_metric": "mae" if skewed else primary,
     }
     if skewed:
         result["fit_summary"].update(train_mae=best_row["train_mae"], cv_mae=best_row["cv_mae"])
-    result["learning_curve"], result["learning_curve_skipped"] = _learning_curve(candidates[best_name], X, y, task, mae=skewed)
+    result["learning_curve"], result["learning_curve_skipped"] = _learning_curve(
+        candidates[best_name], X, y, task, mae=skewed)
     top2 = sum(i["share"] for i in result["importance"][:2])
     result["suspiciously_good"] = bool(
         best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))

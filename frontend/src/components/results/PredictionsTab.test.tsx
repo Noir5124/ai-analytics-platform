@@ -304,3 +304,36 @@ describe("PredictionsTab skewed number targets", () => {
     expect(screen.queryByText("Typical error (lower is better)")).not.toBeInTheDocument();
   });
 });
+
+describe("PredictionsTab skewed targets rank by typical error", () => {
+  const board = (): PredictionPayload => {
+    const base = prediction();
+    return {
+      ...base,
+      diagnostic_metric: "mae",
+      skewed_target: true,
+      mae_improvement_vs_baseline: 0.5,
+      // linear has the higher R² but the higher error: typical error decides
+      leaderboard: [
+        { model: "baseline", metrics: { r2: { mean: 0, std: 0 }, mae: { mean: 900, std: 20 }, rmse: { mean: 1, std: 0 } } },
+        { model: "linear", metrics: { r2: { mean: 0.5, std: 0.3 }, mae: { mean: 700, std: 20 }, rmse: { mean: 1, std: 0 } } },
+        { model: "gradient_boosting", metrics: { r2: { mean: 0.3, std: 0.3 }, mae: { mean: 450, std: 20 }, rmse: { mean: 1, std: 0 } } },
+      ],
+    };
+  };
+
+  it("lists the lowest-error model first and marks MAE as the ranking column", () => {
+    renderTab(board());
+    const rows = screen.getAllByTestId(/^model-row-/).map((r) => r.getAttribute("data-testid"));
+    expect(rows).toEqual(["model-row-gradient_boosting", "model-row-linear", "model-row-baseline"]);
+    expect(screen.getByRole("columnheader", { name: /MAE.*\(ranked by\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^R²$/ })).toBeInTheDocument();
+  });
+
+  it("describes the MAE-selected model in the headline, and is cautious when it is no better than the simple guess", () => {
+    renderTab(board());
+    expect(screen.getByTestId("model-headline")).toHaveTextContent("Best model: Gradient boosting · Typical error 50% lower");
+    renderTab({ ...board(), mae_improvement_vs_baseline: -0.1 });
+    expect(screen.getAllByTestId("model-headline")[1]).toHaveTextContent("Best of the trained models: Gradient boosting");
+  });
+});

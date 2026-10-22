@@ -220,7 +220,14 @@ export const baselineRow = (p: PredictionPayload) => row(p, p.baseline_model);
 
 /** Best score first; the simple-guess row stays in the list so it can be compared against. */
 export const sortLeaderboard = (p: PredictionPayload): LeaderboardRow[] =>
-  [...p.leaderboard].sort((a, b) => (b.metrics[p.primary_metric]?.mean ?? -Infinity) - (a.metrics[p.primary_metric]?.mean ?? -Infinity));
+  [...p.leaderboard].sort((a, b) =>
+    diagnosesByError(p)
+      ? (a.metrics.mae?.mean ?? Infinity) - (b.metrics.mae?.mean ?? Infinity)
+      : (b.metrics[p.primary_metric]?.mean ?? -Infinity) - (a.metrics[p.primary_metric]?.mean ?? -Infinity),
+  );
+
+/** The metric the models are ranked and chosen by: typical error for skewed number targets, else the primary metric. */
+export const rankMetric = (p: PredictionPayload): string => (diagnosesByError(p) ? "mae" : p.primary_metric);
 
 /** "Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00". When the best does not beat the simple
  *  guess it is only "Best of the trained models": nothing here is good. For a number target whose error comparison is
@@ -228,9 +235,10 @@ export const sortLeaderboard = (p: PredictionPayload): LeaderboardRow[] =>
 export function headline(p: PredictionPayload): string {
   const best = bestRow(p)?.metrics[p.primary_metric];
   const base = baselineRow(p)?.metrics[p.primary_metric];
-  const lead = best && base && best.mean <= base.mean ? "Best of the trained models" : "Best model";
-  if (!best) return `${lead}: ${modelLabel(p.best_model)}`;
   const gain = p.mae_improvement_vs_baseline;
+  const noBetter = diagnosesByError(p) && typeof gain === "number" ? gain <= 0 : !!best && !!base && best.mean <= base.mean;
+  const lead = noBetter ? "Best of the trained models" : "Best model";
+  if (!best) return `${lead}: ${modelLabel(p.best_model)}`;
   const mae = bestRow(p)?.metrics.mae;
   const baseMae = baselineRow(p)?.metrics.mae;
   if (p.task === "regression" && typeof gain === "number" && mae && baseMae) {
@@ -264,7 +272,6 @@ export const FIT_INFO: Record<FitLabel, FitInfo> = {
 };
 
 export const UNSTABLE_HELP = "The score changes a lot between the test rounds, so it is less certain than it looks.";
-export const NO_GAP_HELP = " The gap between training and held-out scores is not used for this model: a few very large values make it unreliable.";
 
 export const fitInfo = (row: Pick<LeaderboardRow, "fit">): FitInfo | null => (row.fit ? FIT_INFO[row.fit] ?? null : null);
 

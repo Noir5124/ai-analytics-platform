@@ -1,4 +1,4 @@
-import { fitInfo, formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, NO_GAP_HELP, sortLeaderboard, trainScoreHeader, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
+import { fitInfo, formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, rankMetric, sortLeaderboard, trainScoreHeader, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
 import type { LeaderboardRow, PredictionPayload } from "../../lib/predictions";
 import { Badge } from "../ui/Badge";
 
@@ -21,7 +21,7 @@ function FitCell({ row }: { row: LeaderboardRow }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {info && (
-        <Badge tone={info.tone} title={info.help + (row.gap_reliable === false ? NO_GAP_HELP : "")}>
+        <Badge tone={info.tone} title={info.help}>
           {info.label}
         </Badge>
       )}
@@ -37,7 +37,8 @@ function FitCell({ row }: { row: LeaderboardRow }) {
 /** Every candidate scored on unseen data, best first. The simple-guess row is always shown for comparison. */
 export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload }) {
   const all = metricsFor(prediction);
-  const metrics = [prediction.primary_metric, ...all.filter((k) => k !== prediction.primary_metric)].filter((k) => all.includes(k));
+  const ranked = rankMetric(prediction);
+  const metrics = [ranked, ...all.filter((k) => k !== ranked)].filter((k) => all.includes(k));
   const [primary, ...others] = metrics;
   const rows = sortLeaderboard(prediction);
   return (

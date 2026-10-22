@@ -43,7 +43,7 @@ def test_imbalanced_binary_gets_class_weights_and_beats_baseline():
     assert res["imbalanced"] is True and 0.03 < res["minority_share"] < 0.07
     models = _candidates("classification", X, imbalanced=True)
     assert models["linear"].named_steps["model"].class_weight == "balanced"
-    assert models["gradient_boosting"].named_steps["model"].class_weight == "balanced"
+    assert models["gradient_boosting"].named_steps["model"].estimator.class_weight == "balanced"
     assert models["random_forest"].named_steps["model"].class_weight == "balanced_subsample"
     best = next(r for r in res["leaderboard"] if r["model"] == res["best_model"])
     base = next(r for r in res["leaderboard"] if r["model"] == "baseline")
@@ -123,13 +123,13 @@ def test_symmetric_target_has_no_transform():
 
 
 def test_fit_label_thresholds():
-    assert fit_label(0.52, 0.0, 0.05) == ("good", True)
-    assert fit_label(0.52, 0.0, 0.10) == ("good", True)
-    assert fit_label(0.52, 0.0, 0.11) == ("overfitting", True)
-    assert fit_label(0.52, 0.0, 0.25) == ("overfitting", True)
-    assert fit_label(0.52, 0.0, 0.26) == ("overfitting_severe", True)
-    assert fit_label(0.04, 0.0, 0.9) == ("no_signal", True)  # memorising noise is still "no signal"
-    assert fit_label(0.05, 0.0, 0.0) == ("good", True)
+    assert fit_label(0.52, 0.0, 0.05) == "good"
+    assert fit_label(0.52, 0.0, 0.10) == "good"
+    assert fit_label(0.52, 0.0, 0.11) == "overfitting"
+    assert fit_label(0.52, 0.0, 0.25) == "overfitting"
+    assert fit_label(0.52, 0.0, 0.26) == "overfitting_severe"
+    assert fit_label(0.04, 0.0, 0.9) == "no_signal"  # memorising noise is still "no signal"
+    assert fit_label(0.05, 0.0, 0.0) == "good"
 
 
 def test_fit_label_mae_thresholds():
@@ -195,7 +195,8 @@ def test_learning_curve_shape_and_rule():
 def test_learning_curve_mae_rule(monkeypatch):
     calls = {}
 
-    def fake(est, X, y, train_sizes, cv, scoring, n_jobs, error_score):
+    def fake(est, X, y, train_sizes, cv, shuffle, random_state, scoring, n_jobs, error_score):
+        assert shuffle is True and random_state == 42
         calls["scoring"] = scoring
         sizes = np.array([10, 30, 60, 100])
         return sizes, -np.array([[10.0] * 3, [12.0] * 3, [12.0] * 3, [12.0] * 3]), -np.array([[40.0] * 3, [30.0] * 3, [25.0] * 3, [20.0] * 3])
@@ -230,3 +231,97 @@ def test_breast_cancer_correctness_anchor():
     res, _ = train_and_select(data.data, data.target, "classification")
     best = next(r for r in res["leaderboard"] if r["model"] == res["best_model"])
     assert best["metrics"]["accuracy"]["mean"] >= 0.94
+
+
+def test_learning_curve_is_shuffled_so_sorted_uploads_still_work():
+    rng = np.random.default_rng(0)
+    n = 600
+    X = pd.DataFrame({"a": rng.normal(size=n), "b": rng.normal(size=n)})
+    y = X["a"] * 2 + rng.normal(size=n)
+    shuffled, _ = train_and_select(X, y, "regression")
+    order = np.argsort(y.to_numpy())
+    srt, _ = train_and_select(X.iloc[order].reset_index(drop=True), y.iloc[order].reset_index(drop=True), "regression")
+    assert srt["learning_curve"] is not None and len(srt["learning_curve"]["cv"]) == 4
+    assert srt["learning_curve"]["cv"][-1] == pytest.approx(shuffled["learning_curve"]["cv"][-1], abs=0.1)
+
+
+def test_learning_curve_for_classification_sorted_by_class():
+    rng = np.random.default_rng(1)
+    n = 600
+    X = pd.DataFrame({"a": rng.normal(size=n)})
+    y = pd.Series(np.where(X["a"] + rng.normal(scale=0.5, size=n) > 0, "late", "on_time"))
+    order = np.argsort(y.to_numpy(), kind="stable")
+    shuffled, _ = train_and_select(X, y, "classification")
+    srt, _ = train_and_select(X.iloc[order].reset_index(drop=True), y.iloc[order].reset_index(drop=True), "classification")
+    assert srt["learning_curve"] is not None
+    assert srt["learning_curve"]["cv"][-1] == pytest.approx(shuffled["learning_curve"]["cv"][-1], abs=0.1)
+
+
+def test_a_failing_learning_curve_never_fails_the_run(monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(train, "learning_curve", boom)
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(size=200)})
+    res, pipe = train_and_select(X, X["a"] + rng.normal(size=200), "regression")
+    assert res["learning_curve"] is None and res["learning_curve_skipped"] == "Learning curve could not be computed"
+    assert len(pipe.predict(X.iloc[:2])) == 2
+
+
+def skewed_frame(signal=True, n=800, seed=4):
+    rng = np.random.default_rng(seed)
+    X = pd.DataFrame({"a": rng.normal(size=n), "b": rng.normal(size=n)})
+    y = np.exp((1.2 * X["a"] if signal else 0) + rng.normal(scale=0.5 if signal else 1.0, size=n))
+    return X, pd.Series(y)
+
+
+def test_skewed_target_picks_the_lowest_mae_and_ranks_by_it():
+    X, y = skewed_frame()
+    res, _ = train_and_select(X, y, "regression")
+    maes = [r["metrics"]["mae"]["mean"] for r in res["leaderboard"]]
+    assert maes == sorted(maes)  # lowest error first
+    real = [r for r in res["leaderboard"] if r["model"] != "baseline"]
+    assert res["best_model"] == real[0]["model"] == min(real, key=lambda r: r["metrics"]["mae"]["mean"])["model"]
+    assert res["weak_model"] is False
+
+
+def test_skewed_noise_target_is_weak_by_mae_improvement():
+    X, y = skewed_frame(signal=False)
+    res, _ = train_and_select(X, y, "regression")
+    assert res["skewed_target"] is True and res["weak_model"] is True
+    assert res["mae_improvement_vs_baseline"] < 0.10
+
+
+def test_skewed_unstable_uses_relative_mae_spread():
+    def r(name, mae, std):
+        row = mae_row(name, mae, mae)
+        row["metrics"]["mae"]["std"] = std
+        row["metrics"]["r2"]["std"] = 0.5  # a wide R2 spread alone must not make it unstable
+        return row
+
+    board = [r("baseline", 100.0, 5.0), r("linear", 40.0, 12.1), r("random_forest", 40.0, 11.9)]
+    _diagnose(board, "r2", skewed=True)
+    by = {x["model"]: x for x in board}
+    assert by["linear"]["unstable"] is True and by["random_forest"]["unstable"] is False
+
+
+def test_class_weighting_leaves_the_baseline_alone():
+    X = pd.DataFrame({"a": np.arange(100.0)})
+    plain, weighted = _candidates("classification", X), _candidates("classification", X, imbalanced=True)
+    assert plain["baseline"].named_steps["model"].get_params() == weighted["baseline"].named_steps["model"].get_params()
+    assert weighted["baseline"].named_steps["model"].strategy == "most_frequent"
+
+
+def test_weighted_boosting_is_capped_and_predicts_probabilities():
+    rng = np.random.default_rng(0)
+    n = 3000
+    X = pd.DataFrame({"a": rng.normal(size=n)})
+    y = pd.Series(np.where(X["a"] > 1.5, "late", "ok"))
+    pipe = _candidates("classification", X, imbalanced=True)["gradient_boosting"]
+    capper = pipe.named_steps["model"]
+    capper.set_params(max_rows=500)
+    pipe.fit(X, y)
+    assert capper.estimator_.n_features_in_ == 1 and list(pipe.classes_) == ["late", "ok"]
+    assert pipe.predict_proba(X.iloc[:4]).shape == (4, 2)
+    assert (pipe.predict(X) == y).mean() > 0.9
