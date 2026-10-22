@@ -5,6 +5,7 @@ import {
   baselineRow,
   bestRow,
   confusionInsight,
+  fitBanners,
   forecastInsight,
   formatMetric,
   formatStat,
@@ -12,8 +13,11 @@ import {
   getPrediction,
   headline,
   holdoutText,
+  imbalanceNote,
   importanceInsight,
   leakageBannerText,
+  learningCurveChart,
+  logScaleNote,
   METRIC_HELP,
   metricName,
   metricsFor,
@@ -32,6 +36,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { ConfusionMatrix } from "./ConfusionMatrix";
 import { ForecastChart } from "./ForecastChart";
+import { LearningCurveChart } from "./LearningCurveChart";
 import { ModelLeaderboard } from "./ModelLeaderboard";
 import { StageWarnings } from "./StageWarnings";
 
@@ -54,18 +59,17 @@ function MetricTiles({ prediction }: { prediction: PredictionPayload }) {
   const best = bestRow(prediction);
   const base = baselineRow(prediction);
   if (!best) return null;
+  const keys = metricsFor(prediction).filter((k) => best.metrics[k]);
   return (
-    <dl className="grid gap-3 sm:grid-cols-3">
-      {metricsFor(prediction)
-        .filter((k) => best.metrics[k])
-        .map((k) => (
-          <div key={k} className="rounded-xl border border-frost bg-frost-light/40 p-3" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
-            <dt className="text-xs font-semibold text-primary-800">{metricName(k)}</dt>
-            <dd className="mt-0.5 text-lg font-semibold tabular-nums text-primary-900">{formatStat(k, best.metrics[k])}</dd>
-            {base?.metrics[k] && <dd className="text-xs text-muted-700">Simple guess: {formatMetric(k, base.metrics[k].mean)}</dd>}
-            <dd className="mt-1 text-xs text-muted-700">{METRIC_HELP[k]}</dd>
-          </div>
-        ))}
+    <dl className={`grid gap-3 ${keys.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
+      {keys.map((k) => (
+        <div key={k} className="rounded-xl border border-frost bg-frost-light/40 p-3" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
+          <dt className="text-xs font-semibold text-primary-800">{metricName(k)}</dt>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-primary-900">{formatStat(k, best.metrics[k])}</dd>
+          {base?.metrics[k] && <dd className="text-xs text-muted-700">Simple guess: {formatMetric(k, base.metrics[k].mean)}</dd>}
+          <dd className="mt-1 text-xs text-muted-700">{METRIC_HELP[k]}</dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -78,6 +82,8 @@ function Notes({ prediction }: { prediction: PredictionPayload }) {
     lines.push(
       `${prediction.rows_dropped_imputed.toLocaleString()} rows were left out because their ${prediction.target} value was missing before cleaning. Filled-in values are never used as answers to learn from.`,
     );
+  const extra = [imbalanceNote(prediction), logScaleNote(prediction)].filter((n): n is string => n !== null);
+  lines.push(...extra);
   lines.push("Every score above is measured on rows the model did not see while learning, repeated over 5 rounds.");
   return (
     <ul className="space-y-1 text-xs text-muted-700">
@@ -91,6 +97,7 @@ function Notes({ prediction }: { prediction: PredictionPayload }) {
 function ModelCard({ prediction }: { prediction: PredictionPayload }) {
   const leak = leakageBannerText(prediction);
   const insights = predictionInsights(prediction);
+  const fitNotes = fitBanners(prediction);
   return (
     <Card className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -108,6 +115,12 @@ function ModelCard({ prediction }: { prediction: PredictionPayload }) {
           {prediction.leakage_warning?.reason && <p className="font-normal">{prediction.leakage_warning.reason}</p>}
         </Banner>
       )}
+
+      {fitNotes.map((b) => (
+        <Banner key={b.text} tone={b.tone}>
+          {b.text}
+        </Banner>
+      ))}
 
       <p data-testid="model-headline" className="text-lg font-semibold text-primary-900">
         {headline(prediction)}
@@ -163,12 +176,34 @@ function PredictionCharts({ prediction }: { prediction: PredictionPayload }) {
       ),
     });
   }
-  if (cards.length === 0) return null;
-  return <div className="grid gap-4 lg:grid-cols-2">{cards.map((c) => (
-        <div key={c.key} className="min-w-0">
-          {c.node}
-        </div>
-      ))}</div>;
+  const curve = prediction.learning_curve;
+  if (curve) {
+    const spec = learningCurveChart(curve, "Does more data help?");
+    cards.push({
+      key: spec.id,
+      node: (
+        <ErrorBoundary fallback={<p className="text-sm text-muted-700">This chart couldn&apos;t be displayed.</p>}>
+          <ChartCard spec={spec}>
+            <LearningCurveChart spec={spec} />
+          </ChartCard>
+        </ErrorBoundary>
+      ),
+    });
+  }
+  const skipped = !curve && prediction.learning_curve_skipped;
+  if (cards.length === 0 && !skipped) return null;
+  return (
+    <div className="space-y-2">
+      <div className="grid gap-4 lg:grid-cols-2">
+        {cards.map((c) => (
+          <div key={c.key} className="min-w-0">
+            {c.node}
+          </div>
+        ))}
+      </div>
+      {skipped && <p className="text-xs text-muted-700">Learning curve: {skipped}</p>}
+    </div>
+  );
 }
 
 const isCleaningAdded = (column: string): boolean => column.startsWith("is_outlier_") || column.endsWith("_was_missing");

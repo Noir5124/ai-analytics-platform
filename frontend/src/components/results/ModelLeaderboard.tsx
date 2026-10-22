@@ -1,10 +1,44 @@
-import { formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, sortLeaderboard } from "../../lib/predictions";
-import type { PredictionPayload } from "../../lib/predictions";
+import { fitInfo, formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, NO_GAP_HELP, sortLeaderboard, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
+import type { LeaderboardRow, PredictionPayload } from "../../lib/predictions";
 import { Badge } from "../ui/Badge";
+
+function MetricHead({ k, ranked = false }: { k: string; ranked?: boolean }) {
+  return (
+    <th scope="col" className="px-3 py-2 text-right font-semibold" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
+      {metricName(k)}
+      {ranked && <span className="ml-1 text-[10px] font-medium normal-case text-primary-600">(ranked by)</span>}
+    </th>
+  );
+}
+
+function MetricCell({ k, row }: { k: string; row: LeaderboardRow }) {
+  return <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{row.metrics[k] ? formatStat(k, row.metrics[k]) : "—"}</td>;
+}
+
+function FitCell({ row }: { row: LeaderboardRow }) {
+  const info = fitInfo(row);
+  if (!info && !row.unstable) return <span className="text-muted-700">—</span>;
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {info && (
+        <Badge tone={info.tone} title={info.help + (row.gap_reliable === false ? NO_GAP_HELP : "")}>
+          {info.label}
+        </Badge>
+      )}
+      {row.unstable && (
+        <Badge tone="neutral" title={UNSTABLE_HELP}>
+          Unstable
+        </Badge>
+      )}
+    </span>
+  );
+}
 
 /** Every candidate scored on unseen data, best first. The simple-guess row is always shown for comparison. */
 export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload }) {
-  const metrics = metricsFor(prediction);
+  const all = metricsFor(prediction);
+  const metrics = [prediction.primary_metric, ...all.filter((k) => k !== prediction.primary_metric)].filter((k) => all.includes(k));
+  const [primary, ...others] = metrics;
   const rows = sortLeaderboard(prediction);
   return (
     <div className="overflow-x-auto">
@@ -13,11 +47,13 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
         <thead>
           <tr className="border-b border-frost text-xs uppercase tracking-wide text-muted-700">
             <th scope="col" className="py-2 pr-4 font-semibold">Model</th>
-            {metrics.map((k) => (
-              <th key={k} scope="col" className="px-3 py-2 text-right font-semibold" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
-                {metricName(k)}
-                {k === prediction.primary_metric && <span className="ml-1 text-[10px] font-medium normal-case text-primary-600">(ranked by)</span>}
-              </th>
+            {primary && <MetricHead k={primary} ranked />}
+            <th scope="col" className="px-3 py-2 text-right font-semibold" title="Score on the rows the model learned from. Much higher than the held-out score means it memorised.">
+              Training score
+            </th>
+            <th scope="col" className="px-3 py-2 font-semibold">Fit</th>
+            {others.map((k) => (
+              <MetricHead key={k} k={k} />
             ))}
           </tr>
         </thead>
@@ -38,10 +74,15 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
                     {baseline && <span className="text-xs font-normal">always predicts the average or most common value</span>}
                   </span>
                 </th>
-                {metrics.map((k) => (
-                  <td key={k} className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
-                    {r.metrics[k] ? formatStat(k, r.metrics[k]) : "—"}
-                  </td>
+                {primary && <MetricCell k={primary} row={r} />}
+                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums" data-testid={`train-${r.model}`}>
+                  {trainScoreText(prediction, r)}
+                </td>
+                <td className="px-3 py-2.5">
+                  <FitCell row={r} />
+                </td>
+                {others.map((k) => (
+                  <MetricCell key={k} k={k} row={r} />
                 ))}
               </tr>
             );

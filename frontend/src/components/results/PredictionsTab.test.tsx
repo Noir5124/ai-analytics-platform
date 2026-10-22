@@ -150,3 +150,120 @@ describe("PredictionsTab forecast", () => {
     expect(screen.queryByTestId("forecast-chart")).not.toBeInTheDocument();
   });
 });
+
+const withFit = (over: Partial<PredictionPayload> = {}) => {
+  const base = prediction();
+  return prediction({
+    leaderboard: [
+      { ...base.leaderboard[0], train: 0, fit: null },
+      { ...base.leaderboard[1], train: 0.43, gap: 0.02, fit: "good", gap_reliable: true, unstable: false },
+      { ...base.leaderboard[2], train: 0.95, gap: 0.33, fit: "overfitting_severe", gap_reliable: true, unstable: true },
+    ],
+    fit_summary: { fit: "overfitting_severe", train: 0.95, gap: 0.33, gap_reliable: true, unstable: true },
+    ...over,
+  });
+};
+
+describe("PredictionsTab fit diagnostics", () => {
+  it("shows training score, fit badge and an unstable chip per model", () => {
+    renderTab(withFit());
+    const boost = screen.getByTestId("model-row-gradient_boosting");
+    expect(within(boost).getByTestId("train-gradient_boosting")).toHaveTextContent("0.95");
+    const badge = within(boost).getByText("Severe overfitting");
+    expect(badge).toHaveClass("text-danger");
+    expect(badge).toHaveAttribute("title", expect.stringContaining("memorised noise"));
+    expect(within(boost).getByText("Unstable")).toBeInTheDocument();
+    expect(within(screen.getByTestId("model-row-linear")).getByText("Good fit")).toHaveClass("text-success");
+    expect(within(screen.getByTestId("model-row-baseline")).queryByText(/fit/i)).not.toBeInTheDocument();
+  });
+
+  it("uses a muted badge for no signal and a warning badge for overfitting", () => {
+    const base = withFit();
+    const lb = [...base.leaderboard];
+    lb[1] = { ...lb[1], fit: "no_signal" };
+    lb[2] = { ...lb[2], fit: "overfitting", unstable: false };
+    renderTab({ ...base, leaderboard: lb });
+    expect(screen.getByText("No signal")).toHaveClass("text-muted-700");
+    expect(screen.getByText("Overfitting")).toHaveClass("text-warning");
+  });
+
+  it("warns when the best model may be overfitting and when scores are unstable", () => {
+    renderTab(withFit());
+    expect(screen.getByText(/The best model may be overfitting — trust the held-out score, not the training score/)).toBeInTheDocument();
+    expect(screen.getByText("Scores vary a lot between data splits — treat with caution")).toBeInTheDocument();
+  });
+
+  it("shows no fit banners for a good, stable fit", () => {
+    renderTab(withFit({ fit_summary: { fit: "good", train: 0.7, gap: 0.05, gap_reliable: true, unstable: false } }));
+    expect(screen.queryByText(/may be overfitting/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/vary a lot/)).not.toBeInTheDocument();
+  });
+
+  it("shows no fit badges for a run saved before the fit fields existed", () => {
+    renderTab(prediction());
+    expect(screen.queryByText("Good fit")).not.toBeInTheDocument();
+  });
+});
+
+describe("PredictionsTab headline variants and notes", () => {
+  it("leads a number target with the error improvement when known", () => {
+    renderTab(prediction({ mae_improvement_vs_baseline: 0.444 }));
+    expect(screen.getByTestId("model-headline")).toHaveTextContent(
+      "Best model: Gradient boosting · Typical error 44% lower than the simple guess (MAE 500 vs 900) · R² 0.62 (± 0.03)",
+    );
+  });
+
+  it("says when the typical error is no lower than the simple guess", () => {
+    renderTab(prediction({ mae_improvement_vs_baseline: 0.001 }));
+    expect(screen.getByTestId("model-headline")).toHaveTextContent("Typical error no lower than the simple guess");
+  });
+
+  it("notes the log-scale training", () => {
+    renderTab(prediction({ target_transform: "log1p" }));
+    expect(screen.getByText("Trained on a log scale because a few very large values dominate")).toBeInTheDocument();
+  });
+
+  const classification = (over: Partial<PredictionPayload> = {}) =>
+    prediction({
+      task: "classification",
+      primary_metric: "f1_macro",
+      leaderboard: [
+        { model: "baseline", metrics: { accuracy: { mean: 0.96, std: 0.01 }, f1_macro: { mean: 0.49, std: 0 }, balanced_accuracy: { mean: 0.5, std: 0 } } },
+        { model: "random_forest", metrics: { accuracy: { mean: 0.9, std: 0.02 }, f1_macro: { mean: 0.62, std: 0.03 }, balanced_accuracy: { mean: 0.65, std: 0.04 } } },
+      ],
+      best_model: "random_forest",
+      ...over,
+    });
+
+  it("shows a balanced accuracy tile and the rare-outcome note for imbalanced targets", () => {
+    renderTab(classification({ imbalanced: true, minority_share: 0.043 }));
+    expect(screen.getAllByText("Balanced accuracy").length).toBeGreaterThan(0);
+    expect(screen.getByText("Rare outcome (4.3%) — classes were weighted so the model doesn't just predict the common case")).toBeInTheDocument();
+  });
+
+  it("has no rare-outcome note for balanced targets", () => {
+    renderTab(classification({ imbalanced: false, minority_share: 0.4 }));
+    expect(screen.queryByText(/Rare outcome/)).not.toBeInTheDocument();
+  });
+});
+
+describe("PredictionsTab learning curve", () => {
+  const curve = { sizes: [100, 300, 600, 1000], train: [0.9, 0.8, 0.75, 0.7], cv: [0.3, 0.45, 0.5, 0.58], more_data_helps: true };
+
+  it("draws the curve with the more-data insight", () => {
+    renderTab(prediction({ learning_curve: curve }));
+    expect(screen.getByTestId("learning-curve-chart")).toBeInTheDocument();
+    expect(screen.getByText("More data would likely improve this model")).toBeInTheDocument();
+  });
+
+  it("says more data is unlikely to help when the curve is flat", () => {
+    renderTab(prediction({ learning_curve: { ...curve, more_data_helps: false } }));
+    expect(screen.getByText("More data is unlikely to help — the model has learned what this data can teach")).toBeInTheDocument();
+  });
+
+  it("hides the chart and shows the reason when it was skipped", () => {
+    renderTab(prediction({ learning_curve: null, learning_curve_skipped: "Skipped for datasets above 20,000 rows to keep the run fast." }));
+    expect(screen.queryByTestId("learning-curve-chart")).not.toBeInTheDocument();
+    expect(screen.getByText(/Learning curve: Skipped for datasets above 20,000 rows/)).toBeInTheDocument();
+  });
+});

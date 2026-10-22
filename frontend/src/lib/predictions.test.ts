@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRunOptions, confusionInsight, formatMetric, forecastInsight, getForecast, getPrediction, headline, horizonLabel, initialOptions,
-  leakageBannerText, missingOption, sortLeaderboard,
+  fitBanners, imbalanceNote, learningCurveInsight, leakageBannerText, logScaleNote, missingOption, sortLeaderboard,
 } from "./predictions";
 import type { ForecastPayload } from "./predictions";
 import { prediction } from "./predictionFixtures";
@@ -103,5 +103,37 @@ describe("forecast wording", () => {
       reason: "Needs at least 12 periods of history",
     });
     expect(getForecast({})).toBeNull();
+  });
+});
+
+describe("fit wording", () => {
+  const fit = (f: "good" | "overfitting" | "overfitting_severe" | "no_signal", unstable = false) => ({ fit: f, train: 0.9, gap: 0.3, gap_reliable: true, unstable });
+
+  it("raises a warning only for overfitting best models, and an info for instability", () => {
+    expect(fitBanners(prediction({ fit_summary: fit("good") }))).toEqual([]);
+    expect(fitBanners(prediction({ fit_summary: fit("no_signal") }))).toEqual([]);
+    expect(fitBanners(prediction({ fit_summary: fit("overfitting") })).map((b) => b.tone)).toEqual(["warning"]);
+    expect(fitBanners(prediction({ fit_summary: fit("overfitting_severe", true) })).map((b) => b.tone)).toEqual(["warning", "info"]);
+    expect(fitBanners(prediction({ fit_summary: fit("good", true) })).map((b) => b.tone)).toEqual(["info"]);
+    expect(fitBanners(prediction())).toEqual([]);
+  });
+
+  it("describes the headline by error improvement for number targets", () => {
+    const p = prediction({ mae_improvement_vs_baseline: 0.5 });
+    expect(headline(p)).toBe("Best model: Gradient boosting · Typical error 50% lower than the simple guess (MAE 500 vs 900) · R² 0.62 (± 0.03)");
+    expect(headline(prediction({ mae_improvement_vs_baseline: null }))).toBe("Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
+  });
+
+  it("writes the imbalance and log-scale notes only when they apply", () => {
+    expect(imbalanceNote(prediction({ imbalanced: true, minority_share: 0.12 }))).toMatch(/Rare outcome \(12%\)/);
+    expect(imbalanceNote(prediction({ imbalanced: false, minority_share: 0.4 }))).toBeNull();
+    expect(logScaleNote(prediction({ target_transform: "log1p" }))).toMatch(/log scale/);
+    expect(logScaleNote(prediction({ target_transform: null }))).toBeNull();
+  });
+
+  it("words the learning-curve insight from the more_data_helps flag", () => {
+    const lc = { sizes: [1, 2, 3, 4], train: [1, 1, 1, 1], cv: [0, 0, 0, 0] };
+    expect(learningCurveInsight({ ...lc, more_data_helps: true })).toBe("More data would likely improve this model");
+    expect(learningCurveInsight({ ...lc, more_data_helps: false })).toMatch(/unlikely to help/);
   });
 });

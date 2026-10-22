@@ -60,9 +60,24 @@ export interface MetricStat {
   std: number;
 }
 
+export type FitLabel = "good" | "overfitting" | "overfitting_severe" | "no_signal";
+
 export interface LeaderboardRow {
   model: string;
   metrics: Record<string, MetricStat>;
+  /** Mean primary score on the data each model learned from (older runs do not have the fit fields). */
+  train?: number;
+  gap?: number;
+  fit?: FitLabel | null;
+  gap_reliable?: boolean;
+  unstable?: boolean;
+}
+
+export interface LearningCurve {
+  sizes: number[];
+  train: number[];
+  cv: number[];
+  more_data_helps: boolean;
 }
 
 export interface ExcludedFeature {
@@ -92,6 +107,15 @@ export interface PredictionPayload {
   rows_used: number;
   rows_dropped_imputed?: number;
   sample_capped: boolean;
+  fit_summary?: { fit: FitLabel | null; train: number; gap: number; gap_reliable: boolean; unstable: boolean };
+  learning_curve?: LearningCurve | null;
+  learning_curve_skipped?: string | null;
+  imbalanced?: boolean;
+  minority_share?: number | null;
+  skewed_target?: boolean;
+  target_transform?: "log1p" | null;
+  /** Fraction (0..1): how much lower the best model's typical error is than the simple guess's. */
+  mae_improvement_vs_baseline?: number | null;
   confusion_matrix?: { labels: (string | number)[]; counts: number[][] };
 }
 
@@ -153,7 +177,7 @@ export const MODEL_LABEL: Record<string, string> = {
 export const modelLabel = (id: string): string => MODEL_LABEL[id] ?? id.replace(/_/g, " ");
 
 export const METRIC_NAME: Record<string, string> = {
-  r2: "R²", mae: "MAE", rmse: "RMSE", accuracy: "Accuracy", f1_macro: "Macro F1", roc_auc: "ROC-AUC",
+  r2: "R²", mae: "MAE", rmse: "RMSE", accuracy: "Accuracy", f1_macro: "Macro F1", balanced_accuracy: "Balanced accuracy", roc_auc: "ROC-AUC",
 };
 export const METRIC_HELP: Record<string, string> = {
   r2: "share of variation explained (1 = perfect, 0 = no better than the average)",
@@ -161,6 +185,7 @@ export const METRIC_HELP: Record<string, string> = {
   rmse: "typical error, penalising big misses",
   accuracy: "share of unseen rows classified correctly",
   f1_macro: "balance across classes",
+  balanced_accuracy: "accuracy averaged over each outcome, so a rare outcome counts as much as a common one",
   roc_auc: "ranking quality (0.5 = random)",
 };
 export const metricName = (key: string): string => METRIC_NAME[key] ?? key;
@@ -168,7 +193,7 @@ export const metricName = (key: string): string => METRIC_NAME[key] ?? key;
 /** Metric columns shown for each task, in display order (ROC-AUC only appears for two-class targets). */
 export const METRICS_BY_TASK: Record<PredictionTask, string[]> = {
   regression: ["r2", "mae", "rmse"],
-  classification: ["accuracy", "f1_macro", "roc_auc"],
+  classification: ["accuracy", "f1_macro", "balanced_accuracy", "roc_auc"],
 };
 
 export const metricsFor = (p: PredictionPayload): string[] => METRICS_BY_TASK[p.task].filter((k) => p.leaderboard.some((r) => k in r.metrics));
@@ -191,14 +216,92 @@ export const sortLeaderboard = (p: PredictionPayload): LeaderboardRow[] =>
   [...p.leaderboard].sort((a, b) => (b.metrics[p.primary_metric]?.mean ?? -Infinity) - (a.metrics[p.primary_metric]?.mean ?? -Infinity));
 
 /** "Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00". When the best does not beat the simple
- *  guess it is only "Best of the trained models": nothing here is good. */
+ *  guess it is only "Best of the trained models": nothing here is good. For a number target whose error comparison is
+ *  known it leads with that: "Typical error 44% lower than the simple guess (MAE 500 vs 900) · R² 0.62 (± 0.03)". */
 export function headline(p: PredictionPayload): string {
   const best = bestRow(p)?.metrics[p.primary_metric];
   const base = baselineRow(p)?.metrics[p.primary_metric];
   const lead = best && base && best.mean <= base.mean ? "Best of the trained models" : "Best model";
   if (!best) return `${lead}: ${modelLabel(p.best_model)}`;
+  const gain = p.mae_improvement_vs_baseline;
+  const mae = bestRow(p)?.metrics.mae;
+  const baseMae = baselineRow(p)?.metrics.mae;
+  if (p.task === "regression" && typeof gain === "number" && mae && baseMae) {
+    const errors = `MAE ${formatMetric("mae", mae.mean)} vs ${formatMetric("mae", baseMae.mean)}`;
+    const text = gain >= 0.005 ? `Typical error ${pctText(gain * 100)} lower than the simple guess (${errors})` : `Typical error no lower than the simple guess (${errors})`;
+    return `${lead}: ${modelLabel(p.best_model)} · ${text} · ${metricName(p.primary_metric)} ${formatStat(p.primary_metric, best)}`;
+  }
   const guess = base ? ` vs simple guess ${formatMetric(p.primary_metric, base.mean)}` : "";
   return `${lead}: ${modelLabel(p.best_model)} · ${metricName(p.primary_metric)} ${formatStat(p.primary_metric, best)}${guess}`;
+}
+
+// ---- Fit diagnostics -----------------------------------------------------------------------------------------
+
+export interface FitInfo {
+  label: string;
+  tone: "success" | "warning" | "danger" | "neutral";
+  help: string;
+}
+
+export const FIT_INFO: Record<FitLabel, FitInfo> = {
+  good: { label: "Good fit", tone: "success", help: "Scores about the same on rows it learned from and on rows it has never seen." },
+  overfitting: {
+    label: "Overfitting", tone: "warning",
+    help: "Scores much higher on data it learned from than on new data — it memorised noise. Trust the held-out score, not the training score.",
+  },
+  overfitting_severe: {
+    label: "Severe overfitting", tone: "danger",
+    help: "Scores far higher on data it learned from than on new data — it memorised noise. Trust the held-out score, not the training score.",
+  },
+  no_signal: { label: "No signal", tone: "neutral", help: "Barely beats the simple guess on new data: the inputs do not explain this target." },
+};
+
+export const UNSTABLE_HELP = "The score changes a lot between the test rounds, so it is less certain than it looks.";
+export const NO_GAP_HELP = " The gap between training and held-out scores is not used for this model: a few very large values make it unreliable.";
+
+export const fitInfo = (row: Pick<LeaderboardRow, "fit">): FitInfo | null => (row.fit ? FIT_INFO[row.fit] ?? null : null);
+
+export const trainScoreText = (p: PredictionPayload, row: LeaderboardRow): string =>
+  typeof row.train === "number" ? formatMetric(p.primary_metric, row.train) : "—";
+
+export interface FitBanner {
+  tone: "warning" | "info";
+  text: string;
+}
+
+/** Banners about the best model's fit: possible overfitting, then instability. */
+export function fitBanners(p: PredictionPayload): FitBanner[] {
+  const out: FitBanner[] = [];
+  const fit = p.fit_summary;
+  if (!fit) return out;
+  if (fit.fit === "overfitting" || fit.fit === "overfitting_severe")
+    out.push({ tone: "warning", text: "The best model may be overfitting — trust the held-out score, not the training score" });
+  if (fit.unstable) out.push({ tone: "info", text: "Scores vary a lot between data splits — treat with caution" });
+  return out;
+}
+
+export function imbalanceNote(p: PredictionPayload): string | null {
+  if (!p.imbalanced || typeof p.minority_share !== "number") return null;
+  return `Rare outcome (${pctText(p.minority_share * 100)}) — classes were weighted so the model doesn't just predict the common case`;
+}
+
+export const logScaleNote = (p: PredictionPayload): string | null =>
+  p.target_transform === "log1p" ? "Trained on a log scale because a few very large values dominate" : null;
+
+export function learningCurveInsight(lc: LearningCurve): string {
+  return lc.more_data_helps
+    ? "More data would likely improve this model"
+    : "More data is unlikely to help — the model has learned what this data can teach";
+}
+
+export function learningCurveChart(lc: LearningCurve, title: string): ChartSpec {
+  return {
+    id: "prediction_learning_curve", type: "line", title, x: "rows",
+    subtitle: "Score on training rows vs unseen rows as the model is given more rows to learn from",
+    series: [{ key: "cv", label: "Unseen rows" }, { key: "train", label: "Training rows" }],
+    data: lc.sizes.map((n, i) => ({ rows: n, cv: lc.cv[i], train: lc.train[i] })),
+    insight: learningCurveInsight(lc),
+  };
 }
 
 export function leakageBannerText(p: Pick<PredictionPayload, "suspiciously_good" | "leakage_warning">): string | null {
