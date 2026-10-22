@@ -71,9 +71,14 @@ export interface LeaderboardRow {
   fit?: FitLabel | null;
   gap_reliable?: boolean;
   unstable?: boolean;
+  /** Typical error on the rows the model learned from / on unseen rows (set for number targets). */
+  train_mae?: number;
+  cv_mae?: number;
 }
 
 export interface LearningCurve {
+  /** "mae": train/cv are typical errors (lower is better); otherwise scores (higher is better). */
+  metric?: "mae" | "score";
   sizes: number[];
   train: number[];
   cv: number[];
@@ -108,6 +113,8 @@ export interface PredictionPayload {
   rows_dropped_imputed?: number;
   sample_capped: boolean;
   fit_summary?: { fit: FitLabel | null; train: number; gap: number; gap_reliable: boolean; unstable: boolean };
+  /** "mae" when the fit diagnostics use typical error (skewed number targets), else the primary metric. */
+  diagnostic_metric?: string;
   learning_curve?: LearningCurve | null;
   learning_curve_skipped?: string | null;
   imbalanced?: boolean;
@@ -261,8 +268,17 @@ export const NO_GAP_HELP = " The gap between training and held-out scores is not
 
 export const fitInfo = (row: Pick<LeaderboardRow, "fit">): FitInfo | null => (row.fit ? FIT_INFO[row.fit] ?? null : null);
 
-export const trainScoreText = (p: PredictionPayload, row: LeaderboardRow): string =>
-  typeof row.train === "number" ? formatMetric(p.primary_metric, row.train) : "—";
+export const diagnosesByError = (p: PredictionPayload): boolean => p.diagnostic_metric === "mae";
+
+export const trainScoreHeader = (p: PredictionPayload): string => (diagnosesByError(p) ? "Training error (MAE)" : "Training score");
+
+export function trainScoreText(p: PredictionPayload, row: LeaderboardRow): string {
+  if (diagnosesByError(p)) return typeof row.train_mae === "number" ? formatMetric("mae", row.train_mae) : "—";
+  return typeof row.train === "number" ? formatMetric(p.primary_metric, row.train) : "—";
+}
+
+export const SKEWED_R2_NOTE = "R² is pulled down by a few extreme values — typical error is the better guide here.";
+export const skewedR2Note = (p: PredictionPayload): string | null => (p.task === "regression" && p.skewed_target ? SKEWED_R2_NOTE : null);
 
 export interface FitBanner {
   tone: "warning" | "info";
@@ -295,9 +311,11 @@ export function learningCurveInsight(lc: LearningCurve): string {
 }
 
 export function learningCurveChart(lc: LearningCurve, title: string): ChartSpec {
+  const error = lc.metric === "mae";
   return {
     id: "prediction_learning_curve", type: "line", title, x: "rows",
-    subtitle: "Score on training rows vs unseen rows as the model is given more rows to learn from",
+    ...(error ? { y: "Typical error (lower is better)" } : {}),
+    subtitle: `${error ? "Typical error" : "Score"} on training rows vs unseen rows as the model is given more rows to learn from`,
     series: [{ key: "cv", label: "Unseen rows" }, { key: "train", label: "Training rows" }],
     data: lc.sizes.map((n, i) => ({ rows: n, cv: lc.cv[i], train: lc.train[i] })),
     insight: learningCurveInsight(lc),

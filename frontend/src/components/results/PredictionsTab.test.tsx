@@ -267,3 +267,40 @@ describe("PredictionsTab learning curve", () => {
     expect(screen.getByText(/Learning curve: Skipped for datasets above 20,000 rows/)).toBeInTheDocument();
   });
 });
+
+describe("PredictionsTab skewed number targets", () => {
+  const skewed = () => {
+    const base = withFit();
+    return {
+      ...base,
+      skewed_target: true,
+      diagnostic_metric: "mae",
+      leaderboard: base.leaderboard.map((r, i) => ({ ...r, train_mae: [900, 650, 320][i], cv_mae: [900, 700, 500][i] })),
+      learning_curve: { metric: "mae" as const, sizes: [100, 300, 600, 1000], train: [300, 320, 330, 320], cv: [700, 600, 520, 500], more_data_helps: true },
+    };
+  };
+
+  it("shows training error (MAE) instead of the training score", () => {
+    renderTab(skewed());
+    expect(screen.getByText("Training error (MAE)")).toBeInTheDocument();
+    expect(screen.queryByText("Training score")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("model-row-gradient_boosting")).getByTestId("train-gradient_boosting")).toHaveTextContent("320");
+  });
+
+  it("explains that R² is pulled down by extreme values", () => {
+    renderTab(skewed());
+    expect(screen.getByTestId("r2-note")).toHaveTextContent("R² is pulled down by a few extreme values — typical error is the better guide here.");
+  });
+
+  it("labels the learning curve as a typical error where lower is better", () => {
+    renderTab(skewed());
+    expect(screen.getByText("Typical error (lower is better)")).toBeInTheDocument();
+  });
+
+  it("keeps the score header, no R² note and a plain curve for ordinary targets", () => {
+    renderTab(withFit({ learning_curve: { sizes: [1, 2, 3, 4], train: [0.9, 0.8, 0.7, 0.7], cv: [0.3, 0.4, 0.5, 0.5], more_data_helps: false } }));
+    expect(screen.getByText("Training score")).toBeInTheDocument();
+    expect(screen.queryByTestId("r2-note")).not.toBeInTheDocument();
+    expect(screen.queryByText("Typical error (lower is better)")).not.toBeInTheDocument();
+  });
+});

@@ -1,4 +1,4 @@
-import { fitInfo, formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, NO_GAP_HELP, sortLeaderboard, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
+import { fitInfo, formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, NO_GAP_HELP, sortLeaderboard, trainScoreHeader, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
 import type { LeaderboardRow, PredictionPayload } from "../../lib/predictions";
 import { Badge } from "../ui/Badge";
 
@@ -48,8 +48,8 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
           <tr className="border-b border-frost text-xs uppercase tracking-wide text-muted-700">
             <th scope="col" className="py-2 pr-4 font-semibold">Model</th>
             {primary && <MetricHead k={primary} ranked />}
-            <th scope="col" className="px-3 py-2 text-right font-semibold" title="Score on the rows the model learned from. Much higher than the held-out score means it memorised.">
-              Training score
+            <th scope="col" className="px-3 py-2 text-right font-semibold" title="How the model does on the rows it learned from. A big difference from the held-out result means it memorised.">
+              {trainScoreHeader(prediction)}
             </th>
             <th scope="col" className="px-3 py-2 font-semibold">Fit</th>
             {others.map((k) => (

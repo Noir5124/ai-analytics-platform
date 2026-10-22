@@ -9,7 +9,7 @@ from sklearn.model_selection import KFold, cross_validate
 from sklearn.pipeline import Pipeline
 
 from app.models import train
-from app.models.train import _candidates, _diagnose, _preprocessor, fit_label, train_and_select
+from app.models.train import _candidates, _diagnose, _preprocessor, fit_label, fit_label_mae, train_and_select
 
 
 def row(name, mean, std, train_score):
@@ -86,9 +86,23 @@ def test_skewed_target_uses_log_transform_and_lowers_error():
     base = next(r for r in res["leaderboard"] if r["model"] == "baseline")
     assert res["mae_improvement_vs_baseline"] == pytest.approx(1 - best["metrics"]["mae"]["mean"] / base["metrics"]["mae"]["mean"])
     assert 0 < res["mae_improvement_vs_baseline"] < 1
-    assert all(r["gap_reliable"] is False for r in res["leaderboard"] if r["model"] != "baseline")
-    assert res["fit_summary"]["gap_reliable"] is False
+    assert all(r["gap_reliable"] is True for r in res["leaderboard"])
+    assert res["diagnostic_metric"] == "mae" and res["fit_summary"]["gap_reliable"] is True
+    for r in res["leaderboard"]:  # diagnostics are on typical error, relative gap
+        assert r["train_mae"] > 0 and r["cv_mae"] == r["metrics"]["mae"]["mean"]
+        assert r["gap"] == pytest.approx((r["cv_mae"] - r["train_mae"]) / r["cv_mae"])
+    assert res["learning_curve"]["metric"] == "mae" and all(v > 0 for v in res["learning_curve"]["cv"])
+    assert res["fit_summary"]["train_mae"] > 0
     json.dumps(res, allow_nan=False)
+
+
+def test_log_transform_skips_the_linear_model():
+    X = pd.DataFrame({"a": np.arange(50.0)})
+    models = _candidates("regression", X, log_target=True)
+    assert type(models["linear"].named_steps["model"]).__name__ == "Ridge"
+    for name in ("random_forest", "gradient_boosting"):
+        assert type(models[name].named_steps["model"]).__name__ == "TransformedTargetRegressor"
+    assert type(models["baseline"].named_steps["model"]).__name__ == "DummyRegressor"
 
 
 def test_negative_skewed_target_is_not_log_transformed():
@@ -97,13 +111,15 @@ def test_negative_skewed_target_is_not_log_transformed():
     y = pd.Series(np.exp(X["a"]) - 2 + rng.normal(scale=0.1, size=500))  # skewed but has negatives
     res, _ = train_and_select(X, y, "regression")
     assert res["skewed_target"] is True and res["target_transform"] is None
+    assert res["diagnostic_metric"] == "mae"  # still diagnosed on MAE
 
 
 def test_symmetric_target_has_no_transform():
     X = pd.DataFrame({"a": np.random.default_rng(7).normal(size=300)})
     res, _ = train_and_select(X, X["a"] * 2 + 10, "regression")
     assert res["skewed_target"] is False and res["target_transform"] is None
-    assert res["fit_summary"]["gap_reliable"] is True
+    assert res["fit_summary"]["gap_reliable"] is True and res["diagnostic_metric"] == "r2"
+    assert "train_mae" not in res["leaderboard"][0] and res["learning_curve"]["metric"] == "score"
 
 
 def test_fit_label_thresholds():
@@ -114,8 +130,35 @@ def test_fit_label_thresholds():
     assert fit_label(0.52, 0.0, 0.26) == ("overfitting_severe", True)
     assert fit_label(0.04, 0.0, 0.9) == ("no_signal", True)  # memorising noise is still "no signal"
     assert fit_label(0.05, 0.0, 0.0) == ("good", True)
-    assert fit_label(0.52, 0.0, 0.9, skewed=True) == ("good", False)
-    assert fit_label(0.02, 0.0, 0.9, skewed=True) == ("no_signal", False)
+
+
+def test_fit_label_mae_thresholds():
+    assert fit_label_mae(0.5, 0.30) == "good"
+    assert fit_label_mae(0.5, 0.31) == "overfitting"
+    assert fit_label_mae(0.5, 0.50) == "overfitting"
+    assert fit_label_mae(0.5, 0.51) == "overfitting_severe"
+    assert fit_label_mae(0.09, 0.9) == "no_signal"
+    assert fit_label_mae(0.10, 0.0) == "good"
+    assert fit_label_mae(0.5, -0.2) == "good"  # better on unseen rows than on training rows
+
+
+def mae_row(name, cv_mae, train_mae):
+    r = row(name, 0.3, 0.3, 0.2)
+    r["metrics"]["mae"] = {"mean": cv_mae, "std": 1.0}
+    r["train_mae"] = train_mae
+    return r
+
+
+def test_diagnose_skewed_uses_mae():
+    board = [mae_row("baseline", 100.0, 100.0), mae_row("linear", 80.0, 70.0), mae_row("random_forest", 40.0, 20.0),
+             mae_row("gradient_boosting", 40.0, 15.0), mae_row("x", 95.0, 10.0)]
+    _diagnose(board, "r2", skewed=True)
+    by = {r["model"]: r for r in board}
+    assert by["linear"]["fit"] == "good" and by["linear"]["gap"] == pytest.approx(0.125)
+    assert by["x"]["fit"] == "no_signal"  # only 5% better than the simple guess, whatever its gap
+    assert by["random_forest"]["fit"] == "overfitting" and by["random_forest"]["gap"] == pytest.approx(0.5)
+    assert by["gradient_boosting"]["fit"] == "overfitting_severe"
+    assert all(r["gap_reliable"] for r in board) and by["baseline"]["fit"] is None
 
 
 def test_diagnose_adds_train_gap_fit_and_unstable():
@@ -146,7 +189,24 @@ def test_learning_curve_shape_and_rule():
     assert len(lc["sizes"]) == len(lc["train"]) == len(lc["cv"]) == 4
     assert lc["sizes"] == sorted(lc["sizes"]) and isinstance(lc["more_data_helps"], bool)
     expected = (lc["cv"][-1] - lc["cv"][-2]) > 0.01 and (lc["train"][-1] - lc["cv"][-1]) > 0.05
-    assert lc["more_data_helps"] is expected
+    assert lc["more_data_helps"] is expected and lc["metric"] == "score"
+
+
+def test_learning_curve_mae_rule(monkeypatch):
+    calls = {}
+
+    def fake(est, X, y, train_sizes, cv, scoring, n_jobs, error_score):
+        calls["scoring"] = scoring
+        sizes = np.array([10, 30, 60, 100])
+        return sizes, -np.array([[10.0] * 3, [12.0] * 3, [12.0] * 3, [12.0] * 3]), -np.array([[40.0] * 3, [30.0] * 3, [25.0] * 3, [20.0] * 3])
+
+    monkeypatch.setattr(train, "learning_curve", fake)
+    X = pd.DataFrame({"a": range(50)})
+    lc, _ = train._learning_curve(_candidates("regression", X)["linear"], X, pd.Series(np.arange(50.0)), "regression", mae=True)
+    assert calls["scoring"] == "neg_mean_absolute_error"
+    assert lc["train"] == [10.0, 12.0, 12.0, 12.0] and lc["cv"] == [40.0, 30.0, 25.0, 20.0]
+    assert lc["more_data_helps"] is True  # CV error fell 20% on the last step and is still above 1.3 x training error
+    assert lc["metric"] == "mae"
 
 
 def test_learning_curve_skipped_above_row_limit(monkeypatch):

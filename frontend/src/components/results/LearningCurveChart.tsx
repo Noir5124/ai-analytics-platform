@@ -22,13 +22,14 @@ export function LearningCurveChart({ spec }: { spec: ChartSpec }) {
               tickFormatter={(v: number) => formatAxis(v)}
               label={{ value: "Rows used for learning", position: "insideBottom", offset: -10, fontSize: 11, fill: tick().fill }}
             />
-            <YAxis tick={tick()} tickLine={false} axisLine={false} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => v.toFixed(2)} />
+            <YAxis tick={tick()} tickLine={false} axisLine={false} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => (spec.y ? formatAxis(v) : v.toFixed(2))} />
             <Tooltip content={<ChartTooltip title={(l) => `${Number(l).toLocaleString()} rows`} />} />
             <Line dataKey="cv" name="Unseen rows" type="monotone" stroke={primary} strokeWidth={2} dot={{ r: 3, fill: primary, strokeWidth: 0 }} isAnimationActive={false} />
             <Line dataKey="train" name="Training rows" type="monotone" stroke={muted} strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3, fill: muted, strokeWidth: 0 }} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>
+      {spec.y && <p className="mt-1 text-xs text-muted-700">{spec.y}</p>}
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-700" aria-label="Chart key">
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="h-0.5 w-5 bg-primary" />

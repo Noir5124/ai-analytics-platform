@@ -44,6 +44,12 @@ LC_SIZES = [0.1, 0.3, 0.6, 1.0]
 LC_FOLDS = 3
 LC_GAIN = 0.01  # held-out gain over the last step that still counts as "more data helps"
 LC_GAP = 0.05
+# Skewed regression targets are diagnosed on typical error (MAE): R2 is dominated by a few extreme rows there.
+MAE_GAP_OVERFIT = 0.30  # relative: (held-out MAE - training MAE) / held-out MAE
+MAE_GAP_SEVERE = 0.50
+MAE_NO_SIGNAL = 0.10  # MAE improvement over the simple guess below this = no signal
+LC_MAE_GAIN = 0.03  # last step lowers held-out MAE by more than this share ...
+LC_MAE_RATIO = 1.3  # ... and held-out MAE is still above training MAE x this
 
 
 def _preprocessor(X: pd.DataFrame, scale: bool, dense: bool) -> ColumnTransformer:
@@ -78,7 +84,8 @@ def _candidates(task: Task, X: pd.DataFrame, imbalanced: bool = False, log_targe
                               HistGradientBoostingClassifier(**hgb, **weight("balanced")), False, True),
     }
     if reg and log_target:
-        models = {name: (est if name == BASELINE else
+        # log1p is not applied to the linear model: exp() of a linear extrapolation blows up on unseen rows
+        models = {name: (est if name in (BASELINE, "linear") else
                          TransformedTargetRegressor(regressor=est, func=np.log1p, inverse_func=np.expm1),
                          scale, dense)
                   for name, (est, scale, dense) in models.items()}
@@ -141,36 +148,67 @@ def fit_label(cv_score: float, baseline_score: float, gap: float, skewed: bool =
     return "good", True
 
 
+def fit_label_mae(improvement: float, rel_gap: float) -> str:
+    """Fit label from typical error: improvement over the simple guess and the relative train/held-out gap."""
+    if improvement < MAE_NO_SIGNAL:
+        return "no_signal"
+    if rel_gap > MAE_GAP_SEVERE:
+        return "overfitting_severe"
+    if rel_gap > MAE_GAP_OVERFIT:
+        return "overfitting"
+    return "good"
+
+
 def _diagnose(leaderboard: list[dict], primary: str, skewed: bool) -> None:
-    """Add train score, gap, fit label and instability to every row, in place."""
-    base = next(r for r in leaderboard if r["model"] == BASELINE)["metrics"][primary]["mean"]
+    """Add train score, gap, fit label and instability to every row, in place. On a skewed regression target the
+    train/held-out comparison uses MAE (relative gap) instead of R2."""
+    base_row = next(r for r in leaderboard if r["model"] == BASELINE)
+    base = base_row["metrics"][primary]["mean"]
+    base_mae = base_row["metrics"]["mae"]["mean"] if skewed else None
     for row in leaderboard:
         stat = row["metrics"][primary]
         row["train"] = row.pop("train_score")
-        row["gap"] = row["train"] - stat["mean"]
+        if skewed:
+            cv_mae = row["metrics"]["mae"]["mean"]
+            row["cv_mae"] = cv_mae
+            row["gap"] = (cv_mae - row["train_mae"]) / cv_mae if cv_mae > 0 else 0.0
+        else:
+            row.pop("train_mae", None)
+            row["gap"] = row["train"] - stat["mean"]
         if row["model"] == BASELINE:
             row["fit"], row["gap_reliable"], row["unstable"] = None, True, False
             continue
-        row["fit"], row["gap_reliable"] = fit_label(stat["mean"], base, row["gap"], skewed)
+        if skewed:
+            improvement = 1 - row["cv_mae"] / base_mae if base_mae > 0 else 0.0
+            row["fit"], row["gap_reliable"] = fit_label_mae(improvement, row["gap"]), True
+        else:
+            row["fit"], row["gap_reliable"] = fit_label(stat["mean"], base, row["gap"], False)
         row["unstable"] = bool(stat["std"] > UNSTABLE_STD)
 
 
-def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict | None, str | None]:
+def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task,
+                    mae: bool = False) -> tuple[dict | None, str | None]:
     """Train vs held-out primary score at growing training sizes, for the chosen model only."""
     if len(X) > LC_MAX_ROWS:
         return None, f"Skipped for datasets above {LC_MAX_ROWS:,} rows to keep the run fast."
     cv = (KFold(LC_FOLDS, shuffle=True, random_state=SEED) if task == "regression"
           else StratifiedKFold(LC_FOLDS, shuffle=True, random_state=SEED))
     try:
-        sizes, train, test = learning_curve(clone(pipe), X, y, train_sizes=LC_SIZES, cv=cv, scoring=PRIMARY[task],
+        sizes, train, test = learning_curve(clone(pipe), X, y, train_sizes=LC_SIZES, cv=cv, scoring="neg_mean_absolute_error" if mae else PRIMARY[task],
                                             n_jobs=1, error_score="raise")
     except ValueError:
         return None, "Not enough data per outcome to draw a learning curve."
     train_m, cv_m = train.mean(axis=1), test.mean(axis=1)
+    if mae:  # sklearn reports errors negated
+        train_m, cv_m = -train_m, -cv_m
     if not (np.isfinite(train_m).all() and np.isfinite(cv_m).all()):
         return None, "The learning curve could not be computed reliably."
-    helps = bool((cv_m[-1] - cv_m[-2]) > LC_GAIN and (train_m[-1] - cv_m[-1]) > LC_GAP)
-    return {"sizes": [int(n) for n in sizes], "train": train_m.tolist(), "cv": cv_m.tolist(), "more_data_helps": helps}, None
+    if mae:
+        helps = bool(cv_m[-2] > 0 and (cv_m[-2] - cv_m[-1]) / cv_m[-2] > LC_MAE_GAIN and cv_m[-1] > train_m[-1] * LC_MAE_RATIO)
+    else:
+        helps = bool((cv_m[-1] - cv_m[-2]) > LC_GAIN and (train_m[-1] - cv_m[-1]) > LC_GAP)
+    return {"sizes": [int(n) for n in sizes], "train": train_m.tolist(), "cv": cv_m.tolist(), "more_data_helps": helps,
+            "metric": "mae" if mae else "score"}, None
 
 
 def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, Pipeline]:
@@ -211,6 +249,8 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
         if not np.isfinite(train_score):
             raise ValueError("training score was not finite")
         row["train_score"] = train_score
+        if task == "regression":
+            row["train_mae"] = float(-np.mean(scores["train_mae"]))
         leaderboard.append(row)
     _diagnose(leaderboard, primary, skewed)
     leaderboard.sort(key=lambda row: -row["metrics"][primary]["mean"])
@@ -230,8 +270,11 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
         "task": task, "primary_metric": primary, "leaderboard": leaderboard, "best_model": best_name,
         "baseline_model": BASELINE, "weak_model": bool(weak), "importance": _importance(held, X_ho, y_ho, task), "sample_capped": sample_capped, "rows_used": int(len(X)),
         "fit_summary": {k: best_row[k] for k in ("fit", "train", "gap", "gap_reliable", "unstable")},
+        "diagnostic_metric": "mae" if skewed else primary,
     }
-    result["learning_curve"], result["learning_curve_skipped"] = _learning_curve(candidates[best_name], X, y, task)
+    if skewed:
+        result["fit_summary"].update(train_mae=best_row["train_mae"], cv_mae=best_row["cv_mae"])
+    result["learning_curve"], result["learning_curve_skipped"] = _learning_curve(candidates[best_name], X, y, task, mae=skewed)
     top2 = sum(i["share"] for i in result["importance"][:2])
     result["suspiciously_good"] = bool(
         best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))

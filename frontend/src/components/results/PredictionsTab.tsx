@@ -24,6 +24,7 @@ import {
   predictionInsights,
   scatterInsight,
   seasonalNote,
+  skewedR2Note,
   taskLabel,
   WEAK_MODEL_TEXT,
 } from "../../lib/predictions";
@@ -98,6 +99,7 @@ function ModelCard({ prediction }: { prediction: PredictionPayload }) {
   const leak = leakageBannerText(prediction);
   const insights = predictionInsights(prediction);
   const fitNotes = fitBanners(prediction);
+  const r2Note = skewedR2Note(prediction);
   return (
     <Card className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -125,6 +127,11 @@ function ModelCard({ prediction }: { prediction: PredictionPayload }) {
       <p data-testid="model-headline" className="text-lg font-semibold text-primary-900">
         {headline(prediction)}
       </p>
+      {r2Note && (
+        <p data-testid="r2-note" className="text-sm text-muted-700">
+          {r2Note}
+        </p>
+      )}
       <MetricTiles prediction={prediction} />
       {insights.length > 0 && (
         <ul className="space-y-1.5">

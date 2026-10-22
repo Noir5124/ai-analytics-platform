@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRunOptions, confusionInsight, formatMetric, forecastInsight, getForecast, getPrediction, headline, horizonLabel, initialOptions,
-  fitBanners, imbalanceNote, learningCurveInsight, leakageBannerText, logScaleNote, missingOption, sortLeaderboard,
+  fitBanners, imbalanceNote, learningCurveChart, learningCurveInsight, skewedR2Note, trainScoreHeader, trainScoreText, leakageBannerText, logScaleNote, missingOption, sortLeaderboard,
 } from "./predictions";
 import type { ForecastPayload } from "./predictions";
 import { prediction } from "./predictionFixtures";
@@ -135,5 +135,29 @@ describe("fit wording", () => {
     const lc = { sizes: [1, 2, 3, 4], train: [1, 1, 1, 1], cv: [0, 0, 0, 0] };
     expect(learningCurveInsight({ ...lc, more_data_helps: true })).toBe("More data would likely improve this model");
     expect(learningCurveInsight({ ...lc, more_data_helps: false })).toMatch(/unlikely to help/);
+  });
+});
+
+describe("skewed target wording", () => {
+  it("only notes R2 for a skewed number target", () => {
+    expect(skewedR2Note(prediction({ skewed_target: true }))).toMatch(/pulled down by a few extreme values/);
+    expect(skewedR2Note(prediction({ skewed_target: false }))).toBeNull();
+    expect(skewedR2Note(prediction({ task: "classification", skewed_target: true }))).toBeNull();
+  });
+
+  it("reads training error from train_mae when diagnosing by error", () => {
+    const p = prediction({ diagnostic_metric: "mae" });
+    const row = { model: "linear", metrics: {}, train: 0.2, train_mae: 123.4 };
+    expect(trainScoreHeader(p)).toBe("Training error (MAE)");
+    expect(trainScoreText(p, row)).toBe("123.4");
+    expect(trainScoreHeader(prediction())).toBe("Training score");
+    expect(trainScoreText(prediction(), row)).toBe("0.20");
+    expect(trainScoreText(p, { model: "x", metrics: {} })).toBe("—");
+  });
+
+  it("describes an error learning curve with a lower-is-better label", () => {
+    const lc = { metric: "mae" as const, sizes: [1, 2, 3, 4], train: [1, 1, 1, 1], cv: [4, 3, 2, 2], more_data_helps: false };
+    expect(learningCurveChart(lc, "t").y).toBe("Typical error (lower is better)");
+    expect(learningCurveChart({ ...lc, metric: "score" }, "t").y).toBeUndefined();
   });
 });
