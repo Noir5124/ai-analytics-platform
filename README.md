@@ -61,5 +61,10 @@ all via Docker Compose. Vite proxies `/api` to the backend. See the spec and `CL
   periods; "not available" with a reason instead of guesses; formula, columns and row counts shown per KPI.
 - **Analytics & dashboards:** distributions, correlations, segments, trends, top/bottom — chart type chosen from
   the data shape; computed one-line insights; PNG/CSV export.
+- **Prediction & forecast:** pick a column to predict; four models compared by cross-validation against a simple
+  guess, with leakage guard, "weak model" and "too good to be true" warnings, drivers, and predicted-vs-actual or
+  confusion matrix. Forecast a metric 1–12 periods ahead with 80%/95% bands and holdout error.
+- **What-if simulator:** move inputs within the range seen in your data and see the model's estimate (or KPIs, if
+  no model); save and compare up to 4 scenarios. Always labelled as estimates, not guarantees.
 
 Manual test data: `test-data/supply_chain_orders.csv` (use niches Supply Chain / Inventory + Sales / Retail).

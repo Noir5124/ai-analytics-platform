@@ -10,8 +10,10 @@ Done: Phase 1 (auth, upload, profiling, app shell), Phase 1b (multi-niche, ~100 
 Phase 2 (feature checklist, run queue/executor, cleaning, data quality, results UI), Supply Chain niche, and
 Phase 3 (safe KPI formula language, 6–10 KPIs per niche, time axis with partial-period handling, chart engine,
 5 descriptive analytics stages, KPIs + Analytics tabs, KPI cards with colour-by-meaning, varied breakdown charts,
-computed insight lines). Phase 3 lives on branch `phase3-kpis-analytics` until the user approves the merge.
-**Next: Phase 4** — predictive analytics (supervised models + forecasting) and what-if simulator (spec §6.6–§6.7);
+computed insight lines), and Phase 4 (prediction with leakage guard, forecasting with bands, what-if simulator with
+scenarios, Predictions + What-if tabs). Phases 3 and 4 live on branches `phase3-kpis-analytics` /
+`phase4-predict-whatif`; Phase 4 is complete, pending user approval of the merge.
+**Next: Phase 5** — decision-support chatbot (pluggable LLMProvider, read-only result tools, AI role suggestions);
 needs a plan (superpowers:writing-plans), then subagent-driven execution (keep usage lean: sonnet implementers/
 reviewers, haiku for small re-reviews, opus only for the final whole-branch review; pair small tasks).
 Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth, incl. §12 amendment).
@@ -73,6 +75,15 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   (improving green / worsening red), category accent palette (cat-* tokens), area trend with min/max markers;
   breakdowns: donut (additive ≤6 groups), lollipop (averages/rates), gradient ranked bars (additive >6); every chart
   card has a deterministic one-line insight. User reviews visual changes via screenshots.
+- **Predictive (Phase 4):** metrics are held-out only (5-fold CV mean ± std) and always shown next to a simple-guess
+  baseline; `weak_model` (best − baseline < 0.05) and `suspiciously_good` flags drive danger/warning banners.
+  Leakage guard: target, id/text/cleaning-added columns and raw dates are excluded; role-based derivation rules
+  (e.g. revenue ← price×quantity, late flag ← delivery/promised time); |r| ≥ 0.98 and single-feature CV ≥ 0.98 are
+  dropped, each listed with a reason. Never train on imputed targets (rows with a missing target before cleaning are
+  dropped). Classification needs 2–20 classes, ≥10 rows each. Forecast needs ≥12 complete periods, shows 80%/95%
+  bands and a holdout error, never fits the partial last period, else "unavailable" with a reason. What-if is
+  bounded to the observed range (400 `out_of_range`; UI sliders clamp), flags values outside p5–p95, shows ≤6 drivers,
+  falls back to formula mode (KPI inputs scaled by %) when no model exists; outputs labelled estimates.
 
 ## Backend layout (planned)
 
