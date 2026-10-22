@@ -13,10 +13,27 @@ describe("OutcomePanel", () => {
   it("shows the estimate, its typical error, the change and the disclaimer", () => {
     panel(model, regression);
     expect(screen.getByTestId("outcome-value")).toHaveTextContent("5,200");
-    expect(screen.getByText(/1,240 typical error/)).toBeInTheDocument();
+    expect(screen.getByText("± 1,240 typical error (RMSE)")).toBeInTheDocument();
     expect(screen.getByTestId("delta")).toHaveTextContent("+200");
     expect(screen.getByTestId("delta")).toHaveTextContent("(+4%)");
     expect(screen.getByText("Estimates from a model trained on your data — not guarantees")).toBeInTheDocument();
+  });
+
+  it("labels the error band MAE when the model reports it", () => {
+    panel({ ...model, error_metric: "mae" }, regression);
+    expect(screen.getByText("± 1,240 typical error (MAE)")).toBeInTheDocument();
+  });
+
+  it("shows the same too-good-to-be-true warning as the Predictions tab", () => {
+    panel({ ...model, suspiciously_good: true, leakage_warning: { features: ["delivery_time"], reason: "Almost perfectly accurate." } }, regression);
+    const text = screen.getByText(/Results look too good to be true — delivery_time may leak the answer/);
+    expect(text.closest('[role="alert"]')).toBeInTheDocument();
+    expect(screen.getByText("Almost perfectly accurate.")).toBeInTheDocument();
+  });
+
+  it("does not warn about leakage for a normal model", () => {
+    panel(model, regression);
+    expect(screen.queryByText(/too good to be true/)).not.toBeInTheDocument();
   });
 
   it("warns when an input is near the edge of what the data covers", () => {
@@ -70,6 +87,22 @@ describe("OutcomePanel", () => {
     );
     const tones = screen.getAllByTestId("delta").map((d) => d.getAttribute("data-tone"));
     expect(tones).toEqual(["good", "bad"]);
+  });
+
+  it("words formula mode as a mechanical recomputation, with percentage KPIs changing in points", () => {
+    const config: WhatIfConfig = { mode: "formula", drivers: [], baseline_inputs: {} };
+    panel(config, {
+      output: { kpis: [{ id: "margin", label: "Margin", value: 41.2, unit: "percent", baseline_value: 40, delta: 1.2 }] },
+      baseline_output: { kpis: [] },
+      delta: { margin: 1.2 },
+      warnings: [{ driver: "cost", kind: "large_change" }],
+    });
+    expect(screen.getByText("Recomputed from your KPI formulas — a mechanical what-if, not a prediction")).toBeInTheDocument();
+    expect(screen.queryByText(/trained on your data/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("delta")).toHaveTextContent("+1.2 pts");
+    expect(screen.getByTestId("delta")).not.toHaveTextContent("%)");
+    expect(screen.getByText(/cost is a large change/)).toBeInTheDocument();
+    expect(screen.queryByText(/range most of your data covers/)).not.toBeInTheDocument();
   });
 
   it("invites the user to move a slider when no KPI is affected yet", () => {

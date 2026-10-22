@@ -119,8 +119,9 @@ test("predict revenue -> forecast -> what-if -> save a scenario", async ({ page 
   await page.getByRole("link", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/analyze$/);
 
-  // prediction needs a target; forecast and what-if come with their own options
-  await expect(page.getByRole("checkbox", { name: /^Prediction/ })).toBeChecked();
+  // prediction is opt-in and needs a target; forecast and what-if come with their own options
+  await expect(page.getByRole("checkbox", { name: /^Prediction/ })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: /^Prediction/ }).check();
   await page.getByLabel("Column to predict").selectOption("revenue");
   await expect(page.getByRole("checkbox", { name: /^Forecast/ })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /^What-if simulator/ })).toBeChecked();

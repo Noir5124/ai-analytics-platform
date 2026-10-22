@@ -26,7 +26,7 @@ const modelResults = {
 const formulaResults = {
   whatif: {
     mode: "formula", baseline_output: null,
-    drivers: [{ name: "revenue", kind: "percent", min: -50, max: 50, step: 5, p5: -45, p95: 45, baseline: 0, role: "revenue", kpis: ["total_revenue"] }],
+    drivers: [{ name: "revenue", kind: "percent", min: -50, max: 50, step: 5, large_change: 45, baseline: 0, role: "revenue", kpis: ["total_revenue"] }],
     baseline_inputs: { revenue: 0 },
   },
   kpis: { kpis: [{ id: "total_revenue", label: "Total revenue", description: "", unit: "currency", direction: "higher_is_better", formula: "sum(revenue)", status: "ok", value: 1000 }] },
@@ -84,6 +84,23 @@ describe("WhatIfTab model mode", () => {
     api.simulate.mockResolvedValue(sim(5600, [{ driver: "unit_price", kind: "near_edge" }]));
     renderTab(modelResults);
     expect(await screen.findByText(/unit_price is outside the range most of your data covers/)).toBeInTheDocument();
+  });
+
+  it("carries the Predictions tab's leakage warning over to the what-if", async () => {
+    const leaky = { whatif: { ...modelResults.whatif, suspiciously_good: true, leakage_warning: { features: ["unit_price"], reason: "Do not rely on it." } } };
+    renderTab(leaky);
+    expect(await screen.findByText(/Results look too good to be true — unit_price may leak the answer/)).toBeInTheDocument();
+  });
+
+  it("says so when the inputs are just the first columns because the model found no drivers", async () => {
+    renderTab({ whatif: { ...modelResults.whatif, drivers_from_importance: false } });
+    expect(await screen.findByText("The model found no clear drivers — these inputs are shown in column order")).toBeInTheDocument();
+  });
+
+  it("omits that note when drivers came from importance", async () => {
+    renderTab({ whatif: { ...modelResults.whatif, drivers_from_importance: true } });
+    await screen.findByTestId("outcome-value");
+    expect(screen.queryByText(/found no clear drivers/)).not.toBeInTheDocument();
   });
 
   it("shows a rejected request's message inline", async () => {
@@ -144,5 +161,7 @@ describe("WhatIfTab formula mode", () => {
     const delta = await screen.findByTestId("delta");
     expect(delta).toHaveAttribute("data-tone", "good");
     expect(api.simulate).toHaveBeenLastCalledWith("r1", { revenue: 10 });
+    expect(screen.getByText("Recomputed from your KPI formulas — a mechanical what-if, not a prediction")).toBeInTheDocument();
+    expect(screen.queryByTestId("typical-revenue")).not.toBeInTheDocument();
   });
 });

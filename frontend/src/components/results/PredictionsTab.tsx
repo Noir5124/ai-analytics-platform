@@ -171,19 +171,44 @@ function PredictionCharts({ prediction }: { prediction: PredictionPayload }) {
       ))}</div>;
 }
 
+const isCleaningAdded = (column: string): boolean => column.startsWith("is_outlier_") || column.endsWith("_was_missing");
+
+function ExcludedRow({ column, reason }: { column: string; reason: string }) {
+  return (
+    <li className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
+      <span className="font-medium text-primary-900">{column}</span>
+      <span className="text-right text-xs text-muted-700">{reason}</span>
+    </li>
+  );
+}
+
 function NotUsed({ prediction }: { prediction: PredictionPayload }) {
   if (prediction.excluded_features.length === 0) return null;
+  const added = prediction.excluded_features.filter((f) => isCleaningAdded(f.column));
+  const rest = prediction.excluded_features.filter((f) => !isCleaningAdded(f.column));
   return (
     <Card>
       <h3 className="text-sm font-semibold text-primary-900">Not used as inputs</h3>
       <p className="mb-3 mt-0.5 text-xs text-muted-700">These columns were kept out so the model is not given the answer or noise.</p>
       <ul aria-label="Columns not used" className="divide-y divide-frost/70">
-        {prediction.excluded_features.map((f) => (
-          <li key={f.column} className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
-            <span className="font-medium text-primary-900">{f.column}</span>
-            <span className="text-right text-xs text-muted-700">{f.reason}</span>
-          </li>
+        {rest.map((f) => (
+          <ExcludedRow key={f.column} column={f.column} reason={f.reason} />
         ))}
+        {added.length > 0 && (
+          <li className="py-1.5 text-sm">
+            <details>
+              <summary className="flex cursor-pointer items-baseline justify-between gap-4">
+                <span className="font-medium text-primary-900">Added by cleaning ({added.length})</span>
+                <span className="text-right text-xs text-muted-700">Outlier and missing-value flags</span>
+              </summary>
+              <ul aria-label="Columns added by cleaning" className="mt-1 divide-y divide-frost/70 border-t border-frost/70 pl-3">
+                {added.map((f) => (
+                  <ExcludedRow key={f.column} column={f.column} reason={f.reason} />
+                ))}
+              </ul>
+            </details>
+          </li>
+        )}
       </ul>
     </Card>
   );

@@ -71,6 +71,19 @@ describe("PredictionsTab model card", () => {
     expect(within(list).getByText("derived from the target")).toBeInTheDocument();
   });
 
+  it("groups the columns added by cleaning into one collapsible row", () => {
+    renderTab(prediction({ excluded_features: [
+      { column: "order_id", reason: "identifier" },
+      { column: "is_outlier_price", reason: "added by cleaning" },
+      { column: "price_was_missing", reason: "added by cleaning" },
+    ] }));
+    const list = screen.getByRole("list", { name: "Columns not used" });
+    expect(within(list).getByText("Added by cleaning (2)")).toBeInTheDocument();
+    expect(within(list).getByText("is_outlier_price")).toBeInTheDocument();
+    expect(within(list).getByText("price_was_missing")).toBeInTheDocument();
+    expect(within(list).getAllByText("order_id")).toHaveLength(1);
+  });
+
   it("notes rows used, sampling and dropped imputed targets", () => {
     renderTab(prediction({ sample_capped: true, rows_dropped_imputed: 12 }));
     expect(screen.getByText(/Trained on 1,200 rows \(a random sample/)).toBeInTheDocument();
@@ -123,6 +136,11 @@ describe("PredictionsTab forecast", () => {
     expect(screen.getByText(/Typical error on recent periods: 1\.50 \(12%\)/)).toBeInTheDocument();
     expect(screen.getByText(/seasonal pattern found/)).toBeInTheDocument();
     expect(screen.getByText(/latest period is incomplete/)).toBeInTheDocument();
+  });
+
+  it("shows a large holdout error without decimals", () => {
+    renderTab(null, { forecast: { ...ok, holdout: { periods: 3, mae: 123456.78 } } }, ["forecast"]);
+    expect(screen.getByText(/Typical error on recent periods: 123,457,/)).toBeInTheDocument();
   });
 
   it("shows the reason instead of a line when the forecast is unavailable", () => {

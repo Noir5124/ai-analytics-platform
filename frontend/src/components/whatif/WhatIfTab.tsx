@@ -5,7 +5,7 @@ import { ApiError } from "../../lib/api";
 import { getKpis } from "../../lib/kpis";
 import type { KpiDirection } from "../../lib/kpis";
 import {
-  changedCount, createScenario, DEBOUNCE_MS, deleteScenario, getWhatIf, inputOf, listScenarios, MAX_COMPARE, simulate,
+  changedCount, createScenario, DEBOUNCE_MS, deleteScenario, getWhatIf, inputOf, listScenarios, MAX_COMPARE, NO_DRIVERS_NOTE, simulate,
 } from "../../lib/whatif";
 import type { InputValue, Inputs, WhatIfConfig } from "../../lib/whatif";
 import { Button } from "../ui/Button";
@@ -96,6 +96,7 @@ function Simulator({ runId, config, results }: { runId: string; config: WhatIfCo
               Reset to baseline
             </Button>
           </header>
+          {config.drivers_from_importance === false && <p className="text-xs text-muted-700">{NO_DRIVERS_NOTE}</p>}
           {config.drivers.map((d) => (
             <DriverControl key={d.name} driver={d} value={inputOf(config, inputs, d.name)} onChange={(v) => change(d.name, v)} />
           ))}

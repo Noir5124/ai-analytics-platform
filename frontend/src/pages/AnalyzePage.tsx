@@ -8,8 +8,8 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { getDataset, nicheLabel } from "../lib/datasets";
 import type { Dataset } from "../lib/datasets";
-import { ADDITIVE_ROLES, buildRunOptions, getTargets, initialOptions, missingOption } from "../lib/predictions";
-import type { OptionState, TargetSuggestion } from "../lib/predictions";
+import { buildRunOptions, getForecastMetrics, getTargets, initialOptions, missingOption } from "../lib/predictions";
+import type { ForecastMetrics, OptionState, TargetSuggestion } from "../lib/predictions";
 import { createRun, getFeatures, runErrorMessage } from "../lib/runs";
 import type { FeatureOut } from "../lib/runs";
 
@@ -21,6 +21,7 @@ export default function AnalyzePage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [targets, setTargets] = useState<TargetSuggestion[] | null>(null);
   const [options, setOptions] = useState<OptionState>(initialOptions);
+  const [forecastMetrics, setForecastMetrics] = useState<ForecastMetrics | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,14 +32,21 @@ export default function AnalyzePage() {
     setDataset(null);
     setFeatures(null);
     setTargets(null);
+    setForecastMetrics(null);
     setOptions(initialOptions);
     Promise.all([getDataset(id), getFeatures(id)])
       .then(([d, f]) => {
         if (cancelled) return;
         setDataset(d);
         setFeatures(f);
-        // sensible default: pre-select everything that can actually run
-        setSelected(f.filter((x) => x.available && x.supported).map((x) => x.id));
+        // sensible default: pre-select everything that can actually run, except Prediction (it needs a target, so the
+        // user opts in)
+        setSelected(f.filter((x) => x.available && x.supported && x.id !== "prediction").map((x) => x.id));
+        if (f.some((x) => x.id === "forecast" && x.available && x.supported)) {
+          getForecastMetrics(id)
+            .then((m) => !cancelled && setForecastMetrics(m))
+            .catch(() => !cancelled && setForecastMetrics({ metrics: [], granularity: null }));
+        }
         if (f.some((x) => x.id === "prediction" && x.available && x.supported)) {
           getTargets(id)
             .then((t) => {
@@ -72,16 +80,14 @@ export default function AnalyzePage() {
 
   const patch = (p: Partial<OptionState>) => setOptions((o) => ({ ...o, ...p }));
   const blocked = missingOption(selected, options);
-  const metricChoices = Object.entries(dataset?.profile?.columns ?? {})
-    .filter(([, c]) => c.type === "numeric" && c.role !== null && ADDITIVE_ROLES.includes(c.role))
-    .map(([name]) => ({ value: name, label: name }));
 
   const renderOptions = (featureId: string) => {
     if (featureId === "prediction") return <TargetPicker targets={targets} value={options.target} onChange={(target) => patch({ target })} />;
     if (featureId === "forecast")
       return (
         <ForecastOptions
-          metrics={metricChoices}
+          metrics={forecastMetrics?.metrics ?? []}
+          granularity={forecastMetrics?.granularity}
           metric={options.metric}
           horizon={options.horizon}
           onMetric={(metric) => patch({ metric })}

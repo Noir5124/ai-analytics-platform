@@ -1,6 +1,6 @@
 import { apiFetch } from "./api";
 import type { ChartSpec } from "./charts";
-import { formatValue } from "./format";
+import { formatValue, formatWhole } from "./format";
 import { pctText } from "./insights";
 import { periodName } from "./kpis";
 
@@ -22,16 +22,19 @@ export interface RunOptions {
 
 export const getTargets = (datasetId: string) => apiFetch<TargetSuggestion[]>(`/api/datasets/${datasetId}/targets`);
 
+export interface ForecastMetrics {
+  metrics: { value: string; label: string }[];
+  /** Period length the forecast would use (week / month / quarter), null when the dataset has no usable date. */
+  granularity: string | null;
+}
+
+/** KPIs and additive columns a forecast can be run on, from the dataset's effective (override-aware) columns. */
+export const getForecastMetrics = (datasetId: string) => apiFetch<ForecastMetrics>(`/api/datasets/${datasetId}/forecast-metrics`);
+
 /** Roles that are a business outcome for some niche: the backend ranks these first, so they are "Recommended". */
 export const RECOMMENDED_TARGET_ROLES: readonly string[] = [
   "revenue", "profit", "delivery_time", "late_flag", "churn_flag", "attrition_flag", "stockout_flag",
   "return_flag", "readmitted_flag", "satisfaction", "rating", "length_of_stay", "conversions", "quantity", "cost",
-];
-
-/** Roles whose values add up over time, so they make sense as a forecast metric. */
-export const ADDITIVE_ROLES: readonly string[] = [
-  "revenue", "cost", "profit", "quantity", "weight", "distance", "stops", "emissions", "salary", "overtime",
-  "backorder_qty", "impressions", "clicks", "conversions", "leads",
 ];
 
 export const isRecommendedTarget = (t: TargetSuggestion): boolean => t.role !== null && RECOMMENDED_TARGET_ROLES.includes(t.role);
@@ -170,10 +173,11 @@ export const METRICS_BY_TASK: Record<PredictionTask, string[]> = {
 
 export const metricsFor = (p: PredictionPayload): string[] => METRICS_BY_TASK[p.task].filter((k) => p.leaderboard.some((r) => k in r.metrics));
 
-/** "0.62" for scores, plain numbers for errors (which are in the target's units). */
+/** "0.62" for scores (three decimals from 0.995, so near-perfect is not shown as 1.00), plain numbers for errors
+ *  (which are in the target's units; large ones have no decimals). */
 export function formatMetric(key: string, value: number): string {
-  if (key === "mae" || key === "rmse") return formatValue(value, "none");
-  return value.toFixed(2);
+  if (key === "mae" || key === "rmse") return formatWhole(value, "none");
+  return value.toFixed(value >= 0.995 ? 3 : 2);
 }
 
 export const formatStat = (key: string, s: MetricStat): string => `${formatMetric(key, s.mean)} (± ${formatMetric(key, s.std)})`;
@@ -186,16 +190,18 @@ export const baselineRow = (p: PredictionPayload) => row(p, p.baseline_model);
 export const sortLeaderboard = (p: PredictionPayload): LeaderboardRow[] =>
   [...p.leaderboard].sort((a, b) => (b.metrics[p.primary_metric]?.mean ?? -Infinity) - (a.metrics[p.primary_metric]?.mean ?? -Infinity));
 
-/** "Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00" */
+/** "Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00". When the best does not beat the simple
+ *  guess it is only "Best of the trained models": nothing here is good. */
 export function headline(p: PredictionPayload): string {
   const best = bestRow(p)?.metrics[p.primary_metric];
   const base = baselineRow(p)?.metrics[p.primary_metric];
-  if (!best) return `Best model: ${modelLabel(p.best_model)}`;
+  const lead = best && base && best.mean <= base.mean ? "Best of the trained models" : "Best model";
+  if (!best) return `${lead}: ${modelLabel(p.best_model)}`;
   const guess = base ? ` vs simple guess ${formatMetric(p.primary_metric, base.mean)}` : "";
-  return `Best model: ${modelLabel(p.best_model)} · ${metricName(p.primary_metric)} ${formatStat(p.primary_metric, best)}${guess}`;
+  return `${lead}: ${modelLabel(p.best_model)} · ${metricName(p.primary_metric)} ${formatStat(p.primary_metric, best)}${guess}`;
 }
 
-export function leakageBannerText(p: PredictionPayload): string | null {
+export function leakageBannerText(p: Pick<PredictionPayload, "suspiciously_good" | "leakage_warning">): string | null {
   if (!p.suspiciously_good && !p.leakage_warning) return null;
   const features = p.leakage_warning?.features ?? [];
   const who = features.length ? features.join(", ") : "some inputs";
@@ -273,7 +279,7 @@ export function forecastInsight(f: ForecastPayload): string | null {
 export function holdoutText(f: ForecastPayload): string {
   const { periods, mae, mape } = f.holdout;
   const pct = mape !== undefined ? ` (${pctText(mape)})` : "";
-  return `Typical error on recent periods: ${formatValue(mae, f.unit)}${pct}, measured by forecasting the last ${horizonLabel(periods, f.granularity)} and comparing with what happened.`;
+  return `Typical error on recent periods: ${formatWhole(mae, f.unit)}${pct}, measured by forecasting the last ${horizonLabel(periods, f.granularity)} and comparing with what happened.`;
 }
 
 export const seasonalNote = (f: ForecastPayload): string =>

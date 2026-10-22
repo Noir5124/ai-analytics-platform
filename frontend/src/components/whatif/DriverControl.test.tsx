@@ -5,7 +5,7 @@ import type { CategoricalDriver, NumericDriver } from "../../lib/whatif";
 import { DriverControl } from "./DriverControl";
 
 const price: NumericDriver = { name: "unit_price", kind: "numeric", min: 10, max: 110, step: 5, p5: 20, p95: 60, baseline: 40 };
-const discount: NumericDriver = { name: "revenue", kind: "percent", min: -50, max: 50, step: 5, p5: -45, p95: 45, baseline: 0 };
+const discount: NumericDriver = { name: "revenue", kind: "percent", min: -50, max: 50, step: 5, large_change: 45, baseline: 0 };
 const region: CategoricalDriver = { name: "region", kind: "categorical", categories: ["North", "South"], baseline: "South" };
 
 describe("clampToDriver", () => {
@@ -49,6 +49,17 @@ describe("DriverControl", () => {
     render(<DriverControl driver={discount} value={10} onChange={() => undefined} />);
     expect(screen.getByTestId("value-revenue")).toHaveTextContent("+10%");
     expect(screen.getByText("-50%")).toBeInTheDocument();
+  });
+
+  it("makes no data-range claim for percent drivers, only flags a large change", () => {
+    const { rerender } = render(<DriverControl driver={discount} value={10} onChange={() => undefined} />);
+    expect(screen.queryByTestId("typical-revenue")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Typical/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Outside the typical range/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Large change")).not.toBeInTheDocument();
+    rerender(<DriverControl driver={discount} value={50} onChange={() => undefined} />);
+    expect(screen.getByText("Large change")).toBeInTheDocument();
+    expect(screen.queryByText(/Outside the typical range/)).not.toBeInTheDocument();
   });
 
   it("offers only the known categories", () => {

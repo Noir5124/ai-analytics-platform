@@ -1,5 +1,6 @@
 import { apiFetch } from "./api";
-import { formatValue } from "./format";
+import { formatValue, formatWhole } from "./format";
+import type { PredictionPayload } from "./predictions";
 
 export type DriverKind = "numeric" | "percent" | "categorical";
 
@@ -9,9 +10,11 @@ export interface NumericDriver {
   min: number;
   max: number;
   step: number;
-  /** The typical range: 90% of the data lies between these. */
-  p5: number;
-  p95: number;
+  /** The typical range: 90% of the data lies between these. Percent drivers (formula mode) have none. */
+  p5?: number;
+  p95?: number;
+  /** Percent drivers: a change beyond this many points is flagged as large. */
+  large_change?: number;
   baseline: number;
   role?: string;
   kpis?: string[];
@@ -35,7 +38,13 @@ export interface WhatIfConfig {
   target?: string;
   task?: "regression" | "classification";
   error_band?: number | null;
+  /** Which error `error_band` is: "mae" (typical error) or "rmse" (older runs). */
+  error_metric?: "mae" | "rmse" | null;
   weak_model?: boolean;
+  suspiciously_good?: boolean;
+  leakage_warning?: PredictionPayload["leakage_warning"];
+  /** False when the model found no clear drivers, so the inputs shown are just the first columns. */
+  drivers_from_importance?: boolean;
   warning?: string;
 }
 
@@ -78,6 +87,9 @@ export const MAX_COMPARE = 4;
 export const MAX_SCENARIO_NAME = 60;
 export const DEBOUNCE_MS = 250;
 export const WHATIF_DISCLAIMER = "Estimates from a model trained on your data — not guarantees";
+export const FORMULA_DISCLAIMER = "Recomputed from your KPI formulas — a mechanical what-if, not a prediction";
+export const whatIfDisclaimer = (config: WhatIfConfig): string => (config.mode === "formula" ? FORMULA_DISCLAIMER : WHATIF_DISCLAIMER);
+export const NO_DRIVERS_NOTE = "The model found no clear drivers — these inputs are shown in column order";
 
 export function getWhatIf(results: Record<string, unknown> | undefined): WhatIfState | null {
   const w = results?.whatif as (Partial<WhatIfConfig> & { status?: string; reason?: string }) | undefined;
@@ -116,14 +128,22 @@ export function formatDriverValue(driver: Driver, value: InputValue): string {
 
 const pct = (driver: NumericDriver, v: number) => (driver.max === driver.min ? 0 : ((v - driver.min) / (driver.max - driver.min)) * 100);
 
-/** Where the typical range sits on the slider track, as percentages of its width. */
+export const hasTypicalRange = (driver: NumericDriver): boolean => driver.p5 !== undefined && driver.p95 !== undefined;
+
+/** Where the typical range sits on the slider track, as percentages of its width (nothing when there is none). */
 export function typicalRange(driver: NumericDriver): { left: number; width: number } {
+  if (driver.p5 === undefined || driver.p95 === undefined) return { left: 0, width: 0 };
   const left = Math.max(0, Math.min(100, pct(driver, driver.p5)));
   const right = Math.max(left, Math.min(100, pct(driver, driver.p95)));
   return { left, width: right - left };
 }
 
-export const isOutsideTypical = (driver: NumericDriver, value: number): boolean => value < driver.p5 || value > driver.p95;
+export const isOutsideTypical = (driver: NumericDriver, value: number): boolean =>
+  driver.p5 !== undefined && driver.p95 !== undefined && (value < driver.p5 || value > driver.p95);
+
+/** Percent drivers: a bigger change than `large_change` points. */
+export const isLargeChange = (driver: NumericDriver, value: number): boolean =>
+  driver.large_change !== undefined && Math.abs(value - driver.baseline) > driver.large_change;
 
 export const driverByName = (config: WhatIfConfig, name: string): Driver | undefined => config.drivers.find((d) => d.name === name);
 
@@ -139,8 +159,22 @@ export const changedCount = (config: WhatIfConfig, inputs: Inputs): number =>
 export const nearEdgeText = (driver: string): string =>
   `${driver} is outside the range most of your data covers, so the estimate there is less reliable.`;
 
+export const largeChangeText = (driver: string): string => `${driver} is a large change, so read the result with care.`;
+
+/** A caution line for a simulate warning, or null for kinds the UI does not know. */
+export const warningText = (w: { driver: string; kind: string }): string | null =>
+  w.kind === "near_edge" ? nearEdgeText(w.driver) : w.kind === "large_change" ? largeChangeText(w.driver) : null;
+
+/** "± 1,234 typical error (MAE)" */
+export const errorBandText = (band: number, metric: WhatIfConfig["error_metric"]): string =>
+  `± ${formatWhole(band, "none")} typical error (${metric === "mae" ? "MAE" : "RMSE"})`;
+
 /** "+1,240" / "-80" with the sign always shown. */
 export const signed = (n: number, unit?: string): string => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatValue(Math.abs(n), unit ?? "none")}`;
+
+/** A KPI's change: percentage KPIs change in points ("+1.2 pts"), everything else in its own unit. */
+export const signedChange = (n: number, unit?: string): string =>
+  unit === "percent" ? `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatValue(Math.abs(n), "none")} pts` : signed(n, unit);
 
 export function percentChange(from: number, to: number): string | null {
   if (!Number.isFinite(from) || from === 0) return null;

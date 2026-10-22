@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { clampToDriver, formatDriverValue, isOutsideTypical, typicalRange } from "../../lib/whatif";
+import { clampToDriver, formatDriverValue, hasTypicalRange, isLargeChange, isOutsideTypical, typicalRange } from "../../lib/whatif";
 import type { Driver, InputValue } from "../../lib/whatif";
 
 interface Props {
@@ -9,7 +9,7 @@ interface Props {
 }
 
 /** One input of the simulator. A slider can never leave [min, max], the range the data covers; the band on its track
- *  marks the typical range (where 90% of the data lies). */
+ *  marks the typical range (where 90% of the data lies) when the driver has one; percent drivers only flag big changes. */
 export function DriverControl({ driver, value, onChange }: Props) {
   const id = useId();
   const labelId = `${id}-label`;
@@ -39,7 +39,9 @@ export function DriverControl({ driver, value, onChange }: Props) {
 
   const n = Number(value);
   const band = typicalRange(driver);
+  const typical = hasTypicalRange(driver);
   const outside = isOutsideTypical(driver, n);
+  const large = isLargeChange(driver, n);
   const changed = n !== driver.baseline;
   return (
     <div className="space-y-1.5">
@@ -53,11 +55,13 @@ export function DriverControl({ driver, value, onChange }: Props) {
       </div>
       <div className="relative flex h-6 items-center">
         <div className="pointer-events-none absolute inset-x-0 h-2 rounded-full bg-frost" aria-hidden="true">
-          <div
-            data-testid={`typical-${driver.name}`}
-            className="absolute inset-y-0 rounded-full bg-primary/30"
-            style={{ left: `${band.left}%`, width: `${band.width}%` }}
-          />
+          {typical && (
+            <div
+              data-testid={`typical-${driver.name}`}
+              className="absolute inset-y-0 rounded-full bg-primary/30"
+              style={{ left: `${band.left}%`, width: `${band.width}%` }}
+            />
+          )}
         </div>
         <input
           id={id}
@@ -73,9 +77,13 @@ export function DriverControl({ driver, value, onChange }: Props) {
       </div>
       <div className="flex justify-between text-xs text-muted-700">
         <span>{formatDriverValue(driver, driver.min)}</span>
-        <span className={outside ? "font-medium text-warning" : ""}>
-          {outside ? "Outside the typical range" : `Typical: ${formatDriverValue(driver, driver.p5)} to ${formatDriverValue(driver, driver.p95)}`}
-        </span>
+        {typical ? (
+          <span className={outside ? "font-medium text-warning" : ""}>
+            {outside ? "Outside the typical range" : `Typical: ${formatDriverValue(driver, driver.p5 as number)} to ${formatDriverValue(driver, driver.p95 as number)}`}
+          </span>
+        ) : (
+          <span className={large ? "font-medium text-warning" : ""}>{large ? "Large change" : ""}</span>
+        )}
         <span>{formatDriverValue(driver, driver.max)}</span>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildRunOptions, confusionInsight, forecastInsight, getForecast, getPrediction, headline, horizonLabel, initialOptions,
+  buildRunOptions, confusionInsight, formatMetric, forecastInsight, getForecast, getPrediction, headline, horizonLabel, initialOptions,
   leakageBannerText, missingOption, sortLeaderboard,
 } from "./predictions";
 import type { ForecastPayload } from "./predictions";
@@ -35,6 +35,28 @@ describe("run options", () => {
 describe("prediction wording", () => {
   it("writes the headline with the spread and the simple-guess score", () => {
     expect(headline(prediction())).toBe("Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
+  });
+
+  it("says 'Best of the trained models' when the best does not beat the simple guess", () => {
+    const p = prediction({
+      leaderboard: [
+        { model: "baseline", metrics: { r2: { mean: 0, std: 0 } } },
+        { model: "linear", metrics: { r2: { mean: -0.02, std: 0.05 } } },
+      ],
+      best_model: "linear",
+    });
+    expect(headline(p)).toBe("Best of the trained models: Linear model · R² -0.02 (± 0.05) vs simple guess 0.00");
+  });
+
+  it("shows three decimals from 0.995 so near-perfect is not rounded to 1.00", () => {
+    expect(formatMetric("accuracy", 0.998)).toBe("0.998");
+    expect(formatMetric("accuracy", 0.994)).toBe("0.99");
+    expect(formatMetric("f1_macro", 1)).toBe("1.000");
+  });
+
+  it("shows large errors without decimals", () => {
+    expect(formatMetric("mae", 18432.57)).toBe("18,433");
+    expect(formatMetric("rmse", 12.345)).toBe("12.35");
   });
 
   it("orders the leaderboard best first", () => {

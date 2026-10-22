@@ -1,6 +1,6 @@
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { chartColor } from "../../lib/results";
-import { formatValue } from "../../lib/format";
+import { formatWhole } from "../../lib/format";
 import { periodLabelLong, periodName } from "../../lib/kpis";
 import type { ChartSpec } from "../../lib/charts";
 import { axisFormatter, gridStroke, tick } from "../charts/shared";
@@ -44,7 +44,7 @@ function ForecastTooltip({ active, payload, label, unit, bands, start, labels }:
       {num(value) && (
         <p className="flex justify-between gap-4 text-muted-700">
           {isForecast ? "Forecast" : "Actual"}
-          <span className="font-medium tabular-nums text-primary-900">{formatValue(value, unit)}</span>
+          <span className="font-medium tabular-nums text-primary-900">{formatWhole(value, unit)}</span>
         </p>
       )}
       {isForecast &&
@@ -53,7 +53,7 @@ function ForecastTooltip({ active, payload, label, unit, bands, start, labels }:
             <p key={b.level} className="flex justify-between gap-4 text-muted-700">
               {b.level}% range
               <span className="tabular-nums text-primary-900">
-                {formatValue(row[b.lower] as number, unit)} to {formatValue(row[b.upper] as number, unit)}
+                {formatWhole(row[b.lower] as number, unit)} to {formatWhole(row[b.upper] as number, unit)}
               </span>
             </p>
           ) : null,
