@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 10
 
-  backend:
+  backend: &backend
     build: ./backend
     ports:
       - "127.0.0.1:8000:8000"
@@ -31,6 +31,29 @@ services:
       db:
         condition: service_healthy
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --reload"
+
+  # Optional: the same API with PyTorch + TabICL on the NVIDIA GPU. Run it INSTEAD of `backend` (same port):
+  #   docker compose stop backend && docker compose --profile gpu up -d --build --no-deps backend-gpu
+  # It takes over the `backend` network name, so the frontend needs no change. Back to CPU:
+  #   docker compose stop backend-gpu && docker compose up -d backend
+  backend-gpu:
+    <<: *backend
+    profiles: ["gpu"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.gpu
+    image: fyp-backend-gpu
+    networks:
+      default:
+        aliases:
+          - backend
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
   frontend:
     build: ./frontend

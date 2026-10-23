@@ -20,7 +20,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from app.charts.spec import clean
-from app.models import conformal
+from app.models import conformal, foundation
 from app.models.catboost_model import CatBoostClf, CatBoostReg
 from app.models.targets import Task
 from app.models.ties import apply_tie_rule
@@ -142,6 +142,18 @@ def _candidates(task: Task, X: pd.DataFrame, imbalanced: bool = False, log_targe
         cat = TransformedTargetRegressor(regressor=cat, func=np.log1p, inverse_func=np.expm1)
     pipes["catboost"] = Pipeline([("model", cat)])
     return pipes
+
+
+def _foundation_candidate(task: Task, X: pd.DataFrame, log_target: bool):
+    """(pipeline, None) for the optional GPU model, or (None, reason it is not offered). Takes the raw frame."""
+    reason = foundation.skip_reason(task, len(X), X.shape[1])
+    if reason:
+        return None, reason
+    reg = task == "regression"
+    est = foundation.TabICLReg() if reg else foundation.TabICLClf()
+    if reg and log_target:
+        est = TransformedTargetRegressor(regressor=est, func=np.log1p, inverse_func=np.expm1)
+    return Pipeline([("model", est)]), None
 
 
 def _param_prefix(pipe: Pipeline) -> str:
@@ -301,19 +313,25 @@ def _cap_rows(X: pd.DataFrame, y: pd.Series, validation: Validation, task: Task)
 
 
 def _evaluate(candidates: dict, X, y, splits, scoring: dict, primary: str, task: Task,
-              started: float, keep: dict | None = None) -> list[dict]:
+              started: float, keep: dict | None = None, dropped: list | None = None) -> list[dict]:
     """Cross-validate every candidate on `splits`; a row per model with held-out metrics, training score, tuned flag.
     A tunable model that must skip tuning (too many rows, run already slow) is swapped, in `candidates`, for its plain
     pipeline before any fold, so all its folds, the holdout fit and the final fit treat it alike. When `keep` is given
-    it receives each model's per-fold fitted estimators (conformal calibration reuses them: no extra fits)."""
+    it receives each model's per-fold fitted estimators (conformal calibration reuses them: no extra fits). A candidate
+    that raises FoundationSkip (the GPU model ran out of memory) is dropped and listed in `dropped`, never fails the run."""
     leaderboard = []
     for name, pipe in list(candidates.items()):
         skipped = skip_reason(len(X), started) if isinstance(pipe, _Tuned) else None
         if skipped:
             candidates[name] = pipe = pipe.estimator
         is_tuned = isinstance(pipe, _Tuned)
-        scores = cross_validate(pipe, X, y, cv=splits, scoring=scoring, n_jobs=1, error_score="raise",
-                                return_train_score=True, return_estimator=True)
+        try:
+            scores = cross_validate(pipe, X, y, cv=splits, scoring=scoring, n_jobs=1, error_score="raise",
+                                    return_train_score=True, return_estimator=True)
+        except foundation.FoundationSkip as exc:
+            del candidates[name]
+            (dropped if dropped is not None else []).append({"model": name, "reason": str(exc)})
+            continue
         if keep is not None:
             keep[name] = scores["estimator"]
         row = {"model": name, "metrics": _fold_stats(scores, scoring)}
@@ -385,15 +403,32 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
         log_target = skewed and bool((y >= 0).all())
     plain = _candidates(task, X, imbalanced, log_target)
     candidates = _with_tuning(plain, task, validation, "neg_mean_absolute_error" if skewed else primary, X.shape[1])
+    skipped: list[dict] = []
+    gpu_model, gpu_reason = _foundation_candidate(task, X, log_target)
+    if gpu_model is not None:
+        candidates[foundation.MODEL] = gpu_model
+    else:
+        skipped.append({"model": foundation.MODEL, "reason": gpu_reason})
     splits = validation.splits(X, y)
     fold_models: dict = {}
-    leaderboard = _evaluate(candidates, X, y, splits, scoring, primary, task, started, keep=fold_models)
+    leaderboard = _evaluate(candidates, X, y, splits, scoring, primary, task, started, keep=fold_models, dropped=skipped)
     _diagnose(leaderboard, primary, skewed)
-    # Skewed number targets rank by typical error (lowest MAE first): R2 is dominated by a few extreme rows there.
-    leaderboard.sort(key=(lambda row: row["metrics"]["mae"]["mean"]) if skewed
-                     else (lambda row: -row["metrics"][primary]["mean"]))
-    best_row, tied_with = apply_tie_rule(leaderboard, primary, skewed, BASELINE)
-    best_name = best_row["model"]
+    train_idx, hold_idx = validation.holdout_split(X, y)
+    X_tr, X_ho, y_tr, y_ho = X.iloc[train_idx], X.iloc[hold_idx], y.iloc[train_idx], y.iloc[hold_idx]
+    while True:
+        # Skewed number targets rank by typical error (lowest MAE first): R2 is dominated by a few extreme rows there.
+        leaderboard.sort(key=(lambda row: row["metrics"]["mae"]["mean"]) if skewed
+                         else (lambda row: -row["metrics"][primary]["mean"]))
+        best_row, tied_with = apply_tie_rule(leaderboard, primary, skewed, BASELINE)
+        best_name = best_row["model"]
+        try:
+            held = clone(candidates[best_name]).fit(X_tr, y_tr)
+            predicted = held.predict(X_ho)
+            break
+        except foundation.FoundationSkip as exc:  # the GPU model fits in CV but not at full size: rank without it
+            skipped.append({"model": best_name, "reason": str(exc)})
+            leaderboard = [row for row in leaderboard if row["model"] != best_name]
+            del candidates[best_name], fold_models[best_name]
     baseline_row = next(row for row in leaderboard if row["model"] == BASELINE)
     best_score = best_row["metrics"][primary]["mean"]
     if skewed:
@@ -402,10 +437,6 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
     else:
         weak = best_score - baseline_row["metrics"][primary]["mean"] < WEAK_MARGIN
 
-    train_idx, hold_idx = validation.holdout_split(X, y)
-    X_tr, X_ho, y_tr, y_ho = X.iloc[train_idx], X.iloc[hold_idx], y.iloc[train_idx], y.iloc[hold_idx]
-    held = clone(candidates[best_name]).fit(X_tr, y_tr)
-    predicted = held.predict(X_ho)
     best_folds = fold_models[best_name]
     del fold_models
     final = clone(candidates[best_name])
@@ -419,6 +450,7 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
         "task": task, "primary_metric": primary, "leaderboard": leaderboard, "best_model": best_name,
         "tied_with": tied_with, "baseline_model": BASELINE, "weak_model": bool(weak),
         "validation": validation.payload(rows_without_time),
+        "engine": foundation.engine_info(), "skipped_models": skipped,
         "tuned": {row["model"]: row["tuned"] for row in leaderboard if row["model"] != BASELINE},
         "tuning": {row["model"]: {"tuned": row["tuned"], "rows": row["tuning_rows"], "reason": row["tuning_note"]}
                    for row in leaderboard if row["model"] != BASELINE},

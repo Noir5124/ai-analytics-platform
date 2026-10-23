@@ -28,6 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gpu = ["tabicl>=2.2,<3"]  # installed only in backend/Dockerfile.gpu (needs torch)
 dev = ["pytest>=8,<9", "httpx>=0.27,<1", "pytest-freezer>=0.4.8"]
 
 [build-system]

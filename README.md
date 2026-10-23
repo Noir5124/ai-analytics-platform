@@ -30,6 +30,22 @@ docker compose up -d --build
 
 Sample datasets for every niche are in `samples/`.
 
+### Optional: GPU profile (TabICL deep-learning model)
+
+On a machine with an NVIDIA GPU (Docker Desktop + WSL2 or the NVIDIA container toolkit; the host driver is enough, CUDA
+ships inside the image), the model comparison can include TabICL, a pretrained tabular foundation model. It is
+used for up to 20,000 rows and 500 inputs; on CPU-only setups the app simply lists it as "GPU not available".
+Run the GPU backend **instead of** the normal one (both use port 8000):
+
+```bash
+docker compose stop backend
+docker compose --profile gpu up -d --build --no-deps backend-gpu   # first build downloads ~6 GB (PyTorch + weights)
+docker compose stop backend-gpu && docker compose up -d backend    # back to the CPU backend
+```
+
+`backend-gpu` takes over the `backend` network name, so the frontend and database need no changes. Model weights are
+downloaded once while building the image; running it never touches the network.
+
 ## Tests
 
 ```bash
