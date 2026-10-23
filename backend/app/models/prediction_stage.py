@@ -78,6 +78,14 @@ def _leakage_warning(result: dict) -> dict | None:
                       "(for example they are part of how the target is calculated). Do not rely on it."}
 
 
+def _conformal_params(result: dict) -> dict | None:
+    """What the what-if simulator needs to turn a prediction into a range (no coverage diagnostics)."""
+    found = result.get("interval") or result.get("prediction_set")
+    if not found:
+        return None
+    return {k: found[k] for k in ("level", "kind", "q", "threshold") if k in found}
+
+
 def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     target = (ctx.options.get("prediction") or {}).get("target")
     if not target:
@@ -119,7 +127,8 @@ def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
             "kind": "supervised", "target": target, "algorithm": result["best_model"],
             "metrics": {"primary_metric": result["primary_metric"], "best": best["metrics"],
                         "baseline": baseline["metrics"], "weak_model": result["weak_model"],
-                        "rows_used": result["rows_used"], "task": task},
+                        "rows_used": result["rows_used"], "task": task,
+                        "conformal": _conformal_params(result)},
             "feature_schema": schema,
         },
     }

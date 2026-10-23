@@ -230,3 +230,14 @@ def test_formula_drivers_have_no_typical_range_and_flag_large_changes(client, fr
     assert "p5" not in cost and "p95" not in cost and cost["large_change"] == 45
     assert simulate(client, h, rid, {"cost": 40}).json()["warnings"] == []
     assert simulate(client, h, rid, {"cost": 50}).json()["warnings"] == [{"driver": "cost", "kind": "large_change"}]
+
+
+def test_simulate_returns_a_range_for_regression_and_a_set_for_classification(client, reg, clf):
+    h, rid = reg
+    out = simulate(client, h, rid, {}).json()
+    for part in (out["output"], out["baseline_output"]):
+        assert part["range"]["low"] <= part["value"] <= part["range"]["high"] and part["range"]["level"] == 0.9
+    h, rid = clf
+    out = simulate(client, h, rid, {}).json()
+    likely = out["output"]["likely_set"]
+    assert likely and out["output"]["predicted_class"] in likely and set(likely) <= set(out["output"]["probabilities"])

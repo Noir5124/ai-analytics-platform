@@ -20,6 +20,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from app.charts.spec import clean
+from app.models import conformal
 from app.models.catboost_model import CatBoostClf, CatBoostReg
 from app.models.targets import Task
 from app.models.ties import apply_tie_rule
@@ -300,10 +301,11 @@ def _cap_rows(X: pd.DataFrame, y: pd.Series, validation: Validation, task: Task)
 
 
 def _evaluate(candidates: dict, X, y, splits, scoring: dict, primary: str, task: Task,
-              started: float) -> list[dict]:
+              started: float, keep: dict | None = None) -> list[dict]:
     """Cross-validate every candidate on `splits`; a row per model with held-out metrics, training score, tuned flag.
     A tunable model that must skip tuning (too many rows, run already slow) is swapped, in `candidates`, for its plain
-    pipeline before any fold, so all its folds, the holdout fit and the final fit treat it alike."""
+    pipeline before any fold, so all its folds, the holdout fit and the final fit treat it alike. When `keep` is given
+    it receives each model's per-fold fitted estimators (conformal calibration reuses them: no extra fits)."""
     leaderboard = []
     for name, pipe in list(candidates.items()):
         skipped = skip_reason(len(X), started) if isinstance(pipe, _Tuned) else None
@@ -311,7 +313,9 @@ def _evaluate(candidates: dict, X, y, splits, scoring: dict, primary: str, task:
             candidates[name] = pipe = pipe.estimator
         is_tuned = isinstance(pipe, _Tuned)
         scores = cross_validate(pipe, X, y, cv=splits, scoring=scoring, n_jobs=1, error_score="raise",
-                                return_train_score=True, return_estimator=is_tuned)
+                                return_train_score=True, return_estimator=True)
+        if keep is not None:
+            keep[name] = scores["estimator"]
         row = {"model": name, "metrics": _fold_stats(scores, scoring)}
         train_score = float(np.mean(scores[f"train_{primary}"]))
         if not np.isfinite(train_score):
@@ -325,6 +329,33 @@ def _evaluate(candidates: dict, X, y, splits, scoring: dict, primary: str, task:
         row["tuning_rows"] = max((i.get("rows", 0) for i in infos), default=0) or None if row["tuned"] else None
         leaderboard.append(row)
     return leaderboard
+
+
+def _add_conformal(result: dict, task: Task, folds: list, splits: list, X, y, held, X_ho, y_ho,
+                   log_target: bool) -> None:
+    """Set `interval` (regression) or `prediction_set` (classification): a 90% range calibrated on out-of-fold
+    predictions of the recommended model, with its coverage on the holdout. Never fails the run."""
+    key = "interval" if task == "regression" else "prediction_set"
+    result[key], result["range_unavailable_reason"] = None, conformal.UNAVAILABLE
+    try:
+        oof = conformal.oof_predictions(folds, splits, X, y, task)
+        if oof is None:
+            return
+        truth, pred = oof
+        if task == "regression":
+            params = conformal.calibrate_regression(truth, pred, log_target)
+            if params:
+                result[key] = conformal.holdout_regression(params, y_ho, held.predict(X_ho))
+        else:
+            classes = sorted(y.unique().tolist())
+            params = conformal.calibrate_classification(truth, pred, classes)
+            if params:
+                result[key] = conformal.holdout_classification(params, y_ho, held.predict_proba(X_ho), classes)
+    except Exception as exc:  # a missing range must never fail the run
+        logger.warning("conformal calibration failed: %s", type(exc).__name__)
+        return
+    if result[key]:
+        result["range_unavailable_reason"] = None
 
 
 def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
@@ -354,7 +385,9 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
         log_target = skewed and bool((y >= 0).all())
     plain = _candidates(task, X, imbalanced, log_target)
     candidates = _with_tuning(plain, task, validation, "neg_mean_absolute_error" if skewed else primary, X.shape[1])
-    leaderboard = _evaluate(candidates, X, y, validation.splits(X, y), scoring, primary, task, started)
+    splits = validation.splits(X, y)
+    fold_models: dict = {}
+    leaderboard = _evaluate(candidates, X, y, splits, scoring, primary, task, started, keep=fold_models)
     _diagnose(leaderboard, primary, skewed)
     # Skewed number targets rank by typical error (lowest MAE first): R2 is dominated by a few extreme rows there.
     leaderboard.sort(key=(lambda row: row["metrics"]["mae"]["mean"]) if skewed
@@ -373,6 +406,8 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
     X_tr, X_ho, y_tr, y_ho = X.iloc[train_idx], X.iloc[hold_idx], y.iloc[train_idx], y.iloc[hold_idx]
     held = clone(candidates[best_name]).fit(X_tr, y_tr)
     predicted = held.predict(X_ho)
+    best_folds = fold_models[best_name]
+    del fold_models
     final = clone(candidates[best_name])
     if isinstance(final, _Tuned):  # no second search: the final model reuses what the holdout fit chose
         final.set_params(fixed=held.best_params_ or {})
@@ -401,6 +436,7 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
     top2 = sum(i["share"] for i in result["importance"][:2])
     result["suspiciously_good"] = bool(
         best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))
+    _add_conformal(result, task, best_folds, splits, X, y, held, X_ho, y_ho, log_target)
     if task == "regression":
         result["skewed_target"] = skewed
         result["target_transform"] = "log1p" if log_target else None

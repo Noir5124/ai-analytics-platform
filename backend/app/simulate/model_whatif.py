@@ -6,6 +6,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from app.models import conformal
+
 MAX_DRIVERS = 6
 
 
@@ -16,6 +18,7 @@ class ModelEntry:
     task: str
     error_band: float | None
     baseline_output: dict
+    conformal: dict | None = None
 
 
 def _step(d: dict) -> float:
@@ -68,29 +71,36 @@ def _baseline_row(feature_schema: dict) -> dict:
             for i in feature_schema["inputs"]}
 
 
-def _score(entry_pipeline, row: dict, task: str, error_band: float | None) -> dict:
+def _score(entry_pipeline, row: dict, task: str, error_band: float | None, params: dict | None = None) -> dict:
     frame = pd.DataFrame([row])
     if task == "regression":
         value = float(entry_pipeline.predict(frame)[0])
         out = {"value": value}
         if error_band is not None:
             out["error_band"] = error_band
+        if params and "q" in params:
+            low, high = conformal.regression_range([value], params["q"], params["kind"])
+            out["range"] = {"low": float(low[0]), "high": float(high[0]), "level": params["level"]}
         return out
     probs = entry_pipeline.predict_proba(frame)[0]
     classes = [str(c) for c in entry_pipeline.classes_]
-    return {"probabilities": {c: float(p) for c, p in zip(classes, probs)}, "predicted_class": classes[int(np.argmax(probs))]}
+    out = {"probabilities": {c: float(p) for c, p in zip(classes, probs)}, "predicted_class": classes[int(np.argmax(probs))]}
+    if params and "threshold" in params:
+        out["likely_set"] = [str(c) for c in conformal.likely_classes(probs, classes, params["threshold"])]
+    return out
 
 
 def load_entry(pipeline, record) -> ModelEntry:
     task = record.metrics["task"]
     row = _baseline_row(record.feature_schema)
     band, _ = error_band(record.metrics)
-    return ModelEntry(pipeline, row, task, band, _score(pipeline, row, task, band))
+    params = record.metrics.get("conformal")
+    return ModelEntry(pipeline, row, task, band, _score(pipeline, row, task, band, params), params)
 
 
 def simulate(entry: ModelEntry, inputs: dict) -> tuple[dict, dict, object]:
     """(output, baseline_output, delta). Regression delta is a number; classification a per-class probability change."""
-    output = _score(entry.pipeline, {**entry.baseline_row, **inputs}, entry.task, entry.error_band)
+    output = _score(entry.pipeline, {**entry.baseline_row, **inputs}, entry.task, entry.error_band, entry.conformal)
     base = entry.baseline_output
     if entry.task == "regression":
         delta = output["value"] - base["value"]
