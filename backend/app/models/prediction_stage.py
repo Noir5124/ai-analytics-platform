@@ -94,7 +94,13 @@ def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
         raise PredictionError("Every input column was removed as a leak of the target or derived from it.")
 
     validation = choose_validation(usable_rows(df, ctx.columns, target, imputed), ctx.columns, task, y)
+    # time validation drops rows without a date and orders the rest; do it here so everything below (row counts, the
+    # feature schema the what-if sliders use) describes the rows the model was trained on
+    X, y, validation, rows_without_time = validation.arrange(X, y)
+    rows_usable = int(len(y))
     result, pipeline = train_and_select(X, y, task, validation)
+    if validation.kind == "time":
+        result["validation"]["rows_without_time"] = rows_without_time
     schema = _feature_schema(X)
     best = next(row for row in result["leaderboard"] if row["model"] == result["best_model"])
     baseline = next(row for row in result["leaderboard"] if row["model"] == result["baseline_model"])
@@ -104,6 +110,7 @@ def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
         "excluded_features": excluded,
         "leakage_warning": _leakage_warning(result),
         "rows_usable": rows_usable,
+        "rows_dropped_no_date": rows_without_time,
         "rows_dropped_imputed": dropped_imputed,
         "feature_schema": schema,
         "charts": _charts(result, target),

@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier, CatBoostRegressor
 from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 
 SEED = 42
 MISSING = "(missing)"
@@ -12,12 +12,15 @@ ONE_HOT_MAX = 16
 
 
 class _CatBoostBase(BaseEstimator):
-    def __init__(self, iterations=500, learning_rate=0.05, depth=6, l2_leaf_reg=3.0, balanced=False):
+    def __init__(self, iterations=500, learning_rate=0.05, depth=6, l2_leaf_reg=3.0, balanced=False, split="random",
+                 groups=None):
         self.iterations = iterations
         self.learning_rate = learning_rate
         self.depth = depth
         self.l2_leaf_reg = l2_leaf_reg
         self.balanced = balanced
+        self.split = split  # how the early-stopping part is cut: "random", "time" (latest rows) or "group"
+        self.groups = groups  # group labels indexed by X's index labels (split == "group")
 
     def _prepare(self, X: pd.DataFrame) -> pd.DataFrame:
         out = X.copy()
@@ -39,13 +42,24 @@ class _CatBoostBase(BaseEstimator):
                     verbose=False, allow_writing_files=False,
                     one_hot_max_size=ONE_HOT_MAX)  # low-cardinality categories one-hot inside CatBoost: ~7x faster
 
+    def _eval_split(self, frame: pd.DataFrame, stratify):
+        """Positions of (fit part, early-stopping part): the evaluation part never precedes or shares groups with the fit part
+        when the data is validated by time or group."""
+        idx = np.arange(len(frame))
+        if self.split == "time":  # rows arrive ordered by time
+            cut = len(idx) - max(int(round(len(idx) * EVAL_SHARE)), 1)
+            return idx[:cut], idx[cut:]
+        if self.split == "group" and self.groups is not None:
+            groups = np.asarray(self.groups)[frame.index.to_numpy()]
+            return next(GroupShuffleSplit(1, test_size=EVAL_SHARE, random_state=SEED).split(idx, groups=groups))
+        if stratify is not None and pd.Series(stratify).value_counts().min() < 2:
+            stratify = None  # a class this rare cannot be split across both parts
+        return train_test_split(idx, test_size=EVAL_SHARE, random_state=SEED, stratify=stratify)
+
     def _fit(self, model, X, y, stratify):
         self._fit_columns(X)
         frame = self._prepare(X)
-        idx = np.arange(len(frame))
-        if stratify is not None and pd.Series(stratify).value_counts().min() < 2:
-            stratify = None  # a class this rare cannot be split across both parts
-        tr, ev = train_test_split(idx, test_size=EVAL_SHARE, random_state=SEED, stratify=stratify)
+        tr, ev = self._eval_split(frame, stratify)
         model.fit(frame.iloc[tr], np.asarray(y)[tr], cat_features=self.categorical_,
                   eval_set=(frame.iloc[ev], np.asarray(y)[ev]), use_best_model=True)
         self.model_ = model

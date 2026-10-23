@@ -103,3 +103,36 @@ def test_classification_group_and_default_kinds():
     assert choose_validation(df, {}, "classification", y).kind == "stratified"
     res, _ = train_and_select(X, y, "classification", v)
     assert res["validation"]["kind"] == "group"
+
+
+def _capture_learning_curve(monkeypatch, X, y, v):
+    from app.models import train
+
+    seen = {}
+    real = train.learning_curve
+
+    def spy(est, X_, y_, **kw):
+        seen.update(kw)
+        return real(est, X_, y_, **kw)
+
+    monkeypatch.setattr(train, "learning_curve", spy)
+    train_and_select(X, y, "regression", v)
+    return seen
+
+
+def test_learning_curve_under_time_validation_trains_only_on_earlier_rows(monkeypatch):
+    df, X, y = trending(300)
+    v = choose_validation(df, _cols(), "regression", y)
+    kw = _capture_learning_curve(monkeypatch, X, y, v)
+    assert kw["shuffle"] is False and kw["groups"] is None
+    for tr, te in kw["cv"].split(X, y):
+        assert tr.max() < te.min()
+
+
+def test_learning_curve_under_group_validation_never_shares_a_group(monkeypatch):
+    df, X, y = customer_frame()
+    v = choose_validation(df, {"customer_id": {"type": "id", "role": "customer_id"}}, "regression", y)
+    kw = _capture_learning_curve(monkeypatch, X, y, v)
+    assert kw["groups"] is not None and len(kw["groups"]) == len(y)
+    for tr, te in kw["cv"].split(X, y, kw["groups"]):
+        assert not set(kw["groups"][tr]) & set(kw["groups"][te])

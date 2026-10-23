@@ -20,12 +20,12 @@ TUNE_BUDGET_SECONDS = 60.0  # ... and once the stage has run this long
 CANDIDATES = 8
 FACTOR = 3
 INNER_FOLDS = 3
-# A search costs about SEARCH_FITS fits at its full sample size. One probe fit on PROBE_ROWS rows gives the per-row
-# cost; the sample shrinks until the search should take at most SEARCH_SECONDS, and below MIN_TUNE_ROWS it is skipped.
-SEARCH_SECONDS = 8.0
-SEARCH_FITS = 40
-PROBE_ROWS = 1_000
-MIN_TUNE_ROWS = 500
+# Deterministic cost model: a search costs roughly (rows x features) per fit, so each model family gets a budget in
+# cells and the sample is min(TUNE_ROWS, BUDGET_CELLS / features) rows, at least MIN_TUNE_ROWS. Calibrated on this
+# project's benchmark machine so 20k x 60 stays inside the run budget; the same data always searches the same sample.
+# (class-weighted boosting is a single-thread, ~7x slower fit, so it gets a smaller budget)
+BUDGET_CELLS = {"gradient_boosting": 60_000, "gradient_boosting_weighted": 8_000, "catboost": 30_000}
+MIN_TUNE_ROWS = 300
 
 # Small fixed spaces, keyed by the estimator's own parameter names.
 HGB_SPACE = {"learning_rate": [0.03, 0.06, 0.1], "max_leaf_nodes": [7, 15, 31], "min_samples_leaf": [10, 20, 40],
@@ -34,7 +34,6 @@ CATBOOST_SPACE = {"depth": [4, 6, 8], "learning_rate": [0.03, 0.05, 0.1], "l2_le
 
 SKIPPED_ROWS = f"Skipped above {TUNE_MAX_ROWS:,} rows to keep the run fast"
 SKIPPED_TIME = "Skipped because the run was already taking long"
-SKIPPED_SLOW = "Skipped because the settings search would be slow on this data"
 SEARCH_FAILED = "The settings search could not run on this data"
 
 
@@ -59,19 +58,9 @@ def _sample(X: pd.DataFrame, y: pd.Series, rows: int, task: Task, kind: str) -> 
     return X.iloc[keep], y.iloc[keep]
 
 
-def plan_rows(estimator, X: pd.DataFrame, y: pd.Series, task: Task, kind: str) -> int:
-    """Rows each search may use (at most TUNE_ROWS), judged once per model from one fit on a small probe sample so every
-    fold searches alike. 0 means the search would be too slow here and tuning should be skipped."""
-    rows = min(len(X), TUNE_ROWS)
-    try:
-        probe_X, probe_y = _sample(X, y, PROBE_ROWS, task, kind)
-        started = time.perf_counter()
-        clone(estimator).fit(probe_X, probe_y)
-        per_row = (time.perf_counter() - started) / len(probe_X)
-        rows = min(rows, int(SEARCH_SECONDS / max(per_row * SEARCH_FITS, 1e-9)))
-    except Exception as exc:  # the searches will hit the same problem and fall back to defaults
-        logger.warning("tuning probe failed: %s", type(exc).__name__)
-    return rows if rows >= min(len(X), MIN_TUNE_ROWS) else 0
+def search_rows(family: str, n_features: int) -> int:
+    """Sample size for one search of a model family on data with `n_features` input columns."""
+    return min(TUNE_ROWS, max(MIN_TUNE_ROWS, BUDGET_CELLS[family] // max(n_features, 1)))
 
 
 def tune(estimator, X: pd.DataFrame, y: pd.Series, task: Task, splitter_kind: str, space: dict, scoring: str,
@@ -141,6 +130,6 @@ class TunedClassifier(ClassifierMixin, _Tuned):
         return self.estimator_.predict_proba(X)
 
 
-def tuned(estimator, space, task: Task, kind: str, scoring: str, groups=None):
+def tuned(estimator, space, task: Task, kind: str, scoring: str, groups=None, rows: int = TUNE_ROWS):
     cls = TunedRegressor if task == "regression" else TunedClassifier
-    return cls(estimator, space, task, kind, scoring, groups)
+    return cls(estimator, space, task, kind, scoring, groups, search_rows=rows)

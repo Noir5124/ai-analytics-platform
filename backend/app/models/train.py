@@ -23,7 +23,7 @@ from app.charts.spec import clean
 from app.models.catboost_model import CatBoostClf, CatBoostReg
 from app.models.targets import Task
 from app.models.ties import apply_tie_rule
-from app.models.tuning import CATBOOST_SPACE, HGB_SPACE, SKIPPED_SLOW, _Tuned, plan_rows, skip_reason, tuned
+from app.models.tuning import CATBOOST_SPACE, HGB_SPACE, TUNE_ROWS, _Tuned, search_rows, skip_reason, tuned
 from app.models.validation import Validation, make_splitter, shuffled_validation
 
 logger = logging.getLogger(__name__)
@@ -151,15 +151,21 @@ def _param_prefix(pipe: Pipeline) -> str:
     return path + "estimator__" if isinstance(est, _RowCapped) else path
 
 
-def _with_tuning(candidates: dict[str, Pipeline], task: Task, validation: Validation, scoring: str) -> dict:
-    """Wrap the two boosting candidates so each fit tunes itself on the rows it is given."""
+def _with_tuning(candidates: dict[str, Pipeline], task: Task, validation: Validation, scoring: str,
+                 n_features: int | None = None) -> dict:
+    """Wrap the two boosting candidates so each fit tunes itself on the rows it is given. CatBoost's internal early-stopping
+    split follows the validation family too."""
     spaces = {"gradient_boosting": HGB_SPACE, "catboost": CATBOOST_SPACE}
     out = dict(candidates)
     for name, space in spaces.items():
         pipe = candidates[name]
         prefix = _param_prefix(pipe)
-        out[name] = tuned(pipe, {prefix + k: v for k, v in space.items()}, task, validation.kind, scoring,
-                          validation.values if validation.kind == "group" else None)
+        groups = validation.values if validation.kind == "group" else None
+        if name == "catboost":
+            pipe.set_params(**{prefix + "split": validation.kind, prefix + "groups": groups})
+        family = "gradient_boosting_weighted" if isinstance(pipe.named_steps["model"], _RowCapped) else name
+        rows = search_rows(family, n_features) if n_features else TUNE_ROWS
+        out[name] = tuned(pipe, {prefix + k: v for k, v in space.items()}, task, validation.kind, scoring, groups, rows)
     return out
 
 
@@ -301,12 +307,6 @@ def _evaluate(candidates: dict, X, y, splits, scoring: dict, primary: str, task:
     leaderboard = []
     for name, pipe in list(candidates.items()):
         skipped = skip_reason(len(X), started) if isinstance(pipe, _Tuned) else None
-        if isinstance(pipe, _Tuned) and not skipped:
-            rows = plan_rows(pipe.estimator, X, y, task, pipe.kind)
-            if rows:
-                pipe.set_params(search_rows=rows)
-            else:
-                skipped = SKIPPED_SLOW
         if skipped:
             candidates[name] = pipe = pipe.estimator
         is_tuned = isinstance(pipe, _Tuned)
@@ -322,6 +322,7 @@ def _evaluate(candidates: dict, X, y, splits, scoring: dict, primary: str, task:
         infos = [e.tune_info_ for e in scores["estimator"]] if is_tuned else []
         row["tuned"] = bool(infos) and all(i["tuned"] for i in infos)
         row["tuning_note"] = skipped or next((i["reason"] for i in infos if i["reason"]), None)
+        row["tuning_rows"] = max((i.get("rows", 0) for i in infos), default=0) or None if row["tuned"] else None
         leaderboard.append(row)
     return leaderboard
 
@@ -352,7 +353,7 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
         skewed = bool(y.skew() > SKEW_LIMIT)
         log_target = skewed and bool((y >= 0).all())
     plain = _candidates(task, X, imbalanced, log_target)
-    candidates = _with_tuning(plain, task, validation, "neg_mean_absolute_error" if skewed else primary)
+    candidates = _with_tuning(plain, task, validation, "neg_mean_absolute_error" if skewed else primary, X.shape[1])
     leaderboard = _evaluate(candidates, X, y, validation.splits(X, y), scoring, primary, task, started)
     _diagnose(leaderboard, primary, skewed)
     # Skewed number targets rank by typical error (lowest MAE first): R2 is dominated by a few extreme rows there.
@@ -384,6 +385,8 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
         "tied_with": tied_with, "baseline_model": BASELINE, "weak_model": bool(weak),
         "validation": validation.payload(rows_without_time),
         "tuned": {row["model"]: row["tuned"] for row in leaderboard if row["model"] != BASELINE},
+        "tuning": {row["model"]: {"tuned": row["tuned"], "rows": row["tuning_rows"], "reason": row["tuning_note"]}
+                   for row in leaderboard if row["model"] != BASELINE},
         "importance": _importance(held, X_ho, y_ho, task), "sample_capped": sample_capped, "rows_used": int(len(X)),
         "fit_summary": {k: best_row[k] for k in ("fit", "train", "gap", "gap_reliable", "unstable")},
         "diagnostic_metric": "mae" if skewed else primary,

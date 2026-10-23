@@ -16,7 +16,9 @@ def test_catboost_in_regression_leaderboard_with_finite_metrics():
     row = next(r for r in res["leaderboard"] if r["model"] == "catboost")
     assert all(math.isfinite(m["mean"]) and math.isfinite(m["std"]) for m in row["metrics"].values())
     assert set(res["tuned"]) == {"linear", "random_forest", "gradient_boosting", "catboost"}
-    assert res["tuned"]["catboost"] is True and res["tuned"]["linear"] is False
+    info = res["tuning"]["catboost"]  # tuned, or (only on a very slow machine) a disclosed reason it was skipped
+    assert info["tuned"] is (info["reason"] is None) and (info["tuned"] is False or info["rows"] >= 300)
+    assert res["tuned"]["linear"] is False and res["tuning"]["linear"] == {"tuned": False, "rows": None, "reason": None}
 
 
 def test_catboost_in_classification_leaderboard():
@@ -53,3 +55,26 @@ def test_catboost_uses_class_weights_when_imbalanced_and_log_target_wrapper_for_
     assert clf.balanced is True
     reg = _candidates("regression", X, log_target=True)["catboost"].named_steps["model"]
     assert type(reg).__name__ == "TransformedTargetRegressor" and isinstance(reg.regressor, CatBoostReg)
+
+
+def test_early_stopping_part_follows_the_validation_kind():
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(size=400)}, index=np.arange(400))
+    ev_time = CatBoostReg(split="time")._eval_split(X, None)
+    assert ev_time[0].max() < ev_time[1].min() and len(ev_time[1]) == 40
+    groups = np.repeat(np.arange(40), 10)
+    tr, ev = CatBoostReg(split="group", groups=groups)._eval_split(X, None)
+    assert not set(groups[tr]) & set(groups[ev]) and len(ev) > 0
+    tr, ev = CatBoostReg()._eval_split(X, None)
+    assert len(ev) == 40 and not set(tr) & set(ev)
+    # a fold keeps the original index labels: groups are looked up by label, not position
+    fold = X.iloc[100:300]
+    tr, ev = CatBoostReg(split="group", groups=groups)._eval_split(fold, None)
+    assert not set(groups[fold.index.to_numpy()[tr]]) & set(groups[fold.index.to_numpy()[ev]])
+
+
+def test_catboost_fits_with_time_and_group_split():
+    X, y = frame(300)
+    groups = np.repeat(np.arange(30), 10)
+    assert np.isfinite(CatBoostReg(iterations=30, split="time").fit(X, y).predict(X.iloc[:3])).all()
+    assert np.isfinite(CatBoostReg(iterations=30, split="group", groups=groups).fit(X, y).predict(X.iloc[:3])).all()

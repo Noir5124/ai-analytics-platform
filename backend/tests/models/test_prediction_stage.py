@@ -31,6 +31,8 @@ def test_regression_on_sales_sample():
     assert any(c["id"] == "prediction_actual_vs_predicted" for c in p["charts"])
     assert p["validation"]["kind"] == "time" and p["validation"]["column"] and p["validation"]["reason"]
     assert set(p["tuned"]) == {"linear", "random_forest", "gradient_boosting", "catboost"} and "tied_with" in p
+    assert set(p["tuning"]) == set(p["tuned"]) and p["rows_usable"] == p["rows_used"]
+    assert p["validation"]["rows_without_time"] == p["rows_dropped_no_date"]
 
 
 def test_classification_on_logistics_sample():

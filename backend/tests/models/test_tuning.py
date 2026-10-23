@@ -8,7 +8,7 @@ from sklearn.model_selection import KFold, cross_validate
 from app.models import tuning
 from app.models.train import _candidates, _evaluate, _with_tuning
 from app.models.tuning import HGB_SPACE, tune, tuned
-from app.models.validation import shuffled_validation
+from app.models.validation import Validation, shuffled_validation
 
 pytestmark = pytest.mark.tuned
 
@@ -73,20 +73,18 @@ def test_skipped_model_is_evaluated_as_its_plain_pipeline(monkeypatch):
     assert rows[0]["tuned"] is False and "Skipped above" in rows[0]["tuning_note"]
 
 
-def test_search_is_skipped_when_it_would_be_slow(monkeypatch):
-    X, y = data(300)
-    w = wrapped(X)["gradient_boosting"]
-    assert tuning.plan_rows(w.estimator, X, y, "regression", "kfold") == min(len(X), tuning.TUNE_ROWS)
-    monkeypatch.setattr(tuning, "SEARCH_SECONDS", 1e-9)
-    assert tuning.plan_rows(w.estimator, X, y, "regression", "kfold") == 0
-    candidates = {"gradient_boosting": w}
-    rows = _evaluate(candidates, X, y, list(KFold(3, shuffle=True, random_state=0).split(X)),
-                     {"r2": "r2", "mae": "neg_mean_absolute_error"}, "r2", "regression", time.monotonic())
-    assert rows[0]["tuned"] is False and "slow" in rows[0]["tuning_note"]
-    assert not isinstance(candidates["gradient_boosting"], tuning._Tuned)
+def test_search_sample_is_a_deterministic_function_of_width():
+    assert tuning.search_rows("gradient_boosting", 3) == tuning.TUNE_ROWS
+    assert tuning.search_rows("gradient_boosting", 60) == 1000
+    assert tuning.search_rows("catboost", 60) == 500
+    assert tuning.search_rows("catboost", 10_000) == tuning.MIN_TUNE_ROWS
+    X, _ = data(300)
+    plain = _candidates("regression", X)
+    wide = _with_tuning(plain, "regression", shuffled_validation("regression"), "r2", 60)
+    assert wide["gradient_boosting"].search_rows == 1000 and wide["catboost"].search_rows == 500
 
 
-def test_search_rows_set_by_the_plan_cap_the_sample(monkeypatch):
+def test_search_rows_cap_the_sample(monkeypatch):
     X, y = data(800)
     seen = []
 
@@ -96,9 +94,40 @@ def test_search_rows_set_by_the_plan_cap_the_sample(monkeypatch):
             return super().fit(Xf, yf, **kw)
 
     monkeypatch.setattr(tuning, "HalvingRandomSearchCV", Spy)
-    w = wrapped(X)["gradient_boosting"]
-    w.set_params(search_rows=500).fit(X, y)
+    wrapped(X)["gradient_boosting"].set_params(search_rows=500).fit(X, y)
     assert seen == [500]
+
+
+def _spy_folds(monkeypatch, kind, splits, X, y, groups=None):
+    seen = []
+
+    class Spy(tuning.HalvingRandomSearchCV):
+        def fit(self, Xf, yf=None, **kw):
+            seen.append(set(Xf.index))
+            return super().fit(Xf, yf, **kw)
+
+    monkeypatch.setattr(tuning, "HalvingRandomSearchCV", Spy)
+    plain = _candidates("regression", X)
+    est = _with_tuning(plain, "regression", Validation(kind, "regression", None, "", groups), "r2")["gradient_boosting"]
+    cross_validate(est, X, y, cv=splits, scoring="r2", n_jobs=1, error_score="raise")
+    assert len(seen) == len(splits)
+    for fitted, (train, test) in zip(seen, splits):
+        assert fitted <= set(train) and not fitted & set(test)
+
+
+def test_search_never_sees_evaluation_rows_under_time_validation(monkeypatch):
+    X, y = data(600)
+    splits = Validation("time", "regression", None, "", None).splits(X, y)
+    _spy_folds(monkeypatch, "time", splits, X, y)
+
+
+def test_search_never_sees_evaluation_rows_under_group_validation(monkeypatch):
+    X, y = data(600)
+    groups = np.repeat(np.arange(60), 10)
+    splits = Validation("group", "regression", None, "", groups).splits(X, y)
+    _spy_folds(monkeypatch, "group", splits, X, y, groups)
+    for _, test in splits[:1]:
+        assert groups[test].size
 
 
 def test_fixed_settings_skip_the_search(monkeypatch):
