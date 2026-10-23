@@ -4,10 +4,11 @@ import pandas as pd
 from app.charts.recommend import chart_for_ranking
 from app.charts.spec import clean, make_spec
 from app.kpis.timeaxis import resolve_time_axis
-from app.models.features import PredictionError, build_dataset, imputed_target_mask
+from app.models.features import PredictionError, build_dataset, imputed_target_mask, usable_rows
 from app.models.leakage import derived_exclusions, leakage_exclusions
 from app.models.store import dump_pipeline
 from app.models.train import train_and_select
+from app.models.validation import choose_validation
 from app.pipeline.stages import StageContext, StageResult, cleaning_warnings
 
 MAX_CATEGORIES = 20
@@ -92,7 +93,8 @@ def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     if X.empty:
         raise PredictionError("Every input column was removed as a leak of the target or derived from it.")
 
-    result, pipeline = train_and_select(X, y, task)
+    validation = choose_validation(usable_rows(df, ctx.columns, target, imputed), ctx.columns, task, y)
+    result, pipeline = train_and_select(X, y, task, validation)
     schema = _feature_schema(X)
     best = next(row for row in result["leaderboard"] if row["model"] == result["best_model"])
     baseline = next(row for row in result["leaderboard"] if row["model"] == result["baseline_model"])

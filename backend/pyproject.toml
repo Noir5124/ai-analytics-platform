@@ -24,6 +24,7 @@ dependencies = [
   "scikit-learn>=1.5,<2",
   "statsmodels>=0.14,<1",
   "joblib>=1.4,<2",
+  "catboost>=1.2,<2",
 ]
 
 [project.optional-dependencies]
@@ -41,5 +42,5 @@ include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: long-running performance checks"]
+markers = ["slow: long-running performance checks", "tuned: runs the real per-model settings search"]
 filterwarnings = ["ignore:Using .httpx. with"]

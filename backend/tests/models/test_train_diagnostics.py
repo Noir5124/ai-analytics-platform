@@ -9,6 +9,7 @@ from sklearn.model_selection import KFold, cross_validate
 from sklearn.pipeline import Pipeline
 
 from app.models import train
+from app.models.validation import shuffled_validation
 from app.models.train import _candidates, _diagnose, _preprocessor, fit_label, fit_label_mae, train_and_select
 
 
@@ -195,7 +196,7 @@ def test_learning_curve_shape_and_rule():
 def test_learning_curve_mae_rule(monkeypatch):
     calls = {}
 
-    def fake(est, X, y, train_sizes, cv, shuffle, random_state, scoring, n_jobs, error_score):
+    def fake(est, X, y, train_sizes, cv, groups, shuffle, random_state, scoring, n_jobs, error_score):
         assert shuffle is True and random_state == 42
         calls["scoring"] = scoring
         sizes = np.array([10, 30, 60, 100])
@@ -203,7 +204,8 @@ def test_learning_curve_mae_rule(monkeypatch):
 
     monkeypatch.setattr(train, "learning_curve", fake)
     X = pd.DataFrame({"a": range(50)})
-    lc, _ = train._learning_curve(_candidates("regression", X)["linear"], X, pd.Series(np.arange(50.0)), "regression", mae=True)
+    lc, _ = train._learning_curve(_candidates("regression", X)["linear"], X, pd.Series(np.arange(50.0)), "regression",
+                                 shuffled_validation("regression"), mae=True)
     assert calls["scoring"] == "neg_mean_absolute_error"
     assert lc["train"] == [10.0, 12.0, 12.0, 12.0] and lc["cv"] == [40.0, 30.0, 25.0, 20.0]
     assert lc["more_data_helps"] is True  # CV error fell 20% on the last step and is still above 1.3 x training error

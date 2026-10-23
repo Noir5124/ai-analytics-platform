@@ -18,6 +18,15 @@ from app.core.errors import AppError
 from app.core.ratelimit import limiter
 from app.main import create_app
 
+@pytest.fixture(autouse=True)
+def no_settings_search(request, monkeypatch):
+    """The per-model settings search is slow; only tests marked `tuned` run it (others see plain default models)."""
+    if request.node.get_closest_marker("tuned") is None:
+        from app.models import tuning
+
+        monkeypatch.setattr(tuning, "TUNE_MAX_ROWS", 0)
+
+
 FIXTURES = Path(__file__).parent / "fixtures"
 SAMPLES_DIR = Path(os.environ.get("SAMPLES_DIR", "/samples"))
 

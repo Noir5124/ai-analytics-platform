@@ -20,7 +20,7 @@ def frame(n=600, seed=0, signal=True):
 def test_regression_leaderboard_and_honest_baseline():
     X, y = frame()
     res, pipe = train_and_select(X, y, "regression")
-    assert {r["model"] for r in res["leaderboard"]} == {"baseline", "linear", "random_forest", "gradient_boosting"}
+    assert {r["model"] for r in res["leaderboard"]} == {"baseline", "linear", "random_forest", "gradient_boosting", "catboost"}
     base = next(r for r in res["leaderboard"] if r["model"] == "baseline")
     assert abs(base["metrics"]["r2"]["mean"]) < 0.05
     assert res["best_model"] != "baseline" and res["weak_model"] is False and res["suspiciously_good"] is False

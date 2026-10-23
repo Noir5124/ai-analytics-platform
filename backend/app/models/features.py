@@ -90,6 +90,19 @@ def _target(df: pd.DataFrame, target: str, task: Task) -> pd.Series:
     return _labels(df[target])
 
 
+def _usable_mask(df: pd.DataFrame, y_all: pd.Series, imputed_target: pd.Series | None) -> tuple[pd.Series, int]:
+    imputed = (imputed_target.reindex(df.index, fill_value=False).astype(bool) if imputed_target is not None
+               else pd.Series(False, index=df.index))
+    return y_all.notna() & ~imputed, int((y_all.notna() & imputed).sum())
+
+
+def usable_rows(df: pd.DataFrame, columns: dict, target: str, imputed_target: pd.Series | None = None) -> pd.DataFrame:
+    """The rows of `df` that `build_dataset` trains on, in the same order with the same fresh index, all columns kept.
+    Used to read columns (dates, entity ids) that are not model inputs but decide how the model is validated."""
+    keep, _ = _usable_mask(df, _target(df, target, target_task(columns[target])), imputed_target)
+    return df.loc[keep].reset_index(drop=True)
+
+
 def build_dataset(df: pd.DataFrame, columns: dict, target: str, time_column: str | None,
                   imputed_target: pd.Series | None = None):
     """(X, y, task, excluded, rows_used, rows_dropped_imputed). Never modifies `df`.
@@ -102,10 +115,7 @@ def build_dataset(df: pd.DataFrame, columns: dict, target: str, time_column: str
     if task is None:
         raise PredictionError(f"This column cannot be predicted. {target_rejection(columns[target])}")
     y_all = _target(df, target, task)
-    imputed = (imputed_target.reindex(df.index, fill_value=False).astype(bool) if imputed_target is not None
-               else pd.Series(False, index=df.index))
-    keep = y_all.notna() & ~imputed
-    rows_dropped_imputed = int((y_all.notna() & imputed).sum())
+    keep, rows_dropped_imputed = _usable_mask(df, y_all, imputed_target)
     y = y_all[keep].reset_index(drop=True)
     if len(y) < MIN_ROWS:
         raise PredictionError(f"Only {len(y)} rows have a real value for the target; at least {MIN_ROWS} are needed.")

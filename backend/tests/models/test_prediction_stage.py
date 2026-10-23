@@ -24,11 +24,13 @@ def test_regression_on_sales_sample():
     res = prediction_stage(df, ctx)
     p = res.payload
     assert p["task"] == "regression" and p["target"] == "revenue"
-    assert len(p["leaderboard"]) == 4
+    assert len(p["leaderboard"]) == 5
     base = next(r for r in p["leaderboard"] if r["model"] == "baseline")
     assert abs(base["metrics"]["r2"]["mean"]) < 0.1  # ~0; fold means of a mean-guess are slightly negative on skewed revenue
     assert p["rows_used"] > 100 and "model" in res.artifacts
     assert any(c["id"] == "prediction_actual_vs_predicted" for c in p["charts"])
+    assert p["validation"]["kind"] == "time" and p["validation"]["column"] and p["validation"]["reason"]
+    assert set(p["tuned"]) == {"linear", "random_forest", "gradient_boosting", "catboost"} and "tied_with" in p
 
 
 def test_classification_on_logistics_sample():

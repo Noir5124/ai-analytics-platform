@@ -1,5 +1,6 @@
 """Train the fixed candidate models with cross-validation, pick the best, and explain it. All metrics are held-out."""
 import logging
+import time
 
 import numpy as np
 import pandas as pd
@@ -14,12 +15,16 @@ from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import confusion_matrix
-from sklearn.model_selection import KFold, StratifiedKFold, cross_validate, learning_curve, train_test_split
+from sklearn.model_selection import cross_validate, learning_curve, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from app.charts.spec import clean
+from app.models.catboost_model import CatBoostClf, CatBoostReg
 from app.models.targets import Task
+from app.models.ties import apply_tie_rule
+from app.models.tuning import CATBOOST_SPACE, HGB_SPACE, SKIPPED_SLOW, _Tuned, plan_rows, skip_reason, tuned
+from app.models.validation import Validation, make_splitter, shuffled_validation
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +64,8 @@ MAE_GAP_SEVERE = 0.50
 MAE_NO_SIGNAL = 0.10  # MAE improvement over the simple guess below this = no signal
 LC_MAE_GAIN = 0.03  # last step lowers held-out MAE by more than this share ...
 LC_FAILED = "Learning curve could not be computed"
+LC_BUDGET_SECONDS = 75.0  # skipped when the run has already taken this long
+LC_SLOW = "Skipped because the run was already taking long."
 LC_MAE_RATIO = 1.3  # ... and held-out MAE is still above training MAE x this
 MAE_UNSTABLE_CV = 0.30  # skewed targets: spread of the held-out MAE across folds, relative to its mean
 
@@ -126,8 +133,34 @@ def _candidates(task: Task, X: pd.DataFrame, imbalanced: bool = False, log_targe
                          TransformedTargetRegressor(regressor=est, func=np.log1p, inverse_func=np.expm1),
                          scale, dense)
                   for name, (est, scale, dense) in models.items()}
-    return {name: Pipeline([("prep", _preprocessor(X, scale, dense)), ("model", est)])
-            for name, (est, scale, dense) in models.items()}
+    pipes = {name: Pipeline([("prep", _preprocessor(X, scale, dense)), ("model", est)])
+             for name, (est, scale, dense) in models.items()}
+    # CatBoost reads categories natively, so it takes the raw frame (it fills and encodes inside).
+    cat = CatBoostReg() if reg else CatBoostClf(balanced=imbalanced)
+    if reg and log_target:
+        cat = TransformedTargetRegressor(regressor=cat, func=np.log1p, inverse_func=np.expm1)
+    pipes["catboost"] = Pipeline([("model", cat)])
+    return pipes
+
+
+def _param_prefix(pipe: Pipeline) -> str:
+    """Parameter path from the pipeline to the boosting estimator (through the log1p and row-cap wrappers)."""
+    est, path = pipe.named_steps["model"], "model__"
+    if isinstance(est, TransformedTargetRegressor):
+        est, path = est.regressor, path + "regressor__"
+    return path + "estimator__" if isinstance(est, _RowCapped) else path
+
+
+def _with_tuning(candidates: dict[str, Pipeline], task: Task, validation: Validation, scoring: str) -> dict:
+    """Wrap the two boosting candidates so each fit tunes itself on the rows it is given."""
+    spaces = {"gradient_boosting": HGB_SPACE, "catboost": CATBOOST_SPACE}
+    out = dict(candidates)
+    for name, space in spaces.items():
+        pipe = candidates[name]
+        prefix = _param_prefix(pipe)
+        out[name] = tuned(pipe, {prefix + k: v for k, v in space.items()}, task, validation.kind, scoring,
+                          validation.values if validation.kind == "group" else None)
+    return out
 
 
 def _scoring(task: Task, y: pd.Series) -> dict[str, str]:
@@ -224,17 +257,16 @@ def _diagnose(leaderboard: list[dict], primary: str, skewed: bool) -> None:
             row["unstable"] = bool(stat["std"] > UNSTABLE_STD)
 
 
-def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task,
+def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task, validation: Validation,
                     mae: bool = False) -> tuple[dict | None, str | None]:
     """Train vs held-out primary score at growing training sizes, for the chosen model only."""
     if len(X) > LC_MAX_ROWS:
         return None, f"Skipped for datasets above {LC_MAX_ROWS:,} rows to keep the run fast."
-    cv = (KFold(LC_FOLDS, shuffle=True, random_state=SEED) if task == "regression"
-          else StratifiedKFold(LC_FOLDS, shuffle=True, random_state=SEED))
     try:
         sizes, train, test = learning_curve(
-            clone(pipe), X, y, train_sizes=LC_SIZES, cv=cv, shuffle=True, random_state=SEED,  # sorted uploads
-            scoring="neg_mean_absolute_error" if mae else PRIMARY[task], n_jobs=1, error_score="raise")
+            clone(pipe), X, y, train_sizes=LC_SIZES, cv=make_splitter(validation.kind, task, LC_FOLDS),
+            groups=validation.groups, shuffle=validation.kind != "time",  # time keeps its order; sorted uploads
+            random_state=SEED, scoring="neg_mean_absolute_error" if mae else PRIMARY[task], n_jobs=1, error_score="raise")
     except Exception as exc:  # a missing curve must never fail the run
         logger.warning("learning curve failed: %s", type(exc).__name__)
         return None, LC_FAILED
@@ -251,25 +283,64 @@ def _learning_curve(pipe: Pipeline, X: pd.DataFrame, y: pd.Series, task: Task,
             "metric": "mae" if mae else "score"}, None
 
 
-def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, Pipeline]:
-    """Cross-validate the four candidates, pick the best non-baseline model, explain it. The best is the highest mean
-    primary metric, or for a skewed number target the lowest held-out MAE.
+def _cap_rows(X: pd.DataFrame, y: pd.Series, validation: Validation, task: Task):
+    """(X, y, validation, capped): a seeded sample of MAX_TRAIN_ROWS rows (stratified for classes) when larger."""
+    if len(X) <= MAX_TRAIN_ROWS:
+        return X, y, validation, False
+    keep, _ = train_test_split(np.arange(len(X)), train_size=MAX_TRAIN_ROWS, random_state=SEED,
+                               stratify=y if task == "classification" else None)
+    keep.sort()
+    return X.iloc[keep].reset_index(drop=True), y.iloc[keep].reset_index(drop=True), validation.take(keep), True
 
-    Returns (result, pipeline). `result` is JSON-safe and holds aggregates only (the holdout points are the one
-    row-level piece, capped at 500 and flagged by the caller). `pipeline` is the best model refit on all training rows.
-    The baseline is never "best", so the explained and deployed model is always a real one; `weak_model` says when
-    it does not clearly beat the baseline."""
-    sample_capped = len(X) > MAX_TRAIN_ROWS
-    if sample_capped:
-        if task == "classification":  # stratified, so rarer classes keep their share
-            X, _, y, _ = train_test_split(X, y, train_size=MAX_TRAIN_ROWS, random_state=SEED, stratify=y)
-        else:
-            idx = X.sample(n=MAX_TRAIN_ROWS, random_state=SEED).index
-            X, y = X.loc[idx], y.loc[idx]
-        X, y = X.reset_index(drop=True), y.reset_index(drop=True)
+
+def _evaluate(candidates: dict, X, y, splits, scoring: dict, primary: str, task: Task,
+              started: float) -> list[dict]:
+    """Cross-validate every candidate on `splits`; a row per model with held-out metrics, training score, tuned flag.
+    A tunable model that must skip tuning (too many rows, run already slow) is swapped, in `candidates`, for its plain
+    pipeline before any fold, so all its folds, the holdout fit and the final fit treat it alike."""
+    leaderboard = []
+    for name, pipe in list(candidates.items()):
+        skipped = skip_reason(len(X), started) if isinstance(pipe, _Tuned) else None
+        if isinstance(pipe, _Tuned) and not skipped:
+            rows = plan_rows(pipe.estimator, X, y, task, pipe.kind)
+            if rows:
+                pipe.set_params(search_rows=rows)
+            else:
+                skipped = SKIPPED_SLOW
+        if skipped:
+            candidates[name] = pipe = pipe.estimator
+        is_tuned = isinstance(pipe, _Tuned)
+        scores = cross_validate(pipe, X, y, cv=splits, scoring=scoring, n_jobs=1, error_score="raise",
+                                return_train_score=True, return_estimator=is_tuned)
+        row = {"model": name, "metrics": _fold_stats(scores, scoring)}
+        train_score = float(np.mean(scores[f"train_{primary}"]))
+        if not np.isfinite(train_score):
+            raise ValueError("training score was not finite")
+        row["train_score"] = train_score
+        if task == "regression":
+            row["train_mae"] = float(-np.mean(scores["train_mae"]))
+        infos = [e.tune_info_ for e in scores["estimator"]] if is_tuned else []
+        row["tuned"] = bool(infos) and all(i["tuned"] for i in infos)
+        row["tuning_note"] = skipped or next((i["reason"] for i in infos if i["reason"]), None)
+        leaderboard.append(row)
+    return leaderboard
+
+
+def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
+                     validation: Validation | None = None) -> tuple[dict, Pipeline]:
+    """Cross-validate the candidates, pick the recommended non-baseline model, explain it. Models are ranked by mean
+    primary metric (lowest held-out MAE for a skewed number target); models tied with the best are listed and the
+    simplest of them is recommended.
+
+    `validation` (from `choose_validation`, aligned with X/y) sets how folds, the holdout and the learning curve are
+    split; without it rows are shuffled. Returns (result, pipeline). `result` is JSON-safe and holds aggregates only (the
+    holdout points are the one row-level piece, capped at 500 and flagged by the caller). `pipeline` is the recommended
+    model refit on all training rows. The baseline is never recommended, so the explained and deployed model is always
+    a real one; `weak_model` says when it does not clearly beat the baseline."""
+    started = time.monotonic()
+    X, y, validation, sample_capped = _cap_rows(X, y, validation or shuffled_validation(task), task)
+    X, y, validation, rows_without_time = validation.arrange(X, y)
     scoring = _scoring(task, y)
-    cv = (KFold(FOLDS, shuffle=True, random_state=SEED) if task == "regression"
-          else StratifiedKFold(FOLDS, shuffle=True, random_state=SEED))
     primary = PRIMARY[task]
     imbalanced, minority_share, skewed, log_target = False, None, False, False
     if task == "classification":
@@ -280,25 +351,14 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
     else:
         skewed = bool(y.skew() > SKEW_LIMIT)
         log_target = skewed and bool((y >= 0).all())
-    candidates = _candidates(task, X, imbalanced, log_target)
-    leaderboard = []
-    for name, pipe in candidates.items():
-        scores = cross_validate(pipe, X, y, cv=cv, scoring=scoring, n_jobs=1, error_score="raise",
-                                return_train_score=True)
-        row = {"model": name, "metrics": _fold_stats(scores, scoring)}
-        train_score = float(np.mean(scores[f"train_{primary}"]))
-        if not np.isfinite(train_score):
-            raise ValueError("training score was not finite")
-        row["train_score"] = train_score
-        if task == "regression":
-            row["train_mae"] = float(-np.mean(scores["train_mae"]))
-        leaderboard.append(row)
+    plain = _candidates(task, X, imbalanced, log_target)
+    candidates = _with_tuning(plain, task, validation, "neg_mean_absolute_error" if skewed else primary)
+    leaderboard = _evaluate(candidates, X, y, validation.splits(X, y), scoring, primary, task, started)
     _diagnose(leaderboard, primary, skewed)
     # Skewed number targets rank by typical error (lowest MAE first): R2 is dominated by a few extreme rows there.
     leaderboard.sort(key=(lambda row: row["metrics"]["mae"]["mean"]) if skewed
                      else (lambda row: -row["metrics"][primary]["mean"]))
-    real = [row for row in leaderboard if row["model"] != BASELINE]
-    best_row = real[0]
+    best_row, tied_with = apply_tie_rule(leaderboard, primary, skewed, BASELINE)
     best_name = best_row["model"]
     baseline_row = next(row for row in leaderboard if row["model"] == BASELINE)
     best_score = best_row["metrics"][primary]["mean"]
@@ -308,22 +368,33 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
     else:
         weak = best_score - baseline_row["metrics"][primary]["mean"] < WEAK_MARGIN
 
-    X_tr, X_ho, y_tr, y_ho = train_test_split(
-        X, y, test_size=0.2, random_state=SEED, stratify=y if task == "classification" else None)
+    train_idx, hold_idx = validation.holdout_split(X, y)
+    X_tr, X_ho, y_tr, y_ho = X.iloc[train_idx], X.iloc[hold_idx], y.iloc[train_idx], y.iloc[hold_idx]
     held = clone(candidates[best_name]).fit(X_tr, y_tr)
     predicted = held.predict(X_ho)
+    final = clone(candidates[best_name])
+    if isinstance(final, _Tuned):  # no second search: the final model reuses what the holdout fit chose
+        final.set_params(fixed=held.best_params_ or {})
+    final.fit(X, y)
+    # a tuned model is stored as the plain pipeline it chose; the learning curve reuses the settings it found
+    final_pipe = final.estimator_ if isinstance(final, _Tuned) else final
 
     result: dict = {
         "task": task, "primary_metric": primary, "leaderboard": leaderboard, "best_model": best_name,
-        "baseline_model": BASELINE, "weak_model": bool(weak),
+        "tied_with": tied_with, "baseline_model": BASELINE, "weak_model": bool(weak),
+        "validation": validation.payload(rows_without_time),
+        "tuned": {row["model"]: row["tuned"] for row in leaderboard if row["model"] != BASELINE},
         "importance": _importance(held, X_ho, y_ho, task), "sample_capped": sample_capped, "rows_used": int(len(X)),
         "fit_summary": {k: best_row[k] for k in ("fit", "train", "gap", "gap_reliable", "unstable")},
         "diagnostic_metric": "mae" if skewed else primary,
     }
     if skewed:
         result["fit_summary"].update(train_mae=best_row["train_mae"], cv_mae=best_row["cv_mae"])
-    result["learning_curve"], result["learning_curve_skipped"] = _learning_curve(
-        candidates[best_name], X, y, task, mae=skewed)
+    if time.monotonic() - started > LC_BUDGET_SECONDS:  # the curve is the most expendable part of a slow run
+        result["learning_curve"], result["learning_curve_skipped"] = None, LC_SLOW
+    else:
+        result["learning_curve"], result["learning_curve_skipped"] = _learning_curve(
+            clone(final_pipe), X, y, task, validation, mae=skewed)
     top2 = sum(i["share"] for i in result["importance"][:2])
     result["suspiciously_good"] = bool(
         best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))
@@ -342,5 +413,4 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task) -> tuple[dict, P
         result["confusion_matrix"] = {
             "labels": labels, "counts": confusion_matrix(y_ho, predicted, labels=labels).astype(int).tolist(),
         }
-    final = clone(candidates[best_name]).fit(X, y)
-    return clean(result), final
+    return clean(result), final_pipe
