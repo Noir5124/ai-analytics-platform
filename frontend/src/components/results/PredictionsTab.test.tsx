@@ -1,6 +1,6 @@
 import { cloneElement } from "react";
 import type { ReactElement } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { prediction } from "../../lib/predictionFixtures";
 import type { PredictionPayload } from "../../lib/predictions";
@@ -15,6 +15,12 @@ vi.mock("recharts", async (orig) => {
 const renderTab = (p: PredictionPayload | null, extra: Record<string, unknown> = {}, features?: string[]) =>
   render(<PredictionsTab results={{ ...(p ? { prediction: p } : {}), ...extra }} features={features} />);
 
+/** The charts mount only once "How we know this" is open (a chart inside a closed section has no size). */
+const openHow = async () => {
+  fireEvent.click(screen.getByText("How we know this"));
+  await waitFor(() => expect(screen.getByTestId("how-we-know")).toHaveAttribute("open"));
+};
+
 describe("PredictionsTab model card", () => {
   it("leads with the plain-language headline and explains every metric", () => {
     renderTab(prediction());
@@ -28,12 +34,12 @@ describe("PredictionsTab model card", () => {
 
   it("warns that a weak model should not be relied on", () => {
     renderTab(prediction({ weak_model: true }));
-    expect(screen.getByRole("alert")).toHaveTextContent("This model barely beats a simple guess — don't rely on it");
+    expect(screen.getByRole("alert")).toHaveTextContent("Barely beats a simple guess");
   });
 
   it("warns about results that look too good to be true and names the inputs", () => {
     renderTab(prediction({ suspiciously_good: true, leakage_warning: { features: ["delivery_time"], reason: "Almost perfectly accurate." } }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Results look too good to be true — delivery_time may leak the answer");
+    expect(screen.getByRole("alert")).toHaveTextContent("Too good to be true: delivery_time may leak the answer");
   });
 
   it("lists models best first with the simple-guess row kept and muted", () => {
@@ -46,7 +52,7 @@ describe("PredictionsTab model card", () => {
     expect(within(screen.getByTestId("model-row-gradient_boosting")).getByText("Best")).toBeInTheDocument();
   });
 
-  it("shows classification metrics and the confusion matrix", () => {
+  it("shows classification metrics and the confusion matrix", async () => {
     const p = prediction({
       task: "classification",
       primary_metric: "f1_macro",
@@ -59,6 +65,7 @@ describe("PredictionsTab model card", () => {
       charts: [{ id: "prediction_confusion", type: "heatmap", title: "Predicted vs actual late", series: [], data: [{ x: "Predicted no", y: "Actual no", value: 40 }] }],
     });
     renderTab(p);
+    await openHow();
     expect(screen.getByTestId("model-headline")).toHaveTextContent("Macro F1 0.78 (± 0.02) vs simple guess 0.37");
     expect(screen.getByRole("img", { name: "Predicted vs actual late" })).toBeInTheDocument();
     expect(screen.getByText("85 of 100 unseen rows were classified correctly (85%)")).toBeInTheDocument();
@@ -187,10 +194,14 @@ describe("PredictionsTab fit diagnostics", () => {
     expect(screen.getByText("Overfitting")).toHaveClass("text-warning");
   });
 
-  it("warns when the best model may be overfitting and when scores are unstable", () => {
+  it("shows overfitting and unstable only as reliability reasons, never as banners", () => {
     renderTab(withFit());
-    expect(screen.getByText(/The best model may be overfitting — trust the held-out score, not the training score/)).toBeInTheDocument();
-    expect(screen.getByText("Scores vary a lot between data splits — treat with caution")).toBeInTheDocument();
+    const card = screen.getByTestId("answer-card");
+    expect(within(card).getByText("Severe overfitting")).toBeInTheDocument();
+    expect(within(card).getByText("Scores vary between test rounds")).toBeInTheDocument();
+    expect(screen.queryByText(/trust the held-out score/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/treat with caution/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("shows no fit banners for a good, stable fit", () => {
@@ -250,19 +261,22 @@ describe("PredictionsTab headline variants and notes", () => {
 describe("PredictionsTab learning curve", () => {
   const curve = { sizes: [100, 300, 600, 1000], train: [0.9, 0.8, 0.75, 0.7], cv: [0.3, 0.45, 0.5, 0.58], more_data_helps: true };
 
-  it("draws the curve with the more-data insight", () => {
+  it("draws the curve with the more-data insight", async () => {
     renderTab(prediction({ learning_curve: curve }));
+    await openHow();
     expect(screen.getByTestId("learning-curve-chart")).toBeInTheDocument();
     expect(screen.getByText("More data would likely improve this model")).toBeInTheDocument();
   });
 
-  it("says more data is unlikely to help when the curve is flat", () => {
+  it("says more data is unlikely to help when the curve is flat", async () => {
     renderTab(prediction({ learning_curve: { ...curve, more_data_helps: false } }));
+    await openHow();
     expect(screen.getByText("More data is unlikely to help — the model has learned what this data can teach")).toBeInTheDocument();
   });
 
-  it("hides the chart and shows the reason when it was skipped", () => {
+  it("hides the chart and shows the reason when it was skipped", async () => {
     renderTab(prediction({ learning_curve: null, learning_curve_skipped: "Skipped for datasets above 20,000 rows to keep the run fast." }));
+    await openHow();
     expect(screen.queryByTestId("learning-curve-chart")).not.toBeInTheDocument();
     expect(screen.getByText(/Learning curve: Skipped for datasets above 20,000 rows/)).toBeInTheDocument();
   });
@@ -292,8 +306,9 @@ describe("PredictionsTab skewed number targets", () => {
     expect(screen.getByTestId("r2-note")).toHaveTextContent("R² is pulled down by a few extreme values — typical error is the better guide here.");
   });
 
-  it("labels the learning curve as a typical error where lower is better", () => {
+  it("labels the learning curve as a typical error where lower is better", async () => {
     renderTab(skewed());
+    await openHow();
     expect(screen.getByText("Typical error (lower is better)")).toBeInTheDocument();
   });
 
@@ -361,7 +376,7 @@ describe("PredictionsTab business-first answer", () => {
     const card = screen.getByTestId("answer-card");
     expect(card).toHaveAttribute("data-verdict", "yes");
     expect(within(card).getByRole("heading", { name: "Can we predict shipping_cost?" })).toBeInTheDocument();
-    expect(screen.getByTestId("answer-sentence")).toHaveTextContent("Yes — typically within ±40, and 9 in 10 predictions fall within ±61 (90% range).");
+    expect(screen.getByTestId("answer-sentence")).toHaveTextContent("Yes: typically within ±40, and 9 in 10 predictions fall within ±61 (90% range).");
     expect(within(card).getByRole("img", { name: "Reliability: Good (4 of 5)" })).toBeInTheDocument();
     expect(within(card).getByText("Several models scored the same")).toBeInTheDocument();
     expect(screen.getByTestId("validation-sentence")).toHaveTextContent("Rows are shuffled and split into 5 rounds");
@@ -373,6 +388,12 @@ describe("PredictionsTab business-first answer", () => {
     const list = screen.getByRole("list", { name: "Main drivers" });
     expect(within(list).getByText(/distance is the biggest factor \(62%\)/)).toBeInTheDocument();
     expect(within(list).getByText(/weight is the next biggest \(30%\)/)).toBeInTheDocument();
+  });
+
+  it("shows no uppercase verdict tag", () => {
+    renderTab(answered({ fit_summary: { fit: "good", train: 0.7, gap: 0.02, gap_reliable: true, unstable: true } }));
+    expect(screen.queryByText(/use with caution/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("answer-card").querySelector(".uppercase")).toBeNull();
   });
 
   it("keeps the evidence in a collapsed section, with tied, tuned and GPU-only markers", () => {
@@ -396,6 +417,17 @@ describe("PredictionsTab business-first answer", () => {
     expect(screen.getByTestId("model-in-use-note")).toHaveTextContent("TabICL scored best but needs the GPU backend");
   });
 
+  it("mounts the charts only when the evidence section is open", async () => {
+    const importance = {
+      id: "prediction_importance", type: "bar", title: "What drives shipping_cost", x: "feature", series: [{ key: "value", label: "Share" }], unit: "percent",
+      data: [{ feature: "distance", value: 60 }, { feature: "weight", value: 25 }, { feature: "region", value: 15 }],
+    };
+    renderTab(answered({ charts: [importance] }));
+    expect(screen.queryByRole("region", { name: "What drives shipping_cost" })).not.toBeInTheDocument();
+    await openHow();
+    expect(await screen.findByRole("region", { name: "What drives shipping_cost" })).toBeInTheDocument();
+  });
+
   it("marks a GPU-only row and the top scorer when the model in use differs", () => {
     const base = answered();
     renderTab({
@@ -416,8 +448,9 @@ describe("PredictionsTab business-first answer", () => {
   it("answers no for a weak model, with a danger banner", () => {
     renderTab(answered({ weak_model: true }));
     expect(screen.getByTestId("answer-card")).toHaveAttribute("data-verdict", "no");
-    expect(screen.getByTestId("answer-sentence")).toHaveTextContent(/^Not reliably — it barely beats a simple guess/);
-    expect(screen.getByRole("alert")).toHaveTextContent("This model barely beats a simple guess");
+    expect(screen.getByTestId("answer-sentence")).toHaveTextContent(/^Not reliably: typical error is barely better than a simple guess/);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("Barely beats a simple guess");
   });
 
   it("answers with caution when the scores are unstable", () => {
@@ -438,7 +471,7 @@ describe("PredictionsTab business-first answer", () => {
         prediction_set: { level: 0.9, threshold: 0.7, holdout_coverage: 0.91, avg_set_size: 1.3 },
       }),
     );
-    expect(screen.getByTestId("answer-sentence")).toHaveTextContent("Yes — right on 85% of unseen rows against 60% for always guessing the most common outcome");
+    expect(screen.getByTestId("answer-sentence")).toHaveTextContent("Yes: counting every outcome equally it scores 78% (Macro F1) against 37% for a simple guess");
     expect(screen.getByTestId("range-check")).toHaveTextContent("The shortlist held the true value on 91%");
   });
 

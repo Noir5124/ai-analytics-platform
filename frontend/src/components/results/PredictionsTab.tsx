@@ -1,10 +1,6 @@
-import { AlertTriangle, Info } from "lucide-react";
-import type { ReactNode } from "react";
 import type { ChartSpec } from "../../lib/charts";
-import {
-  fitBanners, forecastInsight, forecastMethodNotes, getForecast, getPrediction, holdoutText, leakageBannerText, seasonalNote, WEAK_MODEL_TEXT,
-} from "../../lib/predictions";
-import type { ForecastPayload, PredictionPayload } from "../../lib/predictions";
+import { forecastInsight, forecastMethodNotes, getForecast, getPrediction, holdoutText, seasonalNote } from "../../lib/predictions";
+import type { ForecastPayload } from "../../lib/predictions";
 import { ChartCard } from "../charts/ChartCard";
 import { EmptyState } from "../ui/EmptyState";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
@@ -13,42 +9,6 @@ import { DriverSentences } from "./DriverSentences";
 import { ForecastChart } from "./ForecastChart";
 import { HowWeKnow } from "./HowWeKnow";
 import { StageWarnings } from "./StageWarnings";
-
-function Banner({ tone, children }: { tone: "danger" | "warning" | "info"; children: ReactNode }) {
-  const styles = {
-    danger: "border-danger/40 bg-danger/10 text-danger",
-    warning: "border-warning/40 bg-warning/10 text-warning",
-    info: "border-primary-200 bg-primary-50 text-primary-700",
-  }[tone];
-  const Icon = tone === "info" ? Info : AlertTriangle;
-  return (
-    <div role={tone === "info" ? "status" : "alert"} className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm font-medium ${styles}`}>
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <div className="space-y-0.5">{children}</div>
-    </div>
-  );
-}
-
-/** Warnings that change how far the answer can be trusted, shown right under it. */
-function CautionBanners({ prediction }: { prediction: PredictionPayload }) {
-  const leak = leakageBannerText(prediction);
-  return (
-    <>
-      {prediction.weak_model && <Banner tone="danger">{WEAK_MODEL_TEXT}</Banner>}
-      {leak && (
-        <Banner tone="warning">
-          <p>{leak}</p>
-          {prediction.leakage_warning?.reason && <p className="font-normal">{prediction.leakage_warning.reason}</p>}
-        </Banner>
-      )}
-      {fitBanners(prediction).map((b) => (
-        <Banner key={b.text} tone={b.tone}>
-          {b.text}
-        </Banner>
-      ))}
-    </>
-  );
-}
 
 function ForecastCard({ forecast }: { forecast: ForecastPayload }) {
   const spec: ChartSpec = { ...forecast.chart, insight: forecastInsight(forecast) ?? undefined };
@@ -94,7 +54,6 @@ export function PredictionsTab({ results, features }: { results: Record<string, 
           {prediction ? (
             <>
               <AnswerCard prediction={prediction} />
-              <CautionBanners prediction={prediction} />
               <DriverSentences prediction={prediction} />
               <HowWeKnow prediction={prediction} />
             </>

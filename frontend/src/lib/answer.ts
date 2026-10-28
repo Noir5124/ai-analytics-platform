@@ -1,4 +1,4 @@
-import { formatMetric, baselineRow, bestRow, modelLabel } from "./predictions";
+import { baselineRow, bestRow, diagnosesByError, formatMetric, metricName, modelLabel } from "./predictions";
 import type { PredictionPayload } from "./predictions";
 import { pctText } from "./insights";
 
@@ -9,12 +9,18 @@ export type Verdict = "yes" | "caution" | "no";
 
 export const TIME_ASSUMPTION = "Assumes future data behaves like the past";
 
+export interface ReliabilityReason {
+  text: string;
+  /** danger / warning only for the flags that mean the numbers should not be trusted (weak, too good to be true). */
+  tone: "danger" | "warning" | "neutral";
+}
+
 export interface Reliability {
   /** 1..MAX_DOTS filled dots. */
   dots: number;
   label: string;
-  /** Why the dots are not full. */
-  reasons: string[];
+  /** Why the dots are not full, shortest first. */
+  reasons: ReliabilityReason[];
 }
 
 export const MAX_DOTS = 5;
@@ -23,39 +29,58 @@ const isOverfit = (p: PredictionPayload) => p.fit_summary?.fit === "overfitting"
 const noSignal = (p: PredictionPayload) => p.fit_summary?.fit === "no_signal";
 const bestIsTied = (p: PredictionPayload) => !!bestRow(p)?.tied || (p.tied_with?.length ?? 0) > 0;
 
+/** Whether the model in use beats the simple guess on the metric the models are ranked by. */
+export function beatsBaseline(p: PredictionPayload): boolean {
+  const best = bestRow(p)?.metrics;
+  const base = baselineRow(p)?.metrics;
+  if (!best || !base) return true;
+  if (diagnosesByError(p)) return typeof p.mae_improvement_vs_baseline === "number" ? p.mae_improvement_vs_baseline > 0 : (best.mae?.mean ?? 0) < (base.mae?.mean ?? Infinity);
+  const key = p.primary_metric;
+  return !best[key] || !base[key] || best[key].mean > base[key].mean;
+}
+
+const isWeak = (p: PredictionPayload) => p.weak_model || noSignal(p) || !beatsBaseline(p);
+const tooGood = (p: PredictionPayload) => p.suspiciously_good || !!p.leakage_warning;
+
 export function verdict(p: PredictionPayload): Verdict {
-  if (p.weak_model || noSignal(p)) return "no";
-  if (p.suspiciously_good || p.leakage_warning || isOverfit(p) || p.fit_summary?.unstable) return "caution";
+  if (isWeak(p)) return "no";
+  if (tooGood(p) || isOverfit(p) || p.fit_summary?.unstable) return "caution";
   return "yes";
 }
 
-/** Dots out of five from the flags that already exist: weak / no signal, too good to be true, overfitting, unstable
- *  scores and tied models. Never fewer than one. */
+/** "Too good to be true: distance may leak the answer", from the leakage flag. */
+export function tooGoodText(p: PredictionPayload): string {
+  const features = p.leakage_warning?.features ?? [];
+  return `Too good to be true: ${features.length ? features.join(", ") : "some inputs"} may leak the answer`;
+}
+
+/** Dots out of five from the flags that already exist: weak / no signal / not beating the simple guess, too good to be
+ *  true, overfitting, unstable scores and tied models. Never fewer than one, and one when the guess is not beaten. */
 export function reliability(p: PredictionPayload): Reliability {
-  const reasons: string[] = [];
+  const reasons: ReliabilityReason[] = [];
   let dots = MAX_DOTS;
-  if (p.weak_model || noSignal(p)) {
+  if (isWeak(p)) {
     dots = 1;
-    reasons.push("Barely better than a simple guess");
+    reasons.push({ text: "Barely beats a simple guess", tone: "danger" });
   }
-  if (p.suspiciously_good || p.leakage_warning) {
+  if (tooGood(p)) {
     dots = Math.min(dots, 2);
-    reasons.push("Results look too good to be true");
+    reasons.push({ text: tooGoodText(p), tone: "warning" });
   }
   if (p.fit_summary?.fit === "overfitting_severe") {
     dots -= 2;
-    reasons.push("Severe overfitting");
+    reasons.push({ text: "Severe overfitting", tone: "neutral" });
   } else if (p.fit_summary?.fit === "overfitting") {
     dots -= 1;
-    reasons.push("May be overfitting");
+    reasons.push({ text: "May be overfitting", tone: "neutral" });
   }
   if (p.fit_summary?.unstable) {
     dots -= 1;
-    reasons.push("Scores vary between test rounds");
+    reasons.push({ text: "Scores vary between test rounds", tone: "neutral" });
   }
   if (bestIsTied(p)) {
     dots -= 1;
-    reasons.push("Several models scored the same");
+    reasons.push({ text: "Several models scored the same", tone: "neutral" });
   }
   dots = Math.max(1, dots);
   const label = dots >= 5 ? "High" : dots === 4 ? "Good" : dots === 3 ? "Fair" : "Low";
@@ -64,11 +89,11 @@ export function reliability(p: PredictionPayload): Reliability {
 
 const mae = (p: PredictionPayload) => bestRow(p)?.metrics.mae?.mean;
 
-/** "within ±61" or, for ranges that scale with the estimate, "within about −32% / +47% of the estimate". */
+/** "within ±61" or, for ranges that scale with the estimate, "between 32% below and 47% above the estimate". */
 function rangeText(p: PredictionPayload): string | null {
   const iv = p.interval;
   if (!iv || !Number.isFinite(iv.q)) return null;
-  if (iv.kind === "log") return `within about −${pctText((1 - Math.exp(-iv.q)) * 100)} / +${pctText((Math.exp(iv.q) - 1) * 100)} of the estimate`;
+  if (iv.kind === "log") return `between ${pctText((1 - Math.exp(-iv.q)) * 100)} below and ${pctText((Math.exp(iv.q) - 1) * 100)} above the estimate`;
   return `within ±${formatMetric("mae", iv.q)}`;
 }
 
@@ -83,29 +108,27 @@ function regressionSentence(p: PredictionPayload, lead: string): string {
       typeof guess === "number" && typical !== undefined
         ? ` (typical error ${formatMetric("mae", typical)}, against ${formatMetric("mae", guess)} for always guessing the average)`
         : "";
-    return `${lead} — it barely beats a simple guess${against}, so don't rely on its numbers.`;
+    return `${lead}: typical error is barely better than a simple guess${against}.`;
   }
-  if (typical === undefined) return `${lead} — but the typical error was not recorded for this run.`;
+  if (typical === undefined) return `${lead}, but the typical error was not recorded for this run.`;
   const parts = [`typically within ±${formatMetric("mae", typical)}`];
   if (range) parts.push(`and 9 in 10 predictions fall ${range} (90% range)`);
-  return `${lead} — ${parts.join(", ")}.`;
+  return `${lead}: ${parts.join(", ")}.`;
 }
 
 function classificationSentence(p: PredictionPayload, lead: string): string {
-  const best = bestRow(p)?.metrics;
-  const guess = baselineRow(p)?.metrics;
-  if (!best?.accuracy) return `${lead}.`;
-  if (verdict(p) === "no") {
-    return `${lead} — it barely beats always guessing the most common outcome (${asPct(best.accuracy.mean)} right against ${guess?.accuracy ? asPct(guess.accuracy.mean) : "—"}), so don't rely on it.`;
-  }
-  const balanced = p.imbalanced && best.balanced_accuracy ? ` (${asPct(best.balanced_accuracy.mean)} when each outcome counts equally, since one is rare)` : "";
-  const against = guess?.accuracy ? ` against ${asPct(guess.accuracy.mean)} for always guessing the most common outcome` : "";
+  const best = bestRow(p)?.metrics[p.primary_metric];
+  const guess = baselineRow(p)?.metrics[p.primary_metric];
+  if (!best) return `${lead}.`;
+  const against = guess ? ` against ${asPct(guess.mean)} for a simple guess` : "";
+  const measure = `counting every outcome equally it scores ${asPct(best.mean)} (${metricName(p.primary_metric)})`;
+  if (verdict(p) === "no") return `${lead}: ${measure}${against}.`;
   const set = p.prediction_set;
   const shortlist =
     set && typeof set.avg_set_size === "number"
       ? `; its shortlist of likely outcomes (averaging ${set.avg_set_size.toFixed(1)}) holds the right one about 9 in 10 times`
       : "";
-  return `${lead} — right on ${asPct(best.accuracy.mean)} of unseen rows${balanced}${against}${shortlist}.`;
+  return `${lead}: ${measure}${against}${shortlist}.`;
 }
 
 export function answerTitle(p: PredictionPayload): string {

@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
-import { engineNote, rangeCheckText, skippedText, tieText, validationSentence } from "../../lib/answer";
+import { engineNote, rangeCheckText, skippedText, tieText } from "../../lib/answer";
 import type { ChartSpec } from "../../lib/charts";
 import {
   baselineRow, bestRow, confusionInsight, formatMetric, formatStat, headline, imbalanceNote, importanceInsight, learningCurveChart,
@@ -174,13 +175,15 @@ function EngineNotes({ prediction }: { prediction: PredictionPayload }) {
 
 /** The evidence behind the answer, collapsed by default: scores, every model tried, how they were tested, charts. */
 export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
+  // Charts measure their container on mount; inside a closed <details> that is 0x0 and they stay blank, so they are only
+  // mounted once the section is open.
+  const [open, setOpen] = useState(false);
   const insights = predictionInsights(prediction);
   const r2Note = skewedR2Note(prediction);
   const tie = tieText(prediction);
   const rangeCheck = rangeCheckText(prediction);
-  const validation = validationSentence(prediction);
   return (
-    <details data-testid="how-we-know" className="group rounded-xl border border-frost bg-white shadow-sm">
+    <details data-testid="how-we-know" onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-xl border border-frost bg-white shadow-sm">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-frost-light/40 [&::-webkit-details-marker]:hidden">
         <span>
           <span className="block text-base font-semibold text-primary-900">How we know this</span>
@@ -222,14 +225,13 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
           <EngineNotes prediction={prediction} />
         </section>
 
-        {(validation || rangeCheck) && (
-          <section aria-label="How the answer was checked" className="space-y-1 text-sm text-muted-700">
-            {validation && <p>{validation}.</p>}
-            {rangeCheck && <p data-testid="range-check">{rangeCheck}</p>}
-          </section>
+        {rangeCheck && (
+          <p data-testid="range-check" className="text-sm text-muted-700">
+            {rangeCheck}
+          </p>
         )}
 
-        <PredictionCharts prediction={prediction} />
+        {open && <PredictionCharts prediction={prediction} />}
         <NotUsed prediction={prediction} />
         <Notes prediction={prediction} />
       </div>

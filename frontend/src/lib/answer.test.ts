@@ -28,31 +28,31 @@ describe("answer verdict and sentence", () => {
     const p = good();
     expect(answerTitle(p)).toBe("Can we predict shipping_cost?");
     expect(verdict(p)).toBe("yes");
-    expect(answerSentence(p)).toBe("Yes — typically within ±33, and 9 in 10 predictions fall within ±61 (90% range).");
+    expect(answerSentence(p)).toBe("Yes: typically within ±33, and 9 in 10 predictions fall within ±61 (90% range).");
   });
 
   it("words a multiplicative range as percentages of the estimate", () => {
     const p = good({ interval: { level: 0.9, kind: "log", q: 0.4, holdout_coverage: 0.9 } });
-    expect(answerSentence(p)).toContain("within about −33% / +49% of the estimate");
+    expect(answerSentence(p)).toContain("between 33% below and 49% above the estimate");
   });
 
   it("leaves the range out when it could not be estimated, and says the typical error only", () => {
     const p = good({ interval: null, range_unavailable_reason: "Not enough data to estimate a reliable range" });
-    expect(answerSentence(p)).toBe("Yes — typically within ±33.");
+    expect(answerSentence(p)).toBe("Yes: typically within ±33.");
     expect(rangeCheckText(p)).toBe("Not enough data to estimate a reliable range");
   });
 
   it("says not reliably for a weak model and compares with the simple guess", () => {
     const p = good({ weak_model: true });
     expect(verdict(p)).toBe("no");
-    expect(answerSentence(p)).toBe("Not reliably — it barely beats a simple guess (typical error 33, against 90 for always guessing the average), so don't rely on its numbers.");
+    expect(answerSentence(p)).toBe("Not reliably: typical error is barely better than a simple guess (typical error 33, against 90 for always guessing the average).");
   });
 
   it("asks for caution when results look too good, overfit or unstable", () => {
     expect(verdict(good({ suspiciously_good: true }))).toBe("caution");
     expect(verdict(good({ fit_summary: fit("overfitting") }))).toBe("caution");
     expect(verdict(good({ fit_summary: fit("good", true) }))).toBe("caution");
-    expect(answerSentence(good({ fit_summary: fit("good", true) }))).toMatch(/^Yes, with caution — typically within ±33/);
+    expect(answerSentence(good({ fit_summary: fit("good", true) }))).toMatch(/^Yes, with caution: typically within ±33/);
   });
 
   it("treats a model with no signal as a no", () => {
@@ -72,14 +72,26 @@ describe("answer verdict and sentence", () => {
       ...over,
     });
 
-  it("states accuracy against always guessing the common outcome, with the shortlist size", () => {
-    expect(answerSentence(classification())).toBe(
-      "Yes — right on 85% of unseen rows against 60% for always guessing the most common outcome; its shortlist of likely outcomes (averaging 1.3) holds the right one about 9 in 10 times.",
+  it("leads with the balanced measure against the simple guess, not plain accuracy", () => {
+    const sentence = answerSentence(classification());
+    expect(sentence).toBe(
+      "Yes: counting every outcome equally it scores 78% (Macro F1) against 37% for a simple guess; its shortlist of likely outcomes (averaging 1.3) holds the right one about 9 in 10 times.",
     );
+    expect(sentence).not.toContain("85%");
   });
 
-  it("adds the balanced accuracy when one outcome is rare", () => {
-    expect(answerSentence(classification({ imbalanced: true }))).toContain("(70% when each outcome counts equally, since one is rare)");
+  it("is a no, with one dot, when the model does not beat the simple guess on the ranking metric", () => {
+    const worse = classification({
+      leaderboard: [
+        { model: "baseline", metrics: { accuracy: { mean: 0.96, std: 0.01 }, f1_macro: { mean: 0.49, std: 0 } } },
+        { model: "random_forest", metrics: { accuracy: { mean: 0.86, std: 0.02 }, f1_macro: { mean: 0.45, std: 0.02 } } },
+      ],
+      weak_model: false,
+    });
+    expect(verdict(worse)).toBe("no");
+    expect(reliability(worse).dots).toBe(1);
+    expect(reliability(worse).label).toBe("Low");
+    expect(answerSentence(worse)).toBe("Not reliably: counting every outcome equally it scores 45% (Macro F1) against 49% for a simple guess.");
   });
 });
 
@@ -92,16 +104,20 @@ describe("reliability dots", () => {
     const r = reliability(good({ fit_summary: fit("overfitting", true), tied_with: ["random_forest"] }));
     expect(r.dots).toBe(2);
     expect(r.label).toBe("Low");
-    expect(r.reasons).toEqual(["May be overfitting", "Scores vary between test rounds", "Several models scored the same"]);
+    expect(r.reasons.map((x) => x.text)).toEqual(["May be overfitting", "Scores vary between test rounds", "Several models scored the same"]);
+    expect(r.reasons.every((x) => x.tone === "neutral")).toBe(true);
   });
 
   it("drops two for severe overfitting", () => {
     expect(reliability(good({ fit_summary: fit("overfitting_severe") })).dots).toBe(3);
   });
 
-  it("is one dot for a weak model and capped at two when results look too good", () => {
+  it("is one dot for a weak model and capped at two when results look too good, in danger and warning tones", () => {
     expect(reliability(good({ weak_model: true })).dots).toBe(1);
-    expect(reliability(good({ suspiciously_good: true })).dots).toBe(2);
+    expect(reliability(good({ weak_model: true })).reasons).toEqual([{ text: "Barely beats a simple guess", tone: "danger" }]);
+    const leaky = reliability(good({ suspiciously_good: true, leakage_warning: { features: ["distance"], reason: "x" } }));
+    expect(leaky.dots).toBe(2);
+    expect(leaky.reasons).toEqual([{ text: "Too good to be true: distance may leak the answer", tone: "warning" }]);
   });
 
   it("never goes below one", () => {

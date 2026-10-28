@@ -7,11 +7,13 @@ import type { PredictionPayload } from "../../lib/predictions";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 
-const STYLE: Record<Verdict, { icon: typeof CircleCheck; tone: string; edge: string; word: string }> = {
-  yes: { icon: CircleCheck, tone: "text-success", edge: "border-l-success", word: "Yes" },
-  caution: { icon: CircleAlert, tone: "text-warning", edge: "border-l-warning", word: "Use with caution" },
-  no: { icon: CircleX, tone: "text-danger", edge: "border-l-danger", word: "Not reliably" },
+const STYLE: Record<Verdict, { icon: typeof CircleCheck; tone: string; edge: string }> = {
+  yes: { icon: CircleCheck, tone: "text-success", edge: "border-l-success" },
+  caution: { icon: CircleAlert, tone: "text-warning", edge: "border-l-warning" },
+  no: { icon: CircleX, tone: "text-danger", edge: "border-l-danger" },
 };
+
+const REASON_TONE = { danger: "font-medium text-danger", warning: "font-medium text-warning", neutral: "text-muted-700" } as const;
 
 function Dots({ dots, label }: { dots: number; label: string }) {
   return (
@@ -26,7 +28,7 @@ function Dots({ dots, label }: { dots: number; label: string }) {
 /** The first thing on the Predictions tab: can this target be predicted, how far off is it, and how much to trust that. */
 export function AnswerCard({ prediction }: { prediction: PredictionPayload }) {
   const v = verdict(prediction);
-  const { icon: Icon, tone, edge, word } = STYLE[v];
+  const { icon: Icon, tone, edge } = STYLE[v];
   const rel = reliability(prediction);
   const validation = validationSentence(prediction);
   const assumption = timeAssumption(prediction);
@@ -34,11 +36,10 @@ export function AnswerCard({ prediction }: { prediction: PredictionPayload }) {
   return (
     <Card className={`space-y-4 border-l-4 ${edge}`} data-testid="answer-card" data-verdict={v}>
       <header className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-start gap-3">
+        <div className="flex items-center gap-3">
           <Icon className={`mt-0.5 h-7 w-7 shrink-0 ${tone}`} aria-hidden="true" />
-          <div>
+          <div className="self-center">
             <h2 className="text-sm font-semibold text-muted-700">{answerTitle(prediction)}</h2>
-            <p className={`text-xs font-semibold uppercase tracking-wide ${tone}`}>{word}</p>
           </div>
         </div>
         <Badge tone="neutral">Estimate, not a guarantee</Badge>
@@ -54,7 +55,11 @@ export function AnswerCard({ prediction }: { prediction: PredictionPayload }) {
         <span data-testid="reliability-label" className="font-semibold text-primary-800">
           {rel.label}
         </span>
-        {rel.reasons.length > 0 && <span className="text-xs text-muted-700">{rel.reasons.join(" · ")}</span>}
+        {rel.reasons.map((r) => (
+          <span key={r.text} role={r.tone === "neutral" ? undefined : "alert"} className={`text-xs ${REASON_TONE[r.tone]}`}>
+            {r.text}
+          </span>
+        ))}
       </div>
 
       <div className="space-y-1.5 text-sm text-muted-700">
