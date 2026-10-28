@@ -75,6 +75,9 @@ describe("goals and suggestion wording", () => {
     expect(estimateText(config(), { change_pct: 10 }, { value: 210, range: { low: 150, high: 270, level: 0.9 } })).toBe(
       "Estimated shipping_cost: 210 · 90% range 150 to 270",
     );
+    expect(estimateText(config({ range_coverage: 0.86 }), { change_pct: 10 }, { value: 210, range: { low: 150, high: 270, level: 0.9 } })).toBe(
+      "Estimated shipping_cost: 210 · range 150 to 270 (held for 86% of unseen rows)",
+    );
     const cls = config({ task: "classification", target: "late_delivery" });
     expect(
       estimateText(cls, { target_class: "on_time" }, { predicted_class: "on_time", probabilities: { on_time: 0.62, late: 0.38 }, likely_set: ["on_time", "late"] }),

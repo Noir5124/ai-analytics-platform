@@ -115,7 +115,10 @@ export function estimateText(config: WhatIfConfig, goal: Goal, out: Outcome): st
     return parts.join(" · ");
   }
   const parts = [`Estimated ${target}: ${formatValue(out.value, "none")}`];
-  if (out.range) parts.push(`90% range ${formatValue(out.range.low, "none")} to ${formatValue(out.range.high, "none")}`);
+  if (out.range) {
+    const span = `${formatValue(out.range.low, "none")} to ${formatValue(out.range.high, "none")}`;
+    parts.push(typeof config.range_coverage === "number" ? `range ${span} (held for ${Math.round(config.range_coverage * 100)}% of unseen rows)` : `90% range ${span}`);
+  }
   return parts.join(" · ");
 }
 

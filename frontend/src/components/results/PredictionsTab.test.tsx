@@ -155,6 +155,10 @@ describe("PredictionsTab forecast", () => {
     expect(screen.getByText(/seasonal pattern found/)).toBeInTheDocument();
     expect(screen.getByText(/latest period is incomplete/)).toBeInTheDocument();
   });
+  it("states no seasonal reason for results stored before seasonal_considered existed", () => {
+    renderTab(null, { forecast: { ...ok, seasonal: false } }, ["forecast"]);
+    expect(screen.queryByText(/seasonal/i)).not.toBeInTheDocument();
+  });
 
   it("shows a large holdout error without decimals", () => {
     renderTab(null, { forecast: { ...ok, holdout: { periods: 3, mae: 123456.78 } } }, ["forecast"]);
@@ -387,7 +391,7 @@ describe("PredictionsTab business-first answer", () => {
     const card = screen.getByTestId("answer-card");
     expect(card).toHaveAttribute("data-verdict", "yes");
     expect(within(card).getByRole("heading", { name: "Can we predict shipping_cost?" })).toBeInTheDocument();
-    expect(screen.getByTestId("answer-sentence")).toHaveTextContent("Yes: typically within ±40, and 9 in 10 predictions fall within ±61 (90% range).");
+    expect(screen.getByTestId("answer-sentence")).toHaveTextContent("Yes: typically within ±40, and the real value fell within ±61 for 89% of unseen rows.");
     expect(within(card).getByRole("img", { name: "Reliability: Good (4 of 5)" })).toBeInTheDocument();
     expect(within(card).getByText("Several models scored the same")).toBeInTheDocument();
     expect(screen.getByTestId("validation-sentence")).toHaveTextContent("Rows are shuffled and split into 5 rounds");
@@ -462,6 +466,12 @@ describe("PredictionsTab business-first answer", () => {
     expect(screen.getByTestId("answer-sentence")).toHaveTextContent(/^Not reliably: typical error is barely better than a simple guess/);
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(screen.getByRole("alert")).toHaveTextContent("Barely beats a simple guess");
+  });
+
+  it("folds a weak model that also looks too good into a single alert", () => {
+    renderTab(answered({ weak_model: true, suspiciously_good: true, leakage_warning: { features: ["delivery_time"], reason: "x" } }));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Barely beats a simple guess.*Too good to be true/);
   });
 
   it("answers with caution when the scores are unstable", () => {

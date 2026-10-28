@@ -30,6 +30,7 @@ export function AnswerCard({ prediction }: { prediction: PredictionPayload }) {
   const v = verdict(prediction);
   const { icon: Icon, tone, edge } = STYLE[v];
   const rel = reliability(prediction);
+  const cautions = rel.reasons.filter((r) => r.tone !== "neutral"); // weak / too good: one alert, not one per reason
   const validation = validationSentence(prediction);
   const assumption = timeAssumption(prediction);
   const rangeNote = rangeWarning(prediction);
@@ -55,8 +56,13 @@ export function AnswerCard({ prediction }: { prediction: PredictionPayload }) {
         <span data-testid="reliability-label" className="font-semibold text-primary-800">
           {rel.label}
         </span>
-        {rel.reasons.map((r) => (
-          <span key={r.text} role={r.tone === "neutral" ? undefined : "alert"} className={`text-xs ${REASON_TONE[r.tone]}`}>
+        {cautions.length > 0 && (
+          <span role="alert" className={`text-xs ${REASON_TONE[cautions.some((r) => r.tone === "danger") ? "danger" : "warning"]}`}>
+            {cautions.map((r) => r.text).join(" · ")}
+          </span>
+        )}
+        {rel.reasons.filter((r) => r.tone === "neutral").map((r) => (
+          <span key={r.text} className={`text-xs ${REASON_TONE[r.tone]}`}>
             {r.text}
           </span>
         ))}

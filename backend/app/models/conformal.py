@@ -72,11 +72,23 @@ def calibrate_classification(y_true, probs, classes: list) -> dict | None:
     return {"level": LEVEL, "threshold": _quantile(1 - true_p)}
 
 
+def _two_significant(value: float) -> float:
+    return float(f"{value:.1e}") if value == value and value != 0 else float(value)
+
+
+def example_range(params: dict, pred) -> dict:
+    """A worked example for the UI: the median held-out prediction (2 significant figures) and the range around it,
+    computed exactly like the range of a real prediction."""
+    estimate = _two_significant(float(np.median(np.asarray(pred, dtype=float))))
+    low, high = regression_range([estimate], params["q"], params["kind"])
+    return {"example_estimate": estimate, "example_low": float(low[0]), "example_high": float(high[0])}
+
+
 def holdout_regression(params: dict, y_ho, pred) -> dict:
     low, high = regression_range(pred, params["q"], params["kind"])
     y_ho = np.asarray(y_ho, dtype=float)
     return {**params, "holdout_coverage": float(np.mean((y_ho >= low) & (y_ho <= high))),
-            "holdout_avg_width": float(np.mean(high - low))}
+            "holdout_avg_width": float(np.mean(high - low)), **example_range(params, pred)}
 
 
 def holdout_classification(params: dict, y_ho, probs, classes: list) -> dict:

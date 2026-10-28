@@ -223,6 +223,20 @@ def test_leakage_warning_copied_into_whatif_config():
     assert cfg["error_band"] == 2.0 and cfg["error_metric"] == "rmse"
 
 
+def test_config_carries_the_measured_range_coverage():
+    from app.simulate.model_whatif import build_config
+
+    stat = {"mean": 1.0, "std": 0.1}
+    prediction = {
+        "task": "regression", "target": "y", "best_model": "m", "weak_model": False, "importance": [],
+        "leaderboard": [{"model": "m", "metrics": {"mae": stat}}],
+        "feature_schema": {"inputs": [{"name": "a", "kind": "numeric", "min": 0, "max": 10, "p5": 1, "p95": 9, "median": 5}]},
+    }
+    assert build_config(prediction)["range_coverage"] is None
+    assert build_config({**prediction, "interval": {"holdout_coverage": 0.85}})["range_coverage"] == 0.85
+    assert build_config({**prediction, "prediction_set": {"holdout_coverage": 0.88}})["range_coverage"] == 0.88
+
+
 def test_formula_drivers_have_no_typical_range_and_flag_large_changes(client, frm):
     h, rid = frm
     cfg = _config(client, h, rid)

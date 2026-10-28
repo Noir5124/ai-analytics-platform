@@ -43,7 +43,9 @@ function Regression({ config, result, timeValidated }: { config: WhatIfConfig; r
       </p>
       {range && (
         <p data-testid="outcome-range" className="text-sm font-medium text-primary-800">
-          9 in 10 times between {formatValue(range.low, "none")} and {formatValue(range.high, "none")}
+          {typeof config.range_coverage === "number"
+            ? `Between ${formatValue(range.low, "none")} and ${formatValue(range.high, "none")} (the real value fell inside such a range for ${Math.round(config.range_coverage * 100)}% of unseen rows)`
+            : `Aims for 9 in 10 times between ${formatValue(range.low, "none")} and ${formatValue(range.high, "none")}`}
         </p>
       )}
       {range && <Assumption show={timeValidated} />}
@@ -66,7 +68,7 @@ function Classification({ config, result, timeValidated }: { config: WhatIfConfi
       {result.output.likely_set && result.output.likely_set.length > 0 && (
         <>
           <p data-testid="likely-set" className="text-sm font-medium text-primary-800">
-            Likely outcomes (9 in 10 times): {result.output.likely_set.join(", ")}
+            Likely outcomes ({typeof config.range_coverage === "number" ? `held the right one for ${Math.round(config.range_coverage * 100)}% of unseen rows` : "aims for 9 in 10 times"}): {result.output.likely_set.join(", ")}
           </p>
           <Assumption show={timeValidated} />
         </>
@@ -124,27 +126,34 @@ interface Props {
   timeValidated?: boolean;
 }
 
-/** Everything the user should keep in mind about this estimate, each said once, as one short line. */
-function noteLines(config: WhatIfConfig, result: SimulateResult | undefined): string[] {
+/** Cautions the user must not miss (weak model, possible leakage) and the plain notes, each said once. */
+function noteLines(config: WhatIfConfig, result: SimulateResult | undefined): { cautions: string[]; danger: boolean; notes: string[] } {
   const leak = leakageBannerText({ suspiciously_good: !!config.suspiciously_good, leakage_warning: config.leakage_warning ?? null });
-  const lines = [
-    config.weak_model ? WEAK_MODEL_TEXT : null,
-    leak ? [leak, config.leakage_warning?.reason].filter(Boolean).join(" ") : null,
-    config.warning ?? null,
-    config.mode === "model" ? config.model_note ?? null : null,
-    ...(result?.warnings ?? []).map(warningText),
-  ];
-  return [...new Set(lines.filter((l): l is string => !!l))];
+  const unique = (xs: (string | null)[]) => [...new Set(xs.filter((l): l is string => !!l))];
+  return {
+    cautions: unique([config.weak_model ? WEAK_MODEL_TEXT : null, leak ? [leak, config.leakage_warning?.reason].filter(Boolean).join(" ") : null]),
+    danger: !!config.weak_model,
+    notes: unique([config.warning ?? null, config.mode === "model" ? config.model_note ?? null : null, ...(result?.warnings ?? []).map(warningText)]),
+  };
 }
 
+const sentence = (n: string) => (/[.!?]$/.test(n) ? n : `${n}.`);
+
 export function OutcomePanel({ config, result, loading, error, directions, timeValidated = false }: Props) {
-  const notes = noteLines(config, result);
+  const { cautions, danger, notes } = noteLines(config, result);
   return (
     <div className="space-y-4">
-      {notes.length > 0 && (
+      {(cautions.length > 0 || notes.length > 0) && (
         <p data-testid="outcome-note" className="flex items-start gap-2 text-xs text-muted-700">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{notes.map((n) => (/[.!?]$/.test(n) ? n : `${n}.`)).join(" ")}</span>
+          <span>
+            {cautions.length > 0 && (
+              <span role="alert" data-testid="outcome-caution" className={`font-medium ${danger ? "text-danger" : "text-warning"}`}>
+                {cautions.map(sentence).join(" ")}{" "}
+              </span>
+            )}
+            {notes.map(sentence).join(" ")}
+          </span>
         </p>
       )}
       {error && (

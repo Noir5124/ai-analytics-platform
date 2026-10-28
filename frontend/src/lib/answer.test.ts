@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   answerSentence, answerTitle, driverSentences, engineNote, rangeCheckText, rangeWarning, reliability, skippedText, tieText, timeAssumption, validationSentence,
-  verdict,
+  verdict, isWideRange, WIDE_RANGE_RATIO,
 } from "./answer";
 import { prediction } from "./predictionFixtures";
 import type { PredictionPayload } from "./predictions";
@@ -28,7 +28,34 @@ describe("answer verdict and sentence", () => {
     const p = good();
     expect(answerTitle(p)).toBe("Can we predict shipping_cost?");
     expect(verdict(p)).toBe("yes");
-    expect(answerSentence(p)).toBe("Yes: typically within ±33, and 9 in 10 predictions fall within ±61 (90% range).");
+    expect(answerSentence(p)).toBe("Yes: typically within ±33, and the real value fell within ±61 for 89% of unseen rows.");
+  });
+
+  it("explains the range with a worked example when the backend supplies one", () => {
+    const p = good({ interval: { level: 0.9, kind: "symmetric", q: 61, holdout_coverage: 0.91, example_estimate: 10000, example_low: 3400, example_high: 29400 } });
+    expect(answerSentence(p)).toBe(
+      "Yes, as a rough guide: typically off by about 33. For an estimate of 10,000, the real value is usually between 3,400 and 29,400 (held for 91% of unseen rows).",
+    );
+    expect(verdict(p)).toBe("yes"); // the verdict itself (colours, dots) is unchanged
+  });
+
+  it("keeps a plain Yes when the range is no wider than the estimate, and flips just past the threshold", () => {
+    const at = (high: number) => good({ interval: { level: 0.9, kind: "symmetric", q: 61, holdout_coverage: 0.9, example_estimate: 1000, example_low: 0, example_high: high } });
+    expect(answerSentence(at(1000))).toMatch(/^Yes: typically off by about 33\./); // ratio exactly 1.0 is not wide
+    expect(isWideRange(at(1000))).toBe(false);
+    expect(answerSentence(at(1001))).toMatch(/^Yes, as a rough guide: /);
+    expect(WIDE_RANGE_RATIO).toBe(1.0);
+  });
+
+  it("does not soften a caution or a no, and old results keep the plain wording", () => {
+    const wide = { level: 0.9, kind: "symmetric" as const, q: 61, holdout_coverage: 0.9, example_estimate: 100, example_low: 0, example_high: 500 };
+    expect(answerSentence(good({ interval: wide, fit_summary: fit("good", true) }))).toMatch(/^Yes, with caution: /);
+    expect(answerSentence(good({ interval: { level: 0.9, kind: "symmetric", q: 61, holdout_coverage: 0.9 } }))).toMatch(/^Yes: typically within ±33/);
+  });
+
+  it("falls back to the aim only when the holdout coverage was not measured", () => {
+    const p = good({ interval: { level: 0.9, kind: "symmetric", q: 61 } });
+    expect(answerSentence(p)).toBe("Yes: typically within ±33, and it aims for 9 in 10 predictions to fall within ±61.");
   });
 
   it("words a multiplicative range as percentages of the estimate", () => {
@@ -75,7 +102,7 @@ describe("answer verdict and sentence", () => {
   it("leads with the balanced measure against the simple guess, not plain accuracy", () => {
     const sentence = answerSentence(classification());
     expect(sentence).toBe(
-      "Yes: counting every outcome equally it scores 78% (Macro F1) against 37% for a simple guess; its shortlist of likely outcomes (averaging 1.3) holds the right one about 9 in 10 times.",
+      "Yes: counting every outcome equally it scores 78% (Macro F1) against 37% for a simple guess; its shortlist of likely outcomes (averaging 1.3) held the right one for 91% of unseen rows.",
     );
     expect(sentence).not.toContain("85%");
   });

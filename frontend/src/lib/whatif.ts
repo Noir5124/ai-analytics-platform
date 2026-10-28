@@ -46,6 +46,8 @@ export interface WhatIfConfig {
   /** False when the model found no clear drivers, so the inputs shown are just the first columns. */
   drivers_from_importance?: boolean;
   warning?: string;
+  /** Share (0..1) of unseen holdout rows that fell inside the model's range or shortlist; null when not measured. */
+  range_coverage?: number | null;
   /** Set when the what-if uses a different model from the best-scoring one (for example the GPU-only model). */
   model_note?: string | null;
 }

@@ -38,13 +38,19 @@ def test_log_target_interval_is_asymmetric_and_covers():
 
 
 def test_classification_set_covers_and_reports_size():
-    X, rng = frame(1500, seed=2)
-    y = pd.Series(np.where(X["a"] + rng.normal(scale=1.0, size=len(X)) > 0, "late", "on_time"))
-    res, _ = train_and_select(X, y, "classification")
-    ps = res["prediction_set"]
-    assert ps["level"] == 0.9 and 0.82 <= ps["holdout_coverage"] <= 0.95 and 1 <= ps["avg_set_size"] <= 2
-    assert ps["avg_set_size"] > 1.0  # noisy labels: some rows need both classes
-    json.dumps(res, allow_nan=False)
+    # Pooled cross-conformal (CV+) only guarantees 1 - 2*alpha = 0.80 coverage, and the holdout is a finite sample, so the
+    # band's floor is 0.82 on the mean of three seeds rather than the nominal 0.90.
+    coverages = []
+    for seed in (2, 12, 22):
+        X, rng = frame(1500, seed=seed)
+        y = pd.Series(np.where(X["a"] + rng.normal(scale=1.0, size=len(X)) > 0, "late", "on_time"))
+        res, _ = train_and_select(X, y, "classification")
+        ps = res["prediction_set"]
+        assert ps["level"] == 0.9 and 1 <= ps["avg_set_size"] <= 2
+        assert ps["avg_set_size"] > 1.0  # noisy labels: some rows need both classes
+        coverages.append(ps["holdout_coverage"])
+        json.dumps(res, allow_nan=False)
+    assert 0.82 <= float(np.mean(coverages)) <= 0.95, coverages
 
 
 def test_time_validation_calibrates_on_rows_that_were_tested():
@@ -71,6 +77,27 @@ def test_likely_classes_always_has_the_top_class():
 def test_log_range_never_goes_below_zero_for_small_predictions():
     low, high = conformal.regression_range([0.5, 2.0], 1.5, "log")
     assert (low >= 0).all() and (high > low).all()
+
+
+def test_example_range_uses_the_median_prediction_rounded_like_a_real_range():
+    sym = conformal.example_range({"q": 5.0, "kind": "symmetric"}, [100.0, 1234.0, 5000.0])
+    assert sym == {"example_estimate": 1200.0, "example_low": 1195.0, "example_high": 1205.0}
+    log = conformal.example_range({"q": 1.0, "kind": "log"}, [9000.0, 10_400.0, 11_000.0])
+    assert log["example_estimate"] == 10_000.0
+    low, high = conformal.regression_range([10_000.0], 1.0, "log")
+    assert log["example_low"] == pytest.approx(low[0]) and log["example_high"] == pytest.approx(high[0])
+    assert log["example_low"] < 10_000.0 < log["example_high"]
+    tiny = conformal.example_range({"q": 3.0, "kind": "log"}, [0.2])
+    assert tiny["example_low"] == 0.0  # clipped at zero
+
+
+def test_interval_payload_carries_the_example(monkeypatch):
+    X, rng = frame(600, seed=7)
+    y = pd.Series(np.exp(2 + 0.6 * X["a"] + rng.normal(scale=0.4, size=len(X))))
+    res, _ = train_and_select(X, y, "regression")
+    iv = res["interval"]
+    assert iv["example_low"] < iv["example_estimate"] < iv["example_high"]
+    json.dumps(res, allow_nan=False)
 
 
 def test_calibration_rows_exclude_the_holdout(monkeypatch):

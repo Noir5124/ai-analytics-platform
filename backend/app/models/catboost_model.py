@@ -76,7 +76,8 @@ class _CatBoostBase(BaseEstimator):
             else:
                 eval_set, tr = None, np.arange(len(frame))
         if eval_set is None:
-            model.set_params(use_best_model=False, od_type=None, od_wait=None)
+            keep = {k: v for k, v in model.get_params().items() if k not in ("od_type", "od_wait")}
+            model = type(model)(**keep)  # no overfitting detector without an evaluation part
             model.fit(frame.iloc[tr], y[tr], cat_features=self.categorical_)
         else:
             model.fit(frame.iloc[tr], y[tr], cat_features=self.categorical_, eval_set=eval_set, use_best_model=True)

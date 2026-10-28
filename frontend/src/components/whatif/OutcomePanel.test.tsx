@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { SimulateResult, WhatIfConfig } from "../../lib/whatif";
 import { OutcomePanel } from "./OutcomePanel";
@@ -49,13 +49,21 @@ describe("OutcomePanel", () => {
       { ...regression, warnings: [{ driver: "unit_price", kind: "near_edge" }, { driver: "unit_price", kind: "near_edge" }] },
     );
     expect(screen.getAllByTestId("outcome-note")).toHaveLength(1);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("alert")).toHaveLength(1); // the weak / leakage part only, inside the same line
+    expect(screen.getByRole("alert")).toHaveClass("text-danger");
+    expect(screen.getByRole("alert")).toHaveTextContent(/barely beats a simple guess.*too good to be true/);
+    expect(screen.getByTestId("outcome-note")).toContainElement(screen.getByRole("alert"));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     const note = screen.getByTestId("outcome-note");
     for (const part of [/barely beats a simple guess/, /too good to be true/, /showing KPI-based what-if instead/, /deep-learning model needs the GPU backend/]) {
       expect(note.textContent?.match(new RegExp(part, "g"))).toHaveLength(1);
     }
     expect(note.textContent?.match(/outside the range most of your data covers/g)).toHaveLength(1);
+  });
+
+  it("keeps a warning tone for the leakage caution when the model is not weak", () => {
+    panel({ ...model, suspiciously_good: true, leakage_warning: { features: ["x"], reason: "Too accurate." } }, regression);
+    expect(screen.getByRole("alert")).toHaveClass("text-warning");
   });
 
   it("shows no note line when there is nothing to say", () => {
@@ -131,7 +139,12 @@ describe("OutcomePanel ranges", () => {
 
   it("shows the 90% range for a number target, with the time assumption only when asked", () => {
     const { unmount } = panel(model, ranged);
-    expect(screen.getByTestId("outcome-range")).toHaveTextContent("9 in 10 times between 4,100 and 6,300");
+    expect(screen.getByTestId("outcome-range")).toHaveTextContent("Aims for 9 in 10 times between 4,100 and 6,300");
+    unmount();
+    const measured = panel({ ...model, range_coverage: 0.85 }, ranged);
+    expect(screen.getByTestId("outcome-range")).toHaveTextContent("Between 4,100 and 6,300 (the real value fell inside such a range for 85% of unseen rows)");
+    measured.unmount();
+    panel(model, ranged);
     expect(screen.queryByTestId("time-assumption")).not.toBeInTheDocument();
     unmount();
     panel(model, ranged, { timeValidated: true });
@@ -151,7 +164,10 @@ describe("OutcomePanel ranges", () => {
       baseline_output: { predicted_class: "no", probabilities: { yes: 0.4, no: 0.6 } }, delta: { yes: 0.15, no: -0.15 }, warnings: [],
     };
     panel(cls, result, { timeValidated: true });
-    expect(screen.getByTestId("likely-set")).toHaveTextContent("Likely outcomes (9 in 10 times): yes, no");
+    expect(screen.getByTestId("likely-set")).toHaveTextContent("Likely outcomes (aims for 9 in 10 times): yes, no");
     expect(screen.getByTestId("time-assumption")).toBeInTheDocument();
+    cleanup();
+    panel({ ...cls, range_coverage: 0.88 }, result);
+    expect(screen.getByTestId("likely-set")).toHaveTextContent("Likely outcomes (held the right one for 88% of unseen rows): yes, no");
   });
 });

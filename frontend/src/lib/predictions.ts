@@ -122,6 +122,10 @@ export interface IntervalInfo {
   q: number;
   holdout_coverage?: number;
   holdout_avg_width?: number;
+  /** A worked example: a typical (median held-out) estimate and the range around it. Absent in older results. */
+  example_estimate?: number;
+  example_low?: number;
+  example_high?: number;
 }
 
 /** The shortlist of likely outcomes for class targets. */
@@ -495,10 +499,13 @@ export function forecastMethodNotes(f: ForecastPayload): string[] {
   return out;
 }
 
-export const seasonalNote = (f: ForecastPayload): string =>
+/** Null for results stored before `seasonal_considered` existed: the reason for "not seasonal" is unknown there. */
+export const seasonalNote = (f: ForecastPayload): string | null =>
   f.seasonal
     ? "The forecast follows a repeating seasonal pattern found in your history."
-    : f.seasonal_considered
+    : f.seasonal_considered === undefined
+      ? null
+      : f.seasonal_considered
       ? "Seasonal models were tried but a non-seasonal one was more accurate."
       : "No seasonal pattern was tried: that needs at least two full cycles of history.";
 

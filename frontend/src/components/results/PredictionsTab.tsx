@@ -12,7 +12,7 @@ import { StageWarnings } from "./StageWarnings";
 
 function ForecastCard({ forecast }: { forecast: ForecastPayload }) {
   const spec: ChartSpec = { ...forecast.chart, insight: forecastInsight(forecast) ?? undefined };
-  const notes = [...forecastMethodNotes(forecast), holdoutText(forecast), seasonalNote(forecast)];
+  const notes = [...forecastMethodNotes(forecast), holdoutText(forecast), seasonalNote(forecast)].filter((n): n is string => !!n);
   if (forecast.partial_period_excluded) notes.push("The latest period is incomplete, so it was left out of the forecast.");
   if (forecast.interpolated_periods?.length) notes.push(`${forecast.interpolated_periods.length} periods with no data were filled in by straight-line interpolation.`);
   return (

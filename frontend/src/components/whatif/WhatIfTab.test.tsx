@@ -209,7 +209,7 @@ describe("WhatIfTab outcome range", () => {
   it("shows the 90% range, and the time assumption only for time-validated runs", async () => {
     api.simulate.mockResolvedValue(withRange);
     const { unmount } = renderTab(modelResults);
-    expect(await screen.findByTestId("outcome-range")).toHaveTextContent("9 in 10 times between 4,200 and 5,900");
+    expect(await screen.findByTestId("outcome-range")).toHaveTextContent("Aims for 9 in 10 times between 4,200 and 5,900");
     expect(screen.queryByTestId("time-assumption")).not.toBeInTheDocument();
     unmount();
     renderTab({ ...modelResults, prediction: { ...fakePrediction, validation: { kind: "time", reason: "Rows are ordered by date" } } });

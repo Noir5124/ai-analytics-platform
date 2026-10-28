@@ -108,3 +108,18 @@ def test_catboost_classifier_keeps_all_classes_when_the_eval_part_has_an_unseen_
     model = CatBoostClf(iterations=20, split="time").fit(X, y)
     assert list(model.classes_) == ["no", "rare", "yes"]
     assert model.predict_proba(X.iloc[:4]).shape == (4, 3)
+
+
+def test_catboost_fits_without_an_eval_set_when_no_split_is_usable(monkeypatch):
+    # force the last-resort branch: no early-stopping part, fixed number of iterations
+    monkeypatch.setattr(CatBoostClf, "_classifier_split_ok", lambda self, y, tr, ev: False)
+    n = 200
+    rng = np.random.default_rng(3)
+    X = pd.DataFrame({"a": rng.normal(size=n)})
+    y = np.where(X["a"] > 0, "yes", "no").astype(object)
+    model = CatBoostClf(iterations=25, split="time").fit(X, y)
+    assert model.model_.tree_count_ == 25  # no early stopping, no best-iteration trimming
+    assert "od_type" not in model.model_.get_params()
+    proba = model.predict_proba(X.iloc[:5])
+    assert proba.shape == (5, 2) and np.allclose(proba.sum(axis=1), 1)
+    assert (model.predict(X) == y).mean() > 0.9

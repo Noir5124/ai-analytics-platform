@@ -99,7 +99,7 @@ describe("forecast wording", () => {
       .toBe("Seasonal models were tried but a non-seasonal one was more accurate.");
     expect(seasonalNote(f({ seasonal: false, seasonal_considered: false })))
       .toBe("No seasonal pattern was tried: that needs at least two full cycles of history.");
-    expect(seasonalNote(f({ seasonal: false }))).toMatch(/two full cycles/);  // results stored before the flag existed
+    expect(seasonalNote(f({ seasonal: false }))).toBeNull();  // results stored before the flag existed: no reason is given
   });
 
   it("describes the projected change against the latest period", () => {

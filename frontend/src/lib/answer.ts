@@ -99,6 +99,23 @@ function rangeText(p: PredictionPayload): string | null {
 
 const asPct = (share: number) => `${Math.round(share * 100)}%`;
 
+/** A range wider than the estimate itself, (high - low) / estimate above this, makes the verdict "a rough guide". */
+export const WIDE_RANGE_RATIO = 1.0;
+
+type Example = { estimate: number; low: number; high: number };
+
+function rangeExample(p: PredictionPayload): Example | null {
+  const iv = p.interval;
+  if (!iv || ![iv.example_estimate, iv.example_low, iv.example_high].every((v) => typeof v === "number" && Number.isFinite(v))) return null;
+  return { estimate: iv.example_estimate as number, low: iv.example_low as number, high: iv.example_high as number };
+}
+
+/** Whether the regression range spans more than the estimate itself (false when the example is not available). */
+export function isWideRange(p: PredictionPayload): boolean {
+  const ex = rangeExample(p);
+  return !!ex && ex.estimate > 0 && (ex.high - ex.low) / ex.estimate > WIDE_RANGE_RATIO;
+}
+
 function regressionSentence(p: PredictionPayload, lead: string): string {
   const typical = mae(p);
   const guess = baselineRow(p)?.metrics.mae?.mean;
@@ -111,8 +128,18 @@ function regressionSentence(p: PredictionPayload, lead: string): string {
     return `${lead}: typical error is barely better than a simple guess${against}.`;
   }
   if (typical === undefined) return `${lead}, but the typical error was not recorded for this run.`;
+  const ex = rangeExample(p);
+  if (ex) {
+    const seen = p.interval?.holdout_coverage;
+    const f = (v: number) => formatMetric("mae", v);
+    const held = typeof seen === "number" ? `held for ${asPct(seen)} of unseen rows` : "aims for 9 in 10";
+    return `${lead}: typically off by about ${f(typical)}. For an estimate of ${f(ex.estimate)}, the real value is usually between ${f(ex.low)} and ${f(ex.high)} (${held}).`;
+  }
   const parts = [`typically within ±${formatMetric("mae", typical)}`];
-  if (range) parts.push(`and 9 in 10 predictions fall ${range} (90% range)`);
+  if (range) {
+    const seen = p.interval?.holdout_coverage;
+    parts.push(typeof seen === "number" ? `and the real value fell ${range} for ${asPct(seen)} of unseen rows` : `and it aims for 9 in 10 predictions to fall ${range}`);
+  }
   return `${lead}: ${parts.join(", ")}.`;
 }
 
@@ -124,9 +151,12 @@ function classificationSentence(p: PredictionPayload, lead: string): string {
   const measure = `counting every outcome equally it scores ${asPct(best.mean)} (${metricName(p.primary_metric)})`;
   if (verdict(p) === "no") return `${lead}: ${measure}${against}.`;
   const set = p.prediction_set;
+  const seen = set?.holdout_coverage;
   const shortlist =
     set && typeof set.avg_set_size === "number"
-      ? `; its shortlist of likely outcomes (averaging ${set.avg_set_size.toFixed(1)}) holds the right one about 9 in 10 times`
+      ? `; its shortlist of likely outcomes (averaging ${set.avg_set_size.toFixed(1)}) ${
+          typeof seen === "number" ? `held the right one for ${asPct(seen)} of unseen rows` : "aims to hold the right one 9 in 10 times"
+        }`
       : "";
   return `${lead}: ${measure}${against}${shortlist}.`;
 }
@@ -135,11 +165,13 @@ export function answerTitle(p: PredictionPayload): string {
   return `Can we predict ${p.target}?`;
 }
 
+export const ROUGH_GUIDE_LEAD = "Yes, as a rough guide";
 export const VERDICT_LEAD: Record<Verdict, string> = { yes: "Yes", caution: "Yes, with caution", no: "Not reliably" };
 
 /** One plain sentence: the verdict, the typical error and the 90% range (or accuracy and shortlist). */
 export function answerSentence(p: PredictionPayload): string {
-  const lead = VERDICT_LEAD[verdict(p)];
+  const v = verdict(p);
+  const lead = v === "yes" && p.task === "regression" && isWideRange(p) ? ROUGH_GUIDE_LEAD : VERDICT_LEAD[v];
   return p.task === "regression" ? regressionSentence(p, lead) : classificationSentence(p, lead);
 }
 

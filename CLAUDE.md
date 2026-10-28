@@ -116,8 +116,8 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   everything explains and what what-if/counterfactuals use: the winner, unless that is TabICL, then the best model that
   loads without torch (`model_in_use_note`/`model_note` say so).
 - **Ranges (cross-conformal, 90%):** calibrated on out-of-fold predictions of the in-use model from the same
-  validation splitter (reuses the CV fold models), excluding the holdout rows so the shown holdout coverage is strictly
-  out-of-sample; ≥50 rows else "Not enough data to estimate a reliable range".
+  validation splitter (reuses the CV fold models), excluding the holdout rows (holdout rows are excluded from calibration; the CV fold models were still
+  trained on all rows); ≥50 rows else "Not enough data to estimate a reliable range".
   Regression: symmetric ± q (finite-sample quantile), or for log1p models q is taken in log space and applied
   multiplicatively (`expm1(log1p(pred) ± q)`, lower end clipped at 0). Classification: smallest class set with 1 − p ≤ threshold,
   always ≥1 class. Holdout coverage and average width/set size are reported; what-if outputs carry the range / `likely_set`.
@@ -143,7 +143,12 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   data, not proven causes."
 - **Predictions/What-if UI (Phase 4b, user-approved):** business-first answer card with a plain headline ("Yes", "Yes,
   with caution", "Not reliably"); the classification headline uses the ranking metric (macro-F1) against the baseline's
-  same metric; reliability dots can never say Good when the model does not beat the baseline. NO uppercase caution tags
+  same metric; for number targets the headline gives a worked example ("typically off by about X. For an estimate of E,
+  the real value is usually between L and H (held for N% of unseen rows)") from `interval.example_estimate/low/high`
+  (median held-out prediction to 2 significant figures, ranged like a real prediction), falling back to the older wording
+  without them; ranges and shortlists quote the measured holdout coverage, "aims for 9 in 10" only when it is missing;
+  a range wider than its estimate ((high - low) / estimate > `WIDE_RANGE_RATIO` = 1.0) turns a plain "Yes" into "Yes, as
+  a rough guide" (dots unchanged; classification unchanged); reliability dots can never say Good when the model does not beat the baseline. NO uppercase caution tags
   and NO stacked warning banners (the user said they "look as if it was made with AI"): weak / suspicious / leakage are
   each shown once as a short reason next to the reliability dots; the What-if tab merges its cautions (weak, leakage,
   fallback, model note, out-of-range / p5–p95) into one muted note line in the outcome panel. Drivers are sentences, with a "patterns, not causes"

@@ -65,7 +65,8 @@ def build_config(prediction: dict) -> dict:
             "suspiciously_good": bool(prediction.get("suspiciously_good")),
             "leakage_warning": prediction.get("leakage_warning"),
             "drivers_from_importance": drivers_from_importance, "error_metric": error_metric,
-            "model_note": prediction.get("model_note")}
+            "model_note": prediction.get("model_note"),
+            "range_coverage": (prediction.get("interval") or prediction.get("prediction_set") or {}).get("holdout_coverage")}
 
 
 def _baseline_row(feature_schema: dict) -> dict:
