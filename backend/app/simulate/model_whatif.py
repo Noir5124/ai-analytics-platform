@@ -56,14 +56,16 @@ def build_config(prediction: dict) -> dict:
     names = (ranked + [n for n in inputs if n not in ranked])[:MAX_DRIVERS]
     drivers_from_importance = bool(ranked)
     drivers = [_driver(inputs[n]) for n in names]
-    best = next(r for r in prediction["leaderboard"] if r["model"] == prediction["best_model"])
+    best = next(r for r in prediction["leaderboard"]
+                if r["model"] == prediction.get("whatif_model", prediction["best_model"]))
     band, error_metric = error_band({"task": prediction["task"], "best": best["metrics"]})
     return {"mode": "model", "target": prediction["target"], "task": prediction["task"], "drivers": drivers,
             "baseline_inputs": {d["name"]: d["baseline"] for d in drivers}, "baseline_output": None,
             "error_band": band, "weak_model": bool(prediction.get("weak_model")),
             "suspiciously_good": bool(prediction.get("suspiciously_good")),
             "leakage_warning": prediction.get("leakage_warning"),
-            "drivers_from_importance": drivers_from_importance, "error_metric": error_metric}
+            "drivers_from_importance": drivers_from_importance, "error_metric": error_metric,
+            "model_note": prediction.get("model_note")}
 
 
 def _baseline_row(feature_schema: dict) -> dict:
@@ -71,23 +73,39 @@ def _baseline_row(feature_schema: dict) -> dict:
             for i in feature_schema["inputs"]}
 
 
-def _score(entry_pipeline, row: dict, task: str, error_band: float | None, params: dict | None = None) -> dict:
-    frame = pd.DataFrame([row])
+def _score_rows(pipeline, rows: list[dict], task: str, error_band: float | None, params: dict | None = None) -> list[dict]:
+    """Score many input rows in one model call."""
+    frame = pd.DataFrame(rows)
     if task == "regression":
-        value = float(entry_pipeline.predict(frame)[0])
-        out = {"value": value}
-        if error_band is not None:
-            out["error_band"] = error_band
-        if params and "q" in params:
-            low, high = conformal.regression_range([value], params["q"], params["kind"])
-            out["range"] = {"low": float(low[0]), "high": float(high[0]), "level": params["level"]}
-        return out
-    probs = entry_pipeline.predict_proba(frame)[0]
-    classes = [str(c) for c in entry_pipeline.classes_]
-    out = {"probabilities": {c: float(p) for c, p in zip(classes, probs)}, "predicted_class": classes[int(np.argmax(probs))]}
-    if params and "threshold" in params:
-        out["likely_set"] = [str(c) for c in conformal.likely_classes(probs, classes, params["threshold"])]
-    return out
+        values = np.asarray(pipeline.predict(frame), dtype=float)
+        ranges = conformal.regression_range(values, params["q"], params["kind"]) if params and "q" in params else None
+        outs = []
+        for i, value in enumerate(values):
+            out = {"value": float(value)}
+            if error_band is not None:
+                out["error_band"] = error_band
+            if ranges is not None:
+                out["range"] = {"low": float(ranges[0][i]), "high": float(ranges[1][i]), "level": params["level"]}
+            outs.append(out)
+        return outs
+    classes = [str(c) for c in pipeline.classes_]
+    outs = []
+    for probs in pipeline.predict_proba(frame):
+        out = {"probabilities": {c: float(p) for c, p in zip(classes, probs)}, "predicted_class": classes[int(np.argmax(probs))]}
+        if params and "threshold" in params:
+            out["likely_set"] = [str(c) for c in conformal.likely_classes(probs, classes, params["threshold"])]
+        outs.append(out)
+    return outs
+
+
+def _score(pipeline, row: dict, task: str, error_band: float | None, params: dict | None = None) -> dict:
+    return _score_rows(pipeline, [row], task, error_band, params)[0]
+
+
+def score_many(entry: "ModelEntry", rows: list[dict]) -> list[dict]:
+    """Outputs for rows of inputs (each a full row: baseline overridden by the given values)."""
+    return _score_rows(entry.pipeline, [{**entry.baseline_row, **r} for r in rows], entry.task, entry.error_band,
+                       entry.conformal)
 
 
 def load_entry(pipeline, record) -> ModelEntry:

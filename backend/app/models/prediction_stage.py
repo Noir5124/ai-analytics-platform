@@ -110,7 +110,8 @@ def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     if validation.kind == "time":
         result["validation"]["rows_without_time"] = rows_without_time
     schema = _feature_schema(X)
-    best = next(row for row in result["leaderboard"] if row["model"] == result["best_model"])
+    # what-if / counterfactuals use the best model that loads on a CPU backend (the recommended one unless it is GPU-only)
+    best = next(row for row in result["leaderboard"] if row["model"] == result["whatif_model"])
     baseline = next(row for row in result["leaderboard"] if row["model"] == result["baseline_model"])
     payload = {
         **result,
@@ -124,7 +125,7 @@ def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
         "charts": _charts(result, target),
         "contains_points": task == "regression",  # holdout_points are real (actual, predicted) pairs; strip for the LLM
         "model_record": {
-            "kind": "supervised", "target": target, "algorithm": result["best_model"],
+            "kind": "supervised", "target": target, "algorithm": result["whatif_model"],
             "metrics": {"primary_metric": result["primary_metric"], "best": best["metrics"],
                         "baseline": baseline["metrics"], "weak_model": result["weak_model"],
                         "rows_used": result["rows_used"], "task": task,

@@ -27,3 +27,18 @@ class ScenarioOut(BaseModel):
     inputs: dict
     outputs: dict  # {"output", "baseline_output", "delta"} as computed by the server when the scenario was saved
     created_at: datetime
+
+
+class CounterfactualIn(BaseModel):
+    inputs: dict[str, Any] = Field(default_factory=dict)  # the current driver values (others at baseline)
+    goal: dict[str, Any]  # classification: {target_class}; regression: {change_pct}
+
+
+class CounterfactualOut(BaseModel):
+    goal: dict
+    current: dict
+    found: bool
+    suggestions: list[dict]
+    evaluations: int
+    note: str
+    model_note: str | None = None

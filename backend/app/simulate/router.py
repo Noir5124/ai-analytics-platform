@@ -5,7 +5,7 @@ from app.auth.deps import get_current_user
 from app.auth.models import User
 from app.core.db import get_db
 from app.simulate import scenarios, service
-from app.simulate.schemas import ScenarioIn, ScenarioOut, SimulateIn, SimulateOut
+from app.simulate.schemas import CounterfactualIn, CounterfactualOut, ScenarioIn, ScenarioOut, SimulateIn, SimulateOut
 
 router = APIRouter(prefix="/api/runs/{run_id}/whatif", tags=["whatif"])
 
@@ -13,6 +13,12 @@ router = APIRouter(prefix="/api/runs/{run_id}/whatif", tags=["whatif"])
 @router.post("/simulate", response_model=SimulateOut)
 def simulate(run_id: str, body: SimulateIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return service.simulate(db, user.id, run_id, body.inputs)
+
+
+@router.post("/counterfactual", response_model=CounterfactualOut)
+def counterfactual(run_id: str, body: CounterfactualIn, db: Session = Depends(get_db),
+                   user: User = Depends(get_current_user)):
+    return service.counterfactual(db, user.id, run_id, body.inputs, body.goal)
 
 
 @router.get("/scenarios", response_model=list[ScenarioOut])

@@ -1,4 +1,5 @@
 """Owner-scoped what-if operations: resolve the run's published config, load the cached model/frame, score."""
+import logging
 import uuid
 
 from sqlalchemy import select
@@ -11,9 +12,12 @@ from app.models.records import get_run_model
 from app.models.store import load_pipeline
 from app.runs.models import AnalysisRun, RunResult
 from app.runs.service import get_owned_run
+from app.simulate import counterfactual as cf
 from app.simulate import formula_whatif, model_whatif
 from app.simulate.cache import whatif_cache
 from app.simulate.inputs import validate_inputs
+
+logger = logging.getLogger(__name__)
 
 
 def _unavailable(reason: str) -> AppError:
@@ -33,12 +37,19 @@ def resolve(db: Session, owner_id: uuid.UUID, run_id: str) -> tuple[AnalysisRun,
     return run, config
 
 
+GPU_MODEL = "This model needs the GPU backend; re-run the analysis or start the GPU profile"
+
+
 def _model_entry(db: Session, run: AnalysisRun) -> model_whatif.ModelEntry:
     def load():
         record = get_run_model(db, run.id, "supervised")
         if record is None or not record.model_path:  # only ever the run's own row, after the owner check
             raise _unavailable("The trained model for this run is not available.")
-        return model_whatif.load_entry(load_pipeline(record.model_path), record)
+        try:
+            return model_whatif.load_entry(load_pipeline(record.model_path), record)
+        except Exception as exc:  # e.g. torch / tabicl missing on a CPU backend, or the GPU out of memory
+            logger.warning("stored what-if model could not be used: %s", type(exc).__name__)
+            raise _unavailable(GPU_MODEL) from None
     return whatif_cache.get_or_load((run.id, "model"), load)
 
 
@@ -62,7 +73,29 @@ def run_simulation(db: Session, run: AnalysisRun, config: dict, inputs: dict) ->
     """(result, validated inputs) for an already-resolved run."""
     clean, warnings = validate_inputs(config["drivers"], inputs)
     if config["mode"] == "model":
-        output, baseline, delta = model_whatif.simulate(_model_entry(db, run), clean)
+        entry = _model_entry(db, run)
+        try:
+            output, baseline, delta = model_whatif.simulate(entry, clean)
+        except Exception as exc:  # the model loaded but cannot score (e.g. the GPU ran out of memory)
+            logger.warning("what-if scoring failed: %s", type(exc).__name__)
+            raise _unavailable(GPU_MODEL) from None
     else:
         output, baseline, delta = formula_whatif.simulate(_formula_entry(db, run), clean)
     return {"output": output, "baseline_output": baseline, "delta": delta, "warnings": warnings}, clean
+
+
+def counterfactual(db: Session, owner_id: uuid.UUID, run_id: str, inputs: dict, goal: dict) -> dict:
+    """Suggested input changes that would reach `goal`. Model mode only (400 `counterfactual_unavailable` otherwise)."""
+    run, config = resolve(db, owner_id, run_id)
+    if config["mode"] != "model":
+        raise AppError("counterfactual_unavailable",
+                       "Suggestions need a prediction model; this run only has the KPI-based simulator.", 400)
+    clean, _ = validate_inputs(config["drivers"], inputs)
+    entry = _model_entry(db, run)
+    parsed = cf.parse_goal(entry, goal)
+    try:
+        result = cf.suggest(entry, config["drivers"], clean, parsed)
+    except Exception as exc:  # the model loaded but cannot score (e.g. the GPU ran out of memory)
+        logger.warning("counterfactual scoring failed: %s", type(exc).__name__)
+        raise _unavailable(GPU_MODEL) from None
+    return {**result, "model_note": config.get("model_note")}

@@ -94,6 +94,18 @@ class _RowCapped(ClassifierMixin, BaseEstimator):
         return self.estimator_.predict_proba(X)
 
 
+MODEL_LABELS = {"linear": "the linear model", "random_forest": "the random forest", "gradient_boosting": "gradient boosting",
+                "catboost": "CatBoost"}
+
+
+def _deploy_row(leaderboard: list[dict], best_name: str) -> dict:
+    """The model the what-if simulator and counterfactuals use: the recommended one, unless that is the GPU-only
+    foundation model, in which case the best (leaderboard is sorted best first) model that loads without torch."""
+    if best_name != foundation.MODEL:
+        return next(row for row in leaderboard if row["model"] == best_name)
+    return next(row for row in leaderboard if row["model"] not in (BASELINE, foundation.MODEL))
+
+
 def _preprocessor(X: pd.DataFrame, scale: bool, dense: bool) -> ColumnTransformer:
     numeric = [c for c in X.columns if pd.api.types.is_numeric_dtype(X[c])]
     categorical = [c for c in X.columns if c not in numeric]
@@ -437,17 +449,22 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
     else:
         weak = best_score - baseline_row["metrics"][primary]["mean"] < WEAK_MARGIN
 
-    best_folds = fold_models[best_name]
+    deploy_name = _deploy_row(leaderboard, best_name)["model"]
+    deploy_held = held if deploy_name == best_name else clone(candidates[deploy_name]).fit(X_tr, y_tr)
+    deploy_folds = fold_models[deploy_name]
     del fold_models
-    final = clone(candidates[best_name])
+    final = clone(candidates[deploy_name])
     if isinstance(final, _Tuned):  # no second search: the final model reuses what the holdout fit chose
-        final.set_params(fixed=held.best_params_ or {})
+        final.set_params(fixed=deploy_held.best_params_ or {})
     final.fit(X, y)
     # a tuned model is stored as the plain pipeline it chose; the learning curve reuses the settings it found
     final_pipe = final.estimator_ if isinstance(final, _Tuned) else final
 
     result: dict = {
         "task": task, "primary_metric": primary, "leaderboard": leaderboard, "best_model": best_name,
+        "whatif_model": deploy_name,
+        "model_note": None if deploy_name == best_name else
+        f"What-if uses {MODEL_LABELS.get(deploy_name, deploy_name)} because the deep-learning model needs the GPU backend",
         "tied_with": tied_with, "baseline_model": BASELINE, "weak_model": bool(weak),
         "validation": validation.payload(rows_without_time),
         "engine": foundation.engine_info(), "skipped_models": skipped,
@@ -468,7 +485,7 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
     top2 = sum(i["share"] for i in result["importance"][:2])
     result["suspiciously_good"] = bool(
         best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))
-    _add_conformal(result, task, best_folds, splits, X, y, held, X_ho, y_ho, log_target)
+    _add_conformal(result, task, deploy_folds, splits, X, y, deploy_held, X_ho, y_ho, log_target)
     if task == "regression":
         result["skewed_target"] = skewed
         result["target_transform"] = "log1p" if log_target else None
