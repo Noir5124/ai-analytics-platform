@@ -31,7 +31,8 @@ def test_forecast_needs_12_periods():
 
 def test_seasonal_only_with_two_seasons():
     assert forecast_series(monthly(23, season=100), "month", 3, False)["seasonal"] is False
-    assert forecast_series(monthly(24, season=100), "month", 3, False)["seasonal"] is True
+    offered = forecast_series(monthly(24, season=100), "month", 3, False)  # two full cycles: seasonal models are offered
+    assert any(c["model"].startswith("seasonal_") for c in offered["candidates"])
     quarters = [{"label": f"{2020 + i // 4}-Q{i % 4 + 1}", "value": 100.0 + i + 10 * (i % 4)} for i in range(12)]
     res = forecast_series(quarters, "quarter", 2, False)
     assert res["seasonal"] is True and res["forecast"][0]["label"] == "2023-Q1"
@@ -68,7 +69,7 @@ def test_holdout_metrics_computed():
     res = forecast_series(monthly(30), "month", 3, False)
     h = res["holdout"]
     assert h["periods"] == 3 and h["mae"] >= 0 and h["mape"] > 0
-    assert res["model"] == "holt_winters_damped" and len(res["history"]) == 30
+    assert res["model"] == res["model_selected"] and len(res["history"]) == 30
     assert forecast_series(monthly(12), "month", 6, False)["holdout"]["periods"] == 2  # capped at 20% of 12
     zero = [{**p, "value": 0.0 if i == 13 else p["value"]} for i, p in enumerate(monthly(14))]
     assert "mape" not in forecast_series(zero, "month", 3, False)["holdout"]  # an actual of 0
@@ -149,3 +150,41 @@ def test_forecast_on_sales_sample():
     df, ctx = sample("sales_retail.csv", ["sales_retail"], "revenue")
     p = forecast_stage(df, ctx).payload
     assert "status" not in p and len(p["forecast"]) == 3
+
+
+def test_candidates_reported_and_selected_has_lowest_holdout_mae():
+    res = forecast_series(monthly(30), "month", 3, False)
+    cands = res["candidates"]
+    assert {c["model"] for c in cands} >= {"ets", "arima", "theta"} and all(c["holdout_mae"] >= 0 for c in cands)
+    assert res["model_selected"] in {c["model"] for c in cands}
+    assert res["holdout"]["mae"] == min(c["holdout_mae"] for c in cands)
+    assert next(c for c in cands if c["model"] == res["model_selected"])["holdout_mae"] == res["holdout"]["mae"]
+
+
+def test_seasonal_series_selects_a_seasonal_model():
+    res = forecast_series(monthly(36, season=120), "month", 3, False)
+    assert res["seasonal"] is True and res["model_selected"].startswith("seasonal_")
+    plain = [c["holdout_mae"] for c in res["candidates"] if not c["model"].startswith("seasonal_")]
+    assert res["holdout"]["mae"] < min(plain)
+    assert res["seasonal"] is True and forecast_series(monthly(23, season=120), "month", 3, False)["seasonal"] is False
+    assert not any(c["model"].startswith("seasonal_") for c in forecast_series(monthly(23), "month", 3, False)["candidates"])
+
+
+def test_trend_series_reports_its_model():
+    res = forecast_series(monthly(30, trend=25), "month", 3, False)
+    assert res["model_selected"] in {c["model"] for c in res["candidates"]}
+    assert res["forecast"][2]["value"] > res["history"][-1]["value"]  # the trend continues
+
+
+def test_flat_series_is_unavailable():
+    flat = [{"label": p["label"], "value": 500.0} for p in monthly(20)]
+    with pytest.raises(ForecastError) as exc:
+        forecast_series(flat, "month", 3, False)
+    assert exc.value.reason == "The history is flat, so there is nothing to forecast"
+
+
+def test_no_warnings_from_the_forecasting_models():
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecast_series(monthly(36, season=80), "month", 3, True)

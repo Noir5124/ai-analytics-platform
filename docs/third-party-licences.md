@@ -9,9 +9,10 @@ Runtime dependencies of the backend model engine (versions as installed in the b
 | pandas | BSD-3-Clause | data frames |
 | numpy | BSD-3-Clause (plus 0BSD, MIT, Zlib, CC0 bundled parts) | arrays |
 | joblib | BSD-3-Clause | model serialisation |
-| statsmodels | BSD-3-Clause | forecasting (Holt-Winters) |
+| statsmodels | BSD-3-Clause | statistical model support (statsforecast dependency) |
+| statsforecast 2.1.x | Apache-2.0 (PyPI metadata: "Apache Software License 2.0") | auto-selected forecasting (AutoETS, AutoARIMA, AutoTheta); needs no numba. Also pulls in coreforecast, fugue, utilsforecast, cloudpickle, threadpoolctl, tqdm (permissive licences) |
 
-Later Phase 4b tasks add their own rows here (StatsForecast, evaluation-only tools).
+Later Phase 4b tasks add their own rows here (evaluation-only tools).
 
 ## Optional GPU image (`backend/Dockerfile.gpu`, compose profile `gpu`)
 

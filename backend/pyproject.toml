@@ -25,6 +25,7 @@ dependencies = [
   "statsmodels>=0.14,<1",
   "joblib>=1.4,<2",
   "catboost>=1.2,<2",
+  "statsforecast>=2.0,<3",
 ]
 
 [project.optional-dependencies]

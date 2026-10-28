@@ -1,11 +1,13 @@
-"""Forecast stage: damped-trend exponential smoothing on one metric's per-period history, with simulated intervals
-and an honest holdout error. Reuses the KPI time axis; the partial last period is never fitted."""
+"""Forecast stage: auto-selected statistical model (ETS / ARIMA / Theta) on one metric's per-period history, with 80%/95%
+bands and an honest holdout error. Reuses the KPI time axis; the partial last period is never fitted."""
 import ast
-import inspect
+import logging
+import warnings
 
 import numpy as np
 import pandas as pd
-from statsmodels.tsa.holtwinters import ExponentialSmoothing
+from statsforecast.models import AutoARIMA, AutoETS, AutoTheta
+from threadpoolctl import threadpool_limits
 
 from app.charts.spec import ChartSpec, clean, make_spec
 from app.kpis.formula import Formula, is_pure_count, parse_formula
@@ -20,11 +22,12 @@ SEASON = {"week": 52, "month": 12, "quarter": 4}
 DEFAULT_HORIZON = 3
 MAX_GAP_SHARE = 0.10
 HOLDOUT_SHARE = 0.2
-REPETITIONS = 1000
-SEED = 42
-MODEL = "holt_winters_damped"
+FLAT = "The history is flat, so there is nothing to forecast"
 INSUFFICIENT = f"Needs at least {MIN_PERIODS} periods of history"
 _NON_NEGATIVE_UNITS = frozenset({"count", "hours", "days", "km", "kg"})
+
+
+logger = logging.getLogger(__name__)
 
 
 class ForecastError(Exception):
@@ -38,62 +41,72 @@ def _next_labels(last_label: str, granularity: str, count: int) -> list[str]:
     return [period_label(last + i, granularity) for i in range(1, count + 1)]
 
 
-def _fit(values: np.ndarray, seasonal_periods: int | None):
-    """Damped additive trend, additive seasonality when `seasonal_periods`. statsmodels' own initialisation needs two
-    full cycles in the data being fitted, which the holdout fit (history minus the holdout) may lack, so seasonal
-    fits start from simple known values (first-season level, seasonal shape and year-on-year trend) instead."""
-    if seasonal_periods is None:
-        model = ExponentialSmoothing(values, trend="add", damped_trend=True, initialization_method="estimated")
-    else:
-        first = values[:seasonal_periods]
-        level = float(first.mean())
-        second = values[seasonal_periods:2 * seasonal_periods]
-        trend = float((second.mean() - level) / seasonal_periods) if len(second) == seasonal_periods else 0.0
-        model = ExponentialSmoothing(
-            values, trend="add", damped_trend=True, seasonal="add", seasonal_periods=seasonal_periods,
-            initialization_method="known", initial_level=level, initial_trend=trend,
-            initial_seasonal=first - level,
-        )
-    return model.fit(optimized=True)
+def _models(seasonal_periods: int | None) -> dict:
+    """Candidate statistical models. Seasonal variants are offered only with two full cycles of history; ETS is then
+    forced to carry an additive seasonal term so it is a genuinely different candidate from the plain one."""
+    models = {"ets": AutoETS(season_length=1), "arima": AutoARIMA(season_length=1), "theta": AutoTheta(season_length=1)}
+    if seasonal_periods:
+        models["seasonal_ets"] = AutoETS(season_length=seasonal_periods, model="ZZA")
+        models["seasonal_arima"] = AutoARIMA(season_length=seasonal_periods)
+        models["seasonal_theta"] = AutoTheta(season_length=seasonal_periods)
+    return models
 
 
-def _intervals(fit, horizon: int, point: np.ndarray) -> dict[str, np.ndarray]:
-    """80% / 95% bounds from simulated future paths; each band is widened to contain the point forecast so the
-    ordering lo95 <= lo80 <= value <= hi80 <= hi95 always holds."""
-    # statsmodels 0.15 renamed random_state to rng (and deprecated integer seeds); pass a seeded generator either way
-    seed_kw = ({"rng": np.random.default_rng(SEED)} if "rng" in inspect.signature(fit.simulate).parameters
-               else {"random_state": np.random.RandomState(SEED)})
-    paths = np.asarray(fit.simulate(horizon, repetitions=REPETITIONS, error="add", anchor="end", **seed_kw))
-    paths = paths.reshape(horizon, -1)
-    lo95, lo80, hi80, hi95 = np.quantile(paths, [0.025, 0.10, 0.90, 0.975], axis=1)
-    lo80, hi80 = np.minimum(lo80, point), np.maximum(hi80, point)
-    return {"lo95": np.minimum(lo95, lo80), "lo80": lo80, "hi80": hi80, "hi95": np.maximum(hi95, hi80)}
+def _run(model, values: np.ndarray, horizon: int) -> dict[str, np.ndarray]:
+    """Point forecast and 80%/95% bounds from one model (single-threaded, no warnings leaking into the output)."""
+    with threadpool_limits(limits=1), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        out = model.forecast(y=values, h=horizon, level=[80, 95])
+    return {k: np.asarray(v, dtype=float) for k, v in out.items()}
+
+
+def _bands(out: dict[str, np.ndarray]) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """(point, bands) with each band widened to contain the point so lo95 <= lo80 <= value <= hi80 <= hi95 holds."""
+    point = out["mean"]
+    lo80, hi80 = np.minimum(out["lo-80"], point), np.maximum(out["hi-80"], point)
+    return point, {"lo95": np.minimum(out["lo-95"], lo80), "lo80": lo80, "hi80": hi80,
+                   "hi95": np.maximum(out["hi-95"], hi80)}
 
 
 def forecast_series(periods: list[dict], granularity: str, horizon: int, non_negative: bool) -> dict:
     """Forecast `horizon` periods past `periods` ([{label, value}], complete and contiguous, oldest first).
 
+    Fits ETS, ARIMA and Theta (plus seasonal variants with two full cycles of history), scores each on the same
+    held-out final periods and forecasts with the one that has the lowest holdout error.
+
     Returns {history, forecast: [{label, value, lo80, hi80, lo95, hi95}], seasonal, holdout: {periods, mae, mape?},
-    model}. Raises ForecastError(reason) when the history is too short."""
+    model, model_selected, candidates: [{model, holdout_mae}]}. Raises ForecastError(reason) when the history is too
+    short or flat."""
     n = len(periods)
     if n < MIN_PERIODS:
         raise ForecastError(INSUFFICIENT)
     values = np.array([p["value"] for p in periods], dtype=float)
+    if np.ptp(values) <= 1e-12 * max(1.0, float(np.abs(values).max())):
+        raise ForecastError(FLAT)
     season = SEASON[granularity]
     seasonal_periods = season if n >= 2 * season else None
 
     held = max(1, min(horizon, int(HOLDOUT_SHARE * n)))
-    predicted = np.asarray(_fit(values[:-held], seasonal_periods).forecast(held))
-    if non_negative:
-        predicted = np.clip(predicted, 0, None)
     actual = values[-held:]
-    holdout: dict = {"periods": held, "mae": float(np.mean(np.abs(actual - predicted)))}
+    scored = []
+    for name, model in _models(seasonal_periods).items():
+        try:
+            predicted = _run(model, values[:-held], held)["mean"]
+        except Exception as exc:  # one model failing to fit must not fail the forecast
+            logger.warning("forecast candidate %s failed: %s", name, type(exc).__name__)
+            continue
+        if non_negative:
+            predicted = np.clip(predicted, 0, None)
+        if np.all(np.isfinite(predicted)):
+            scored.append((float(np.mean(np.abs(actual - predicted))), name, predicted))
+    if not scored:
+        raise ForecastError("No forecasting model could be fitted to this history")
+    mae, selected, predicted = min(scored, key=lambda t: t[0])  # ties keep candidate order (simplest first)
+    holdout: dict = {"periods": held, "mae": mae}
     if np.all(actual != 0):
         holdout["mape"] = float(np.mean(np.abs((actual - predicted) / actual)) * 100)
 
-    fit = _fit(values, seasonal_periods)
-    point = np.asarray(fit.forecast(horizon))
-    bands = _intervals(fit, horizon, point)
+    point, bands = _bands(_run(_models(seasonal_periods)[selected], values, horizon))
     if non_negative:
         point = np.clip(point, 0, None)
         bands = {k: np.clip(v, 0, None) for k, v in bands.items()}
@@ -104,7 +117,9 @@ def forecast_series(periods: list[dict], granularity: str, horizon: int, non_neg
     ]
     return {
         "history": [{"label": p["label"], "value": float(p["value"])} for p in periods],
-        "forecast": forecast, "seasonal": seasonal_periods is not None, "holdout": holdout, "model": MODEL,
+        "forecast": forecast, "seasonal": selected.startswith("seasonal_"), "holdout": holdout,
+        "model": selected, "model_selected": selected,
+        "candidates": [{"model": name, "holdout_mae": m} for m, name, _ in scored],
     }
 
 
