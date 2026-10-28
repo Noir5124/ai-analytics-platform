@@ -66,3 +66,12 @@ export function formatValueCompact(value: number | null | undefined, unit?: stri
   if (!isCompacted(value, unit)) return formatValue(value, unit);
   return `${nf(0, 1, true).format(value as number)}${SUFFIX[unit ?? ""] ?? ""}`;
 }
+
+/** Like `formatValue`, but from 1,000 up there are no decimals ("18,433", not "18,432.57"): for large errors and
+ *  forecast figures where the cents are noise. Smaller values keep `formatValue`'s formatting. */
+export function formatWhole(value: number | null | undefined, unit?: string | null): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || Math.abs(value) < 1000 || unit === "percent") {
+    return formatValue(value, unit);
+  }
+  return `${nf(0, 0).format(value)}${SUFFIX[unit ?? ""] ?? ""}`;
+}

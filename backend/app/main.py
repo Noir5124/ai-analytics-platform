@@ -13,6 +13,7 @@ from app.core.middleware import SecurityHeadersMiddleware, UploadSizeLimitMiddle
 from app.core.ratelimit import limiter, rate_limit_handler
 from app.runs import executor
 from app.runs.router import router as runs_router
+from app.simulate.router import router as simulate_router
 
 
 @asynccontextmanager
@@ -43,6 +44,7 @@ def create_app(use_lifespan: bool = True) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(datasets_router)
     app.include_router(runs_router)
+    app.include_router(simulate_router)
 
     @app.get("/api/health")
     def health() -> dict:

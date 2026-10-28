@@ -17,6 +17,7 @@ class FeatureOut(BaseModel):
 class RunIn(BaseModel):
     dataset_id: str
     features: list[str]
+    options: dict = {}
 
 
 class StageOut(BaseModel):
@@ -38,6 +39,7 @@ class RunSummary(BaseModel):
 
 class RunOut(RunSummary):
     features: list[str]
+    options: dict
     current_stage: str | None
     stages: list[StageOut]
     error: str | None

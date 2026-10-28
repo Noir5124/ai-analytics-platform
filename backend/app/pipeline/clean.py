@@ -1,5 +1,5 @@
 """Cleaning stage: deterministic, vectorised, fully logged. Never renames columns or removes rows
-except exact duplicates; outliers are flagged, never removed."""
+except exact duplicates (surviving rows keep their raw index labels); outliers are flagged, never removed."""
 
 import pandas as pd
 
@@ -268,7 +268,7 @@ def clean_dataframe(df: pd.DataFrame, columns: dict) -> tuple[pd.DataFrame, list
             actions.append(_action("normalize_categories", name, changed, "Unified spelling and case variants"))
 
     removed = len(work)  # 4. drop_duplicates
-    work = work.drop_duplicates().reset_index(drop=True)
+    work = work.drop_duplicates()  # keeps the original index labels so later stages can map rows back to the raw frame
     removed -= len(work)
     if removed:
         actions.append(_action("drop_duplicates", None, removed, "Removed exact duplicate rows"))

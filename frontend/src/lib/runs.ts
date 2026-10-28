@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "./api";
+import type { RunOptions } from "./predictions";
 import { queryClient } from "./queryClient";
 
 export type RunStatus = "queued" | "running" | "done" | "partial" | "failed";
@@ -49,10 +50,10 @@ export const recentRunsKey = ["runs", "recent"] as const;
 
 export const getFeatures = (datasetId: string) => apiFetch<FeatureOut[]>(`/api/datasets/${datasetId}/features`);
 
-export async function createRun(datasetId: string, features: string[]): Promise<RunOut> {
+export async function createRun(datasetId: string, features: string[], options: RunOptions = {}): Promise<RunOut> {
   const run = await apiFetch<RunOut>("/api/runs", {
     method: "POST",
-    body: JSON.stringify({ dataset_id: datasetId, features }),
+    body: JSON.stringify({ dataset_id: datasetId, features, options }),
   });
   await queryClient.invalidateQueries({ queryKey: recentRunsKey });
   return run;
@@ -85,6 +86,7 @@ export function useRunResults(id: string, enabled: boolean) {
 export function runErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === "feature_unavailable") return "Some selected analyses aren't available for this dataset. Adjust your selection.";
+    if (err.code === "invalid_option") return err.message;
     if (err.code === "no_features") return "Select at least one analysis to run.";
   }
   return "Couldn't start the analysis. Please try again.";

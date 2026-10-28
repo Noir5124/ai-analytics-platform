@@ -56,3 +56,15 @@ describe("FeatureChecklist", () => {
     expect(onChange).toHaveBeenCalledWith(["data_quality"]);
   });
 });
+
+describe("FeatureChecklist options", () => {
+  const withPrediction: FeatureOut[] = [f({ id: "prediction", label: "Prediction", group: "predictive", available: true, reason: null })];
+
+  it("shows a feature's options only while it is checked", () => {
+    const renderOptions = (id: string) => (id === "prediction" ? <p>target options</p> : null);
+    const { rerender } = render(<FeatureChecklist features={withPrediction} selected={[]} onChange={() => undefined} renderOptions={renderOptions} />);
+    expect(screen.queryByText("target options")).not.toBeInTheDocument();
+    rerender(<FeatureChecklist features={withPrediction} selected={["prediction"]} onChange={() => undefined} renderOptions={renderOptions} />);
+    expect(screen.getByText("target options")).toBeInTheDocument();
+  });
+});

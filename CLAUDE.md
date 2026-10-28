@@ -7,11 +7,17 @@ predictions, a what-if simulator, and a decision-support chatbot — all grounde
 ## Status
 
 Done: Phase 1 (auth, upload, profiling, app shell), Phase 1b (multi-niche, ~100 roles, column usage),
-Phase 2 (feature checklist, run queue/executor, cleaning, data quality, results UI), Supply Chain niche, and
-Phase 3 (safe KPI formula language, 6–10 KPIs per niche, time axis with partial-period handling, chart engine,
-5 descriptive analytics stages, KPIs + Analytics tabs, KPI cards with colour-by-meaning, varied breakdown charts,
-computed insight lines). Phase 3 lives on branch `phase3-kpis-analytics` until the user approves the merge.
-**Next: Phase 4** — predictive analytics (supervised models + forecasting) and what-if simulator (spec §6.6–§6.7);
+Phase 2 (feature checklist, run queue/executor, cleaning, data quality, results UI), Supply Chain niche,
+Phase 3 (safe KPI formula language, 6-10 KPIs per niche, time axis, chart engine, descriptive analytics, KPIs +
+Analytics tabs), Phase 4 (prediction with leakage guard, forecasting, what-if simulator, Predictions + What-if tabs),
+and Phase 4b (adaptive AutoML: per-dataset validation, light tuning, CatBoost/TabICL, tie rule, conformal ranges,
+auto-forecast, counterfactual suggestions, business-first Predictions/What-if UI). Branches: `phase3-kpis-analytics`,
+`phase4-predict-whatif`, `phase4b-automl` (all pushed). Phase 4b Tasks 1-6 and 8 are done; only the final review and
+merge remain. **Deferred until after Phase 5:** Task 7 (offline evaluation suite) and the GPU build / TabICL run on
+the GTX 1650 (switch `backend/Dockerfile.gpu` to a prebuilt PyTorch CUDA base image first: the staged torch wheel
+downloads failed on earlier builds).
+**Next:** merge phase4 + phase4b to master (needs user approval), then **Phase 5** - decision-support chatbot
+(pluggable LLMProvider with Gemini as the first adapter, key in `.env`; read-only result tools; AI role suggestions);
 needs a plan (superpowers:writing-plans), then subagent-driven execution (keep usage lean: sonnet implementers/
 reviewers, haiku for small re-reviews, opus only for the final whole-branch review; pair small tasks).
 Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth, incl. §12 amendment).
@@ -73,6 +79,82 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   (improving green / worsening red), category accent palette (cat-* tokens), area trend with min/max markers;
   breakdowns: donut (additive ≤6 groups), lollipop (averages/rates), gradient ranked bars (additive >6); every chart
   card has a deterministic one-line insight. User reviews visual changes via screenshots.
+- **Predictive:** metrics are held-out only (5-fold CV mean ± std) and always shown next to a simple-guess baseline;
+  `weak_model` (best − baseline < 0.05; skewed targets: MAE < 10% better than guess) and `suspiciously_good` (best
+  ≥ 0.95, or ≥ 0.85 with two inputs holding ≥ 90% of importance) flags. Leakage guard: target, id/text/cleaning-added
+  columns and raw dates are excluded; role-based derivation rules (revenue ← price×quantity, late flag ←
+  delivery/promised time); |r| ≥ 0.98 and single-feature CV ≥ 0.98 are dropped, each listed with a reason. Never train
+  on imputed targets (rows with a missing target before cleaning are dropped). Classification needs 2–20 classes, ≥10
+  rows each; training is capped at 50k rows (seeded sample).
+- **Validation (per dataset, deterministic; same family for CV, holdout, learning curve, tuning, conformal):**
+  `time` when a time-axis column exists with ≥50% usable dates, ≥6 distinct dates and every expanding-window training
+  part holds every class (rows without a date dropped, counted and disclosed in "How we know this"; `TimeSeriesSplit(5)`, holdout = latest 20%); else
+  `group` when an id column with an entity role (customer/employee/patient/product/account/driver/vehicle/doctor)
+  repeats (no missing, distinct < 50% of rows, ≥5): `GroupKFold(5)` / `StratifiedGroupKFold`, holdout
+  `GroupShuffleSplit` 20%; else `stratified` (classification) / `kfold` (regression), shuffled, seed 42, random 20%
+  holdout. Payload `validation: {kind, reason, column?, rows_without_time?}`.
+- **Model set & fit diagnostics (see `.superpowers/model-benchmark.md`):** candidates = simple guess, linear
+  (Ridge/Logistic), bounded random forest, *regularised* HistGradientBoosting (early stopping, 15 leaves, min leaf 20,
+  L2 1.0, lr 0.06), CatBoost (500 iters, depth 6, lr 0.05, early stopping on an internal 10% split that follows the
+  validation family, categories native, one thread) and TabICL (pretrained foundation model, **GPU only**: needs CUDA +
+  tabicl, ≤20k rows and ≤500 inputs; otherwise listed in `skipped_models` with a reason such as "GPU not available";
+  an out-of-memory error drops it, never fails the run). No XGBoost/LightGBM/ExtraTrees (no measured gain). Minority
+  class < 30% (and < 0.75/#classes) → class weights (weighted boosting on ≤10k stratified rows, 1 thread). Skewed
+  non-negative regression targets (skew > 1) → log1p for RF/boosting/CatBoost/TabICL only (not linear), and MAE drives
+  best-model choice, weak flag, unstable (MAE std/mean > 0.30) and fit gap; otherwise R²/macro-F1. Every model shows
+  training vs held-out score and a fit badge (good / overfitting gap > 0.10 (MAE rel. 0.30) / severe > 0.25 (0.50) /
+  no signal / unstable). Learning curve (3-fold, validation family) on the in-use model when ≤20k rows and the run is
+  under 75 s; failures skip it, never fail the run.
+- **Tuning:** HGB and CatBoost only, searched inside each outer training fold (never sees the evaluation fold):
+  `HalvingRandomSearchCV` (8 candidates, factor 3, 3 inner folds, seed 42, small fixed spaces) on a sample of
+  min(5000, max(300, cell budget ÷ features)) rows, budgets HGB 60k / weighted HGB 8k / CatBoost 30k cells (a
+  deterministic cost model: same data, same sample; latest rows for time data). Skipped above 20k rows or once the stage
+  has run 60 s; the final fit reuses the holdout fit's settings. Per-model `tuning: {tuned, rows, reason}` is disclosed.
+- **Tie rule & deployed model:** models within max(best std, 0.01) of the best primary score (skewed: within 3% MAE)
+  are `tied`; the recommended one is the simplest (linear < random forest < gradient boosting < CatBoost < TabICL) and
+  `tied_with` lists the rest. `best_scoring_model` is the leaderboard winner; `model_in_use` (= `best_model`) is what
+  everything explains and what what-if/counterfactuals use: the winner, unless that is TabICL, then the best model that
+  loads without torch (`model_in_use_note`/`model_note` say so).
+- **Ranges (cross-conformal, 90%):** calibrated on out-of-fold predictions of the in-use model from the same
+  validation splitter (reuses the CV fold models), excluding the holdout rows (holdout rows are excluded from calibration; the CV fold models were still
+  trained on all rows); ≥50 rows else "Not enough data to estimate a reliable range".
+  Regression: symmetric ± q (finite-sample quantile), or for log1p models q is taken in log space and applied
+  multiplicatively (`expm1(log1p(pred) ± q)`, lower end clipped at 0). Classification: smallest class set with 1 − p ≤ threshold,
+  always ≥1 class. Holdout coverage and average width/set size are reported; what-if outputs carry the range / `likely_set`.
+- **Forecast:** needs ≥12 complete periods (gaps ≤10% interpolated), never fits the partial last period, else
+  "unavailable" with a reason (flat history, too many gaps, no date column). Auto-selected by StatsForecast: AutoETS,
+  AutoARIMA, AutoTheta (+ seasonal variants, season 52/12/4 by week/month/quarter, only when the history before the
+  holdout has ≥2 full cycles) scored on the last min(horizon, 20% of periods) periods; lowest holdout MAE wins (ties
+  keep simplest first), refit on the full history; 80%/95% bands, non-negative metrics clipped at 0. Payload:
+  `model_selected`, `seasonal`, `seasonal_considered` (seasonal models were candidates; the UI says "tried but a
+  non-seasonal one was more accurate" vs "needs two full cycles"), `candidates [{model, holdout_mae}]`, `holdout {periods, mae, mape?}`,
+  `holdout_note`.
+- **What-if:** bounded to the observed range (400 `out_of_range`; UI sliders clamp), flags values outside p5–p95, ≤6
+  drivers, falls back to formula mode (KPI inputs scaled by %) when no model exists; outputs labelled estimates.
+  Stored model not loadable/scorable (torch/CUDA missing, GPU out of memory) → 409 `whatif_unavailable` "This model
+  needs the GPU backend; re-run the analysis or start the GPU profile" (other failures: "This model could not be used —
+  please re-run the analysis"). **Counterfactuals** (`POST /api/runs/{id}/whatif/counterfactual`, model mode only):
+  goal `{target_class}` (classification) or `{change_pct}` (regression, non-zero, |x| ≤ 1000); fixed search over the
+  what-if drivers: every single change on a 21-point grid (categorical: all other categories) inside the observed range,
+  then pairs from the best 3 single changes per driver, so ≤2 changes; ≤300 model evaluations; ranked by fewest changes
+  then normalised distance (|Δ| ÷ (p95 − p5); categorical = 1); ≤3 suggestions, each on a different driver set. Not
+  reachable → `found: false` with the closest attempt; goal already met → `already_achieved: true`, none; zero current
+  estimate for a % goal → 400 `goal_needs_nonzero_base`. Always carries the note "Suggestions show associations in your
+  data, not proven causes."
+- **Predictions/What-if UI (Phase 4b, user-approved):** business-first answer card with a plain headline ("Yes", "Yes,
+  with caution", "Not reliably"); the classification headline uses the ranking metric (macro-F1) against the baseline's
+  same metric; for number targets the headline gives a worked example ("typically off by about X. For an estimate of E,
+  the real value is usually between L and H (held for N% of unseen rows)") from `interval.example_estimate/low/high`
+  (median held-out prediction to 2 significant figures, ranged like a real prediction), falling back to the older wording
+  without them; ranges and shortlists quote the measured holdout coverage, "aims for 9 in 10" only when it is missing;
+  a range wider than its estimate ((high - low) / estimate > `WIDE_RANGE_RATIO` = 1.0) turns a plain "Yes" into "Yes, as
+  a rough guide" (dots unchanged; classification unchanged); reliability dots can never say Good when the model does not beat the baseline. NO uppercase caution tags
+  and NO stacked warning banners (the user said they "look as if it was made with AI"): weak / suspicious / leakage are
+  each shown once as a short reason next to the reliability dots; the What-if tab merges its cautions (weak, leakage,
+  fallback, model note, out-of-range / p5–p95) into one muted note line in the outcome panel. Drivers are sentences, with a "patterns, not causes"
+  note. "How we know this" is collapsed by default and its charts mount only when it is open. Time-validated runs note
+  "Assumes future data behaves like the past". What-if order: quick what-if presets, then the goal finder (≤3
+  suggestion cards), then collapsed fine-tune sliders, then scenarios.
 
 ## Backend layout (planned)
 
@@ -141,6 +223,8 @@ cp .env.example .env   # then generate keys:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # FILE_ENCRYPTION_KEY
 python -c "import secrets; print(secrets.token_urlsafe(48))"                               # JWT_SECRET
 docker compose up -d --build                          # app :5173, API :8000
+docker compose stop backend && docker compose --profile gpu up -d --build --no-deps backend-gpu   # optional GPU backend (NVIDIA; runs INSTEAD of backend, same port)
+docker compose stop backend-gpu && docker compose up -d backend                                  # back to the CPU backend
 docker compose run --rm backend pytest                # backend tests
 docker compose run --rm frontend npx vitest run       # frontend tests
 cd e2e && npx playwright test                         # E2E (stack running; PW_CHANNEL=chrome to use installed Chrome)

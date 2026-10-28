@@ -30,6 +30,22 @@ docker compose up -d --build
 
 Sample datasets for every niche are in `samples/`.
 
+### Optional: GPU profile (TabICL deep-learning model)
+
+On a machine with an NVIDIA GPU (Docker Desktop + WSL2 or the NVIDIA container toolkit; the host driver is enough, CUDA
+ships inside the image), the model comparison can include TabICL, a pretrained tabular foundation model. It is
+used for up to 20,000 rows and 500 inputs; on CPU-only setups the app simply lists it as "GPU not available".
+Run the GPU backend **instead of** the normal one (both use port 8000):
+
+```bash
+docker compose stop backend
+docker compose --profile gpu up -d --build --no-deps backend-gpu   # first build downloads ~6 GB (PyTorch + weights)
+docker compose stop backend-gpu && docker compose up -d backend    # back to the CPU backend
+```
+
+The GPU image is not yet verified on the project's GTX 1650 (planned after Phase 5). `backend-gpu` takes over the `backend` network name, so the frontend and database need no changes. Model weights are
+downloaded once while building the image; running it never touches the network.
+
 ## Tests
 
 ```bash
@@ -61,5 +77,15 @@ all via Docker Compose. Vite proxies `/api` to the backend. See the spec and `CL
   periods; "not available" with a reason instead of guesses; formula, columns and row counts shown per KPI.
 - **Analytics & dashboards:** distributions, correlations, segments, trends, top/bottom — chart type chosen from
   the data shape; computed one-line insights; PNG/CSV export.
+- **Prediction & forecast:** pick a column to predict; the best of several models (linear, forest, gradient boosting,
+  CatBoost, and TabICL on the GPU profile) is chosen by validation that fits your data (later periods for dated data,
+  unseen entities for repeated ids, else shuffled folds) and always compared with a simple guess. Leakage guard,
+  plain-language reliability, driver sentences, and 90% ranges. Forecast a metric 1-12 periods ahead with an
+  automatically chosen model, 80%/95% bands and holdout error.
+- **What-if simulator:** quick presets, a goal finder that suggests up to 3 small input changes, fine-tune sliders within
+  the range seen in your data, and saved scenarios (up to 4). Always labelled as estimates and associations, not
+  guarantees.
 
 Manual test data: `test-data/supply_chain_orders.csv` (use niches Supply Chain / Inventory + Sales / Retail).
+
+Third-party licences: [docs/third-party-licences.md](docs/third-party-licences.md).

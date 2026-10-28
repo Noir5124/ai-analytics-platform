@@ -29,3 +29,20 @@ class PreviewOut(BaseModel):
 
 class RolesIn(BaseModel):
     overrides: dict[str, str | None]
+
+
+class TargetOut(BaseModel):
+    column: str
+    task: str  # regression | classification
+    role: str | None
+    reason: str
+
+
+class ForecastMetricOut(BaseModel):
+    value: str
+    label: str
+
+
+class ForecastMetricsOut(BaseModel):
+    metrics: list[ForecastMetricOut]
+    granularity: str | None

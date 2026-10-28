@@ -10,6 +10,7 @@ from app.pipeline import stages as pipeline_stages
 from app.pipeline.capabilities import compute_capabilities
 from app.runs import executor
 from app.runs.features import evaluate_features
+from app.runs.options import validate_options
 from app.runs.models import AnalysisRun, RunResult, utcnow
 from app.runs.schemas import FeatureOut, RunOut, RunSummary, StageOut
 
@@ -32,7 +33,9 @@ def dataset_features(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID) ->
     return [FeatureOut(**f) for f in evaluate_features(_capabilities(ds, profile))]
 
 
-def create_run(db: Session, owner_id: uuid.UUID, dataset_id: str, features: list[str]) -> RunOut:
+def create_run(
+    db: Session, owner_id: uuid.UUID, dataset_id: str, features: list[str], options: dict | None = None
+) -> RunOut:
     ds = get_owned(db, owner_id, parse_dataset_id(dataset_id))
     if not features:
         raise AppError("no_features", "Select at least one feature.", 400)
@@ -41,13 +44,15 @@ def create_run(db: Session, owner_id: uuid.UUID, dataset_id: str, features: list
     bad = sorted({f for f in features if f not in state or not (state[f]["available"] and state[f]["supported"])})
     if bad:
         raise AppError("feature_unavailable", "Some features are unavailable.", 400, {"features": bad})
+    selected = list(dict.fromkeys(features))
+    clean_options = validate_options(options or {}, selected, effective_columns(profile))
     active = db.scalar(
         select(func.count()).select_from(AnalysisRun)
         .where(AnalysisRun.owner_id == owner_id, AnalysisRun.status.in_(("queued", "running")))
     )
     if active >= MAX_ACTIVE_RUNS:
         raise AppError("too_many_active_runs", "Too many runs in progress; wait for one to finish.", 429)
-    run = AnalysisRun(owner_id=owner_id, dataset_id=ds.id, features=list(dict.fromkeys(features)))
+    run = AnalysisRun(owner_id=owner_id, dataset_id=ds.id, features=selected, options=clean_options)
     db.add(run)
     db.commit()
     try:
@@ -96,7 +101,7 @@ def to_out(db: Session, run: AnalysisRun, ds: Dataset) -> RunOut:
             status = "pending"
         stages.append(StageOut(module=module, label=label, status=status))
     return RunOut(
-        **_summary_fields(run, ds), features=list(run.features), current_stage=run.current_stage,
+        **_summary_fields(run, ds), features=list(run.features), options=run.options or {}, current_stage=run.current_stage,
         stages=stages, error=run.error, stage_errors=errors,
     )
 

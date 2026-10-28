@@ -24,9 +24,12 @@ FEATURES: list[FeatureSpec] = [
     FeatureSpec("trends", "Trends", "How metrics change over time.", "descriptive", ("has_time_axis",), available=True),
     FeatureSpec("top_bottom", "Top and bottom performers", "Best and worst categories.", "descriptive",
                 ("has_segments",), available=True),
-    FeatureSpec("prediction", "Prediction", "Predict an outcome column.", "predictive", ("min_rows_for_ml", "target")),
-    FeatureSpec("forecast", "Forecast", "Project a metric forward in time.", "predictive", ("has_datetime", "min_rows_for_ml")),
-    FeatureSpec("whatif", "What-if simulator", "Change inputs and see predicted impact.", "predictive", ("min_rows_for_ml",)),
+    FeatureSpec("prediction", "Prediction", "Predict an outcome column.", "predictive", ("min_rows_for_ml", "target"),
+                available=True),
+    FeatureSpec("forecast", "Forecast", "Project a metric forward in time.", "predictive", ("has_time_axis", "min_rows_for_ml"),
+                available=True),
+    FeatureSpec("whatif", "What-if simulator", "Change inputs and see predicted impact.", "predictive", ("min_rows_for_ml",),
+                available=True),
 ]
 
 FEATURES_BY_ID = {f.id: f for f in FEATURES}

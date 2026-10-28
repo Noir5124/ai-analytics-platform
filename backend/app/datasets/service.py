@@ -9,11 +9,14 @@ from sqlalchemy.orm import Session
 from app.audit import actions
 from app.audit.service import record_audit
 from app.core.errors import AppError
+from app.datasets.forecast_metrics import forecast_metrics as forecast_metrics_for
 from app.datasets.models import Dataset, DatasetProfile, effective_columns
 from app.datasets.reader import read_dataframe
 from app.datasets.schemas import DatasetOut, PreviewOut, ProfileOut
 from app.datasets.storage import delete_stored, load_decrypted, store_encrypted
 from app.datasets.validation import sanitize_filename, validate_upload
+from app.models.records import TrainedModel
+from app.models.targets import suggest_targets
 from app.niches.registry import validate_niches
 from app.niches.roles import ROLES
 from app.pipeline.capabilities import compute_capabilities
@@ -114,6 +117,21 @@ def preview(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID) -> PreviewO
     return PreviewOut(columns=[str(c) for c in head.columns], rows=rows)
 
 
+def targets(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID) -> list[dict]:
+    ds = get_owned(db, owner_id, dataset_id)
+    return suggest_targets(effective_columns(db.get(DatasetProfile, ds.id)))
+
+
+def forecast_metrics(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID) -> dict:
+    ds = get_owned(db, owner_id, dataset_id)
+    columns = effective_columns(db.get(DatasetProfile, ds.id))
+    try:
+        df = read_dataframe(load_decrypted(ds.stored_path), ds.original_name.rsplit(".", 1)[-1].lower())
+    except Exception:  # the period length is a nicety; the metric list does not need the file
+        df = None
+    return forecast_metrics_for(columns, list(ds.niches), df)
+
+
 def update_roles(
     db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID, overrides: dict[str, str | None]
 ) -> DatasetOut:
@@ -156,11 +174,14 @@ def _stored_paths(ds: Dataset) -> list[str]:
 
 
 def _delete_runs(db: Session, *where) -> list[str]:
-    """Delete run rows first, in the caller's transaction, and return their cleaned files. Deleting before the
+    """Delete run rows first, in the caller's transaction, and return their cleaned and trained-model files. Deleting before the
     dataset means a run finishing concurrently either committed its path (returned here) or fails to update
     its vanished row and cleans up its own file."""
-    paths = db.scalars(delete(AnalysisRun).where(*where).returning(AnalysisRun.cleaned_path))
-    return [p for p in paths if p]
+    run_ids = select(AnalysisRun.id).where(*where)
+    model_paths = db.scalars(delete(TrainedModel).where(TrainedModel.run_id.in_(run_ids)).returning(TrainedModel.model_path))
+    paths = [p for p in model_paths if p]
+    cleaned = db.scalars(delete(AnalysisRun).where(*where).returning(AnalysisRun.cleaned_path))
+    return paths + [p for p in cleaned if p]
 
 
 def delete_dataset(db: Session, owner_id: uuid.UUID, dataset_id: uuid.UUID, ip: str | None) -> None:

@@ -1,4 +1,5 @@
 import { Check, Lock } from "lucide-react";
+import type { ReactNode } from "react";
 import type { FeatureOut } from "../../lib/runs";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
@@ -16,9 +17,11 @@ interface Props {
   features: FeatureOut[];
   selected: string[];
   onChange: (selected: string[]) => void;
+  /** Extra controls shown under a feature's card while it is checked (e.g. the column to predict). */
+  renderOptions?: (featureId: string) => ReactNode;
 }
 
-export function FeatureChecklist({ features, selected, onChange }: Props) {
+export function FeatureChecklist({ features, selected, onChange, renderOptions }: Props) {
   const selectable = features.filter(isSelectable).map((f) => f.id);
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]);
 
@@ -57,38 +60,42 @@ export function FeatureChecklist({ features, selected, onChange }: Props) {
                 const checked = selected.includes(f.id) && enabled;
                 const note = f.reason ?? (!f.available ? "Coming in a later update" : null);
                 const noteId = `feature-${f.id}-note`;
+                const options = checked ? renderOptions?.(f.id) : null;
                 return (
-                  <label
+                  <div
                     key={f.id}
-                    className={`flex items-start gap-3 rounded-xl border p-4 transition-colors ${
+                    className={`rounded-xl border p-4 transition-colors ${options ? "sm:col-span-2" : ""} ${
                       !enabled
-                        ? "cursor-not-allowed border-frost bg-muted-100/50 opacity-75"
+                        ? "border-frost bg-muted-100/50 opacity-75"
                         : checked
-                          ? "cursor-pointer border-primary bg-primary-50"
-                          : "cursor-pointer border-frost bg-white hover:border-primary-300"
+                          ? "border-primary bg-primary-50"
+                          : "border-frost bg-white hover:border-primary-300"
                     }`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={!enabled}
-                      onChange={() => toggle(f.id)}
-                      aria-describedby={note ? noteId : undefined}
-                      className="mt-1 h-4 w-4 accent-primary"
-                    />
-                    <span className="flex-1 space-y-0.5">
-                      <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-primary-900">
-                        {f.label}
-                        {!f.available && <Badge tone="neutral">Coming soon</Badge>}
-                      </span>
-                      <span className="block text-xs text-muted-700">{f.description}</span>
-                      {note && (
-                        <span id={noteId} className={`block text-xs ${f.supported ? "text-muted-600" : "font-medium text-warning"}`}>
-                          {note}
+                    <label className={`flex items-start gap-3 ${enabled ? "cursor-pointer" : "cursor-not-allowed"}`}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!enabled}
+                        onChange={() => toggle(f.id)}
+                        aria-describedby={note ? noteId : undefined}
+                        className="mt-1 h-4 w-4 accent-primary"
+                      />
+                      <span className="flex-1 space-y-0.5">
+                        <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-primary-900">
+                          {f.label}
+                          {!f.available && <Badge tone="neutral">Coming soon</Badge>}
                         </span>
-                      )}
-                    </span>
-                  </label>
+                        <span className="block text-xs text-muted-700">{f.description}</span>
+                        {note && (
+                          <span id={noteId} className={`block text-xs ${f.supported ? "text-muted-600" : "font-medium text-warning"}`}>
+                            {note}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                    {options && <div className="mt-3 border-t border-primary-100 pt-3 sm:pl-7">{options}</div>}
+                  </div>
                 );
               })}
             </div>
