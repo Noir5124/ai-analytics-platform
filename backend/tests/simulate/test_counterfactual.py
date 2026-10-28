@@ -14,13 +14,13 @@ from app.models import train as train_module
 from app.simulate import counterfactual, model_whatif, service
 from app.simulate.cache import whatif_cache
 from tests.datasets.test_datasets_api import auth_headers
-from tests.models.test_foundation import _classification, _gpu, _install_fakes
+from tests.models.test_foundation import _classification, _gpu, _install_fakes, _reset_fake  # noqa: F401 (autouse fixture)
 from tests.simulate.helpers import simulate
 from tests.simulate.test_simulate_api import _config, clf, frm, reg  # noqa: F401  (fixtures)
 
 
 def _drivers(n_numeric=3, categories=("x", "y", "z")):
-    drivers = [{"name": f"n{i}", "kind": "numeric", "min": 0.0, "max": 10.0, "step": 0.1, "p5": 1.0, "p95": 9.0,
+    drivers = [{"name": f"n{i}", "kind": "numeric", "min": 0.0, "max": 10.0, "step": 0.1, "p5": 1.5, "p95": 8.5,
                 "baseline": 5.0} for i in range(n_numeric)]
     drivers.append({"name": "grp", "kind": "categorical", "categories": list(categories), "baseline": categories[0]})
     return drivers
@@ -30,11 +30,13 @@ def _entry(task, drivers=None, fit_rows=400):
     drivers = drivers or _drivers()
     rng = np.random.default_rng(0)
     X = pd.DataFrame({d["name"]: rng.uniform(0, 10, fit_rows) for d in drivers if d["kind"] == "numeric"})
-    X["grp"] = rng.choice(["x", "y", "z"], fit_rows)
-    signal = X["n0"] * 2 + X["n1"] + (X["grp"] == "z") * 6
+    cats = next(d for d in drivers if d["kind"] == "categorical")["categories"]
+    X["grp"] = rng.choice(cats, fit_rows)
+    extra = sum((0.5 * X[c] for c in X.columns if c not in ("n0", "n1", "grp")), 0 * X["n0"])
+    signal = X["n0"] * 2 + X["n1"] + extra + X["grp"].map({c: 3.0 * i for i, c in enumerate(cats)})
     prep = ColumnTransformer([("c", OneHotEncoder(handle_unknown="ignore"), ["grp"])], remainder="passthrough")
     if task == "classification":
-        y = np.where(signal > 20, "late", "ok")
+        y = np.where(signal > 22, "late", "ok")
         pipe = Pipeline([("p", prep), ("m", LogisticRegression(max_iter=1000, C=10))])
     else:
         y = signal
@@ -88,7 +90,7 @@ def test_suggestions_respect_observed_bounds_and_are_deterministic():
 
 
 def test_at_most_300_evaluations():
-    drivers = _drivers(5, categories=tuple(f"c{i}" for i in range(20)))
+    drivers = _drivers(5, categories=tuple(f"c{i}" for i in range(20)))  # 6 drivers: the largest search
     entry, _ = _entry("regression", drivers)
     seen = {"rows": 0}
     inner = entry.pipeline.predict
@@ -100,7 +102,28 @@ def test_at_most_300_evaluations():
     # a goal no single change reaches keeps every improving driver in the pair pool
     res = counterfactual.suggest(entry, drivers, {}, {"change_pct": 1000})
     assert seen["rows"] == res["evaluations"] <= counterfactual.MAX_EVALUATIONS
-    assert seen["rows"] > 100
+    assert seen["rows"] > 240  # near the cap: 1 + 5x20 + 19 singles + 15 pairs x 9
+
+
+def test_already_met_and_zero_base_goals():
+    entry, drivers = _entry("classification")
+    res = counterfactual.suggest(entry, drivers, {}, {"target_class": "ok"})
+    assert res["already_achieved"] is True and res["suggestions"] == [] and res["evaluations"] == 1
+    zero = model_whatif.ModelEntry(Pipeline([("m", Ridge())]).fit(pd.DataFrame({"n0": [0.0, 1.0]}), [0.0, 0.0]),
+                                   {"n0": 0.0}, "regression", None, {}, None)
+    with pytest.raises(Exception) as exc:
+        counterfactual.suggest(zero, [_drivers(1)[0]], {}, {"change_pct": 10})
+    assert exc.value.code == "goal_needs_nonzero_base" and exc.value.status_code == 400
+
+
+def test_top_suggestions_change_different_driver_sets_and_distance_uses_typical_spread():
+    entry, drivers = _entry("regression")
+    res = counterfactual.suggest(entry, drivers, {}, {"change_pct": 10})
+    keys = [frozenset(c["driver"] for c in s["changes"]) for s in res["suggestions"]]
+    assert len(keys) == len(set(keys)) and len(keys) > 1
+    d = drivers[0]
+    assert counterfactual._distance(d, 5.0, 7.0) == pytest.approx(2.0 / 7.0)  # p95 - p5
+    assert counterfactual._distance({**d, "p5": 3.0, "p95": 3.0}, 5.0, 7.0) == pytest.approx(2.0 / 10.0)  # max - min
 
 
 def test_goal_validation():
@@ -167,6 +190,17 @@ def test_unusable_stored_model_is_409_not_500(client, reg, monkeypatch):
         assert "GPU backend" in r.json()["message"]
 
 
+def test_other_load_failures_get_the_generic_message(client, reg, monkeypatch):
+    h, rid = reg
+    whatif_cache.clear()
+
+    def boom(path):
+        raise ValueError("corrupt")
+    monkeypatch.setattr(service, "load_pipeline", boom)
+    r = simulate(client, h, rid, {})
+    assert r.status_code == 409 and r.json()["message"] == "This model could not be used — please re-run the analysis"
+
+
 def test_scoring_failure_at_predict_time_is_409(client, reg, monkeypatch):
     h, rid = reg
     assert simulate(client, h, rid, {}).status_code == 200  # loaded and cached
@@ -179,20 +213,50 @@ def test_scoring_failure_at_predict_time_is_409(client, reg, monkeypatch):
     assert simulate(client, h, rid, {}).json()["code"] == "whatif_unavailable"
 
 
-def test_tabicl_win_deploys_the_best_cpu_model(monkeypatch):
-    """A (fake) TabICL win must leave a stored model that loads without torch, plus the note saying why."""
+def _tabicl_wins(monkeypatch):
     _gpu(monkeypatch)
     _install_fakes(monkeypatch)
     real = train_module.apply_tie_rule
 
-    def tabicl_wins(rows, primary, skewed, baseline):
+    def wins(rows, primary, skewed, baseline):
         _, tied = real(rows, primary, skewed, baseline)
         return next(r for r in rows if r["model"] == foundation.MODEL), tied
-    monkeypatch.setattr(train_module, "apply_tie_rule", tabicl_wins)
+    monkeypatch.setattr(train_module, "apply_tie_rule", wins)
+
+
+def test_tabicl_win_describes_the_model_in_use_everywhere(monkeypatch):
+    _tabicl_wins(monkeypatch)
     X, y = _classification()
     res, pipe = train_module.train_and_select(X, y, "classification")
-    assert res["best_model"] == "tabicl" and res["whatif_model"] not in ("tabicl", "baseline")
+    use = res["model_in_use"]
+    assert res["best_scoring_model"] == "tabicl" and use not in ("tabicl", "baseline") and res["best_model"] == use
+    assert res["model_in_use_note"] == (f"TabICL scored best but needs the GPU backend; results below describe "
+                                        f"{train_module.MODEL_LABELS[use]}, the best model this computer can run.")
     assert res["model_note"].startswith("What-if uses ") and res["model_note"].endswith(
         "because the deep-learning model needs the GPU backend")
-    assert b"foundation" not in pickle.dumps(pipe)  # no reference to the GPU adapter module
-    assert res["prediction_set"] is not None
+    rows = {r["model"]: r for r in res["leaderboard"]}
+    assert rows["tabicl"]["requires_gpu"] is True and all(not r["requires_gpu"] for m, r in rows.items() if m != "tabicl")
+    assert res["fit_summary"]["train"] == rows[use]["train"] and res["fit_summary"]["fit"] == rows[use]["fit"]
+    assert res["weak_model"] == (rows[use]["metrics"]["f1_macro"]["mean"] - rows["baseline"]["metrics"]["f1_macro"]["mean"] < 0.05)
+    assert b"foundation" not in pickle.dumps(pipe) and res["prediction_set"] is not None
+    # the stored pipeline is the model in use, and the importance / confusion matrix come from the same model
+    assert type(pipe.steps[-1][1]).__name__ == type(train_module._candidates("classification", X)[use].steps[-1][1]).__name__
+    assert res["importance"] and sum(sum(r) for r in res["confusion_matrix"]["counts"]) > 0
+
+
+def test_tabicl_win_through_the_prediction_stage(monkeypatch):
+    from app.models.prediction_stage import prediction_stage
+    from tests.models.helpers import prepared
+    _tabicl_wins(monkeypatch)
+    rng = np.random.default_rng(5)
+    n = 500
+    raw = pd.DataFrame({"when": pd.Timestamp("2024-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"),
+                        "a": rng.normal(size=n), "b": rng.normal(size=n)})
+    raw["y"] = np.where(raw["a"] + rng.normal(scale=0.7, size=n) > 0, "pos", "neg")
+    df, ctx = prepared(raw, ["sales_retail"], "y")
+    result = prediction_stage(df, ctx)
+    p = result.payload
+    assert p["best_scoring_model"] == "tabicl" and p["model_record"]["algorithm"] == p["model_in_use"] == p["best_model"]
+    assert p["model_in_use_note"] and p["model_record"]["metrics"]["conformal"] is not None
+    cfg = model_whatif.build_config(p)
+    assert cfg["model_note"] == p["model_note"]

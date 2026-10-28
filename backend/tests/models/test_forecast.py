@@ -31,8 +31,10 @@ def test_forecast_needs_12_periods():
 
 def test_seasonal_only_with_two_seasons():
     assert forecast_series(monthly(23, season=100), "month", 3, False)["seasonal"] is False
-    offered = forecast_series(monthly(24, season=100), "month", 3, False)  # two full cycles: seasonal models are offered
-    assert any(c["model"].startswith("seasonal_") for c in offered["candidates"])
+    # the holdout fit sees n - 3 periods, so seasonal models are offered from 27 periods (two cycles before the holdout)
+    for n, offered in ((24, False), (26, False), (27, True)):
+        res = forecast_series(monthly(n, season=100), "month", 3, False)
+        assert any(c["model"].startswith("seasonal_") for c in res["candidates"]) is offered, n
     quarters = [{"label": f"{2020 + i // 4}-Q{i % 4 + 1}", "value": 100.0 + i + 10 * (i % 4)} for i in range(12)]
     res = forecast_series(quarters, "quarter", 2, False)
     assert res["seasonal"] is True and res["forecast"][0]["label"] == "2023-Q1"
@@ -158,6 +160,7 @@ def test_candidates_reported_and_selected_has_lowest_holdout_mae():
     assert {c["model"] for c in cands} >= {"ets", "arima", "theta"} and all(c["holdout_mae"] >= 0 for c in cands)
     assert res["model_selected"] in {c["model"] for c in cands}
     assert res["holdout"]["mae"] == min(c["holdout_mae"] for c in cands)
+    assert res["holdout_note"] == f"Model chosen as the best of {len(cands)} on the last 3 periods"
     assert next(c for c in cands if c["model"] == res["model_selected"])["holdout_mae"] == res["holdout"]["mae"]
 
 

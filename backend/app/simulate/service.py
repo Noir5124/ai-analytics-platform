@@ -38,6 +38,15 @@ def resolve(db: Session, owner_id: uuid.UUID, run_id: str) -> tuple[AnalysisRun,
 
 
 GPU_MODEL = "This model needs the GPU backend; re-run the analysis or start the GPU profile"
+UNUSABLE_MODEL = "This model could not be used — please re-run the analysis"
+
+
+def _unusable(exc: Exception) -> AppError:
+    """409 for a stored model that cannot load or score: the GPU message only when the cause is torch/CUDA."""
+    text = f"{type(exc).__name__} {exc}".lower()
+    gpu = isinstance(exc, ImportError) or "cuda" in text or "out of memory" in text
+    logger.warning("stored what-if model could not be used: %s", type(exc).__name__)
+    return _unavailable(GPU_MODEL if gpu else UNUSABLE_MODEL)
 
 
 def _model_entry(db: Session, run: AnalysisRun) -> model_whatif.ModelEntry:
@@ -48,8 +57,7 @@ def _model_entry(db: Session, run: AnalysisRun) -> model_whatif.ModelEntry:
         try:
             return model_whatif.load_entry(load_pipeline(record.model_path), record)
         except Exception as exc:  # e.g. torch / tabicl missing on a CPU backend, or the GPU out of memory
-            logger.warning("stored what-if model could not be used: %s", type(exc).__name__)
-            raise _unavailable(GPU_MODEL) from None
+            raise _unusable(exc) from None
     return whatif_cache.get_or_load((run.id, "model"), load)
 
 
@@ -77,8 +85,7 @@ def run_simulation(db: Session, run: AnalysisRun, config: dict, inputs: dict) ->
         try:
             output, baseline, delta = model_whatif.simulate(entry, clean)
         except Exception as exc:  # the model loaded but cannot score (e.g. the GPU ran out of memory)
-            logger.warning("what-if scoring failed: %s", type(exc).__name__)
-            raise _unavailable(GPU_MODEL) from None
+            raise _unusable(exc) from None
     else:
         output, baseline, delta = formula_whatif.simulate(_formula_entry(db, run), clean)
     return {"output": output, "baseline_output": baseline, "delta": delta, "warnings": warnings}, clean
@@ -95,7 +102,8 @@ def counterfactual(db: Session, owner_id: uuid.UUID, run_id: str, inputs: dict, 
     parsed = cf.parse_goal(entry, goal)
     try:
         result = cf.suggest(entry, config["drivers"], clean, parsed)
+    except AppError:
+        raise
     except Exception as exc:  # the model loaded but cannot score (e.g. the GPU ran out of memory)
-        logger.warning("counterfactual scoring failed: %s", type(exc).__name__)
-        raise _unavailable(GPU_MODEL) from None
+        raise _unusable(exc) from None
     return {**result, "model_note": config.get("model_note")}

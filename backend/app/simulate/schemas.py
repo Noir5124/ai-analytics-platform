@@ -38,6 +38,7 @@ class CounterfactualOut(BaseModel):
     goal: dict
     current: dict
     found: bool
+    already_achieved: bool = False
     suggestions: list[dict]
     evaluations: int
     note: str

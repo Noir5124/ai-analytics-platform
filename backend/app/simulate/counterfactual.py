@@ -11,11 +11,10 @@ from app.simulate import model_whatif
 from app.simulate.inputs import validate_inputs
 
 MAX_EVALUATIONS = 300
-GRID = 9  # numeric values tried per driver, evenly spaced over its observed range
+GRID = 21  # numeric values tried per driver, evenly spaced over its observed range
 PAIR_POOL = 3  # best single changes per driver that are combined into pairs
 MAX_SUGGESTIONS = 3
-NOTE = ("These suggestions come from the trained model and show associations in your data, not guaranteed outcomes. "
-        "Values stay inside the range seen in your data.")
+NOTE = "Suggestions show associations in your data, not proven causes."
 
 
 def _bad(code: str, message: str, details: dict | None = None) -> AppError:
@@ -70,7 +69,7 @@ def _grid(driver: dict, current) -> list:
 def _distance(driver: dict, old, new) -> float:
     if driver["kind"] == "categorical":
         return 1.0
-    span = driver["max"] - driver["min"]
+    span = driver["p95"] - driver["p5"] or driver["max"] - driver["min"]  # typical spread; full range if p5 == p95
     return abs(new - old) / span if span > 0 else 0.0
 
 
@@ -80,6 +79,11 @@ def suggest(entry: model_whatif.ModelEntry, drivers: list[dict], inputs: dict, g
     ev = _Evaluator(entry)
     current_values = {d["name"]: inputs.get(d["name"], d["baseline"]) for d in drivers}
     current = ev.score([dict(current_values)])[0]
+    if entry.task == "classification" and current["predicted_class"] == goal["target_class"]:
+        return {"goal": goal, "current": current, "found": False, "already_achieved": True, "suggestions": [],
+                "evaluations": ev.count, "note": NOTE}
+    if entry.task == "regression" and current["value"] == 0:
+        raise _bad("goal_needs_nonzero_base", "A percentage change needs a non-zero current estimate")
 
     if entry.task == "classification":
         target = goal["target_class"]
@@ -117,7 +121,14 @@ def suggest(entry: model_whatif.ModelEntry, drivers: list[dict], inputs: dict, g
 
     hits = [(len(ch), distance(ch), n, ch, out) for n, (ch, out) in enumerate(candidates) if achieved(out)]
     hits.sort(key=lambda t: t[:3])
-    chosen = hits[:MAX_SUGGESTIONS]
+    chosen, used = [], set()
+    for hit in hits:  # best first, but each suggestion must change a different set of drivers
+        key = frozenset(i for i, _ in hit[3])
+        if key not in used:
+            used.add(key)
+            chosen.append(hit)
+        if len(chosen) == MAX_SUGGESTIONS:
+            break
     found = bool(chosen)
     if not found and candidates:
         n, (ch, out) = max(enumerate(candidates), key=lambda t: (score(t[1][1]), -t[0]))
@@ -126,5 +137,5 @@ def suggest(entry: model_whatif.ModelEntry, drivers: list[dict], inputs: dict, g
     for *_, ch, out in chosen:
         _, warnings = validate_inputs(drivers, {drivers[i]["name"]: v for i, v in ch})
         suggestions.append({"changes": change_list(ch), "output": out, "achieved": found, "warnings": warnings})
-    return {"goal": goal, "current": current, "found": found, "suggestions": suggestions,
+    return {"goal": goal, "current": current, "found": found, "already_achieved": False, "suggestions": suggestions,
             "evaluations": ev.count, "note": NOTE}

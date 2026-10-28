@@ -441,6 +441,14 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
             skipped.append({"model": best_name, "reason": str(exc)})
             leaderboard = [row for row in leaderboard if row["model"] != best_name]
             del candidates[best_name], fold_models[best_name]
+    # Everything below explains the model this computer can run (`model_in_use`): the leaderboard winner, unless that is
+    # the GPU-only foundation model, then the best model that loads without torch.
+    best_scoring = best_name
+    best_row = _deploy_row(leaderboard, best_name)
+    if best_row["model"] != best_name:
+        best_name = best_row["model"]
+        held = clone(candidates[best_name]).fit(X_tr, y_tr)
+        predicted = held.predict(X_ho)
     baseline_row = next(row for row in leaderboard if row["model"] == BASELINE)
     best_score = best_row["metrics"][primary]["mean"]
     if skewed:
@@ -449,22 +457,25 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
     else:
         weak = best_score - baseline_row["metrics"][primary]["mean"] < WEAK_MARGIN
 
-    deploy_name = _deploy_row(leaderboard, best_name)["model"]
-    deploy_held = held if deploy_name == best_name else clone(candidates[deploy_name]).fit(X_tr, y_tr)
-    deploy_folds = fold_models[deploy_name]
+    best_folds = fold_models[best_name]
     del fold_models
-    final = clone(candidates[deploy_name])
+    final = clone(candidates[best_name])
     if isinstance(final, _Tuned):  # no second search: the final model reuses what the holdout fit chose
-        final.set_params(fixed=deploy_held.best_params_ or {})
+        final.set_params(fixed=held.best_params_ or {})
     final.fit(X, y)
     # a tuned model is stored as the plain pipeline it chose; the learning curve reuses the settings it found
     final_pipe = final.estimator_ if isinstance(final, _Tuned) else final
 
+    label = MODEL_LABELS.get(best_name, best_name)
+    for row in leaderboard:
+        row["requires_gpu"] = row["model"] == foundation.MODEL
     result: dict = {
         "task": task, "primary_metric": primary, "leaderboard": leaderboard, "best_model": best_name,
-        "whatif_model": deploy_name,
-        "model_note": None if deploy_name == best_name else
-        f"What-if uses {MODEL_LABELS.get(deploy_name, deploy_name)} because the deep-learning model needs the GPU backend",
+        "model_in_use": best_name, "best_scoring_model": best_scoring,
+        "model_in_use_note": None if best_name == best_scoring else
+        f"TabICL scored best but needs the GPU backend; results below describe {label}, the best model this computer can run.",
+        "model_note": None if best_name == best_scoring else
+        f"What-if uses {label} because the deep-learning model needs the GPU backend",
         "tied_with": tied_with, "baseline_model": BASELINE, "weak_model": bool(weak),
         "validation": validation.payload(rows_without_time),
         "engine": foundation.engine_info(), "skipped_models": skipped,
@@ -485,7 +496,7 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
     top2 = sum(i["share"] for i in result["importance"][:2])
     result["suspiciously_good"] = bool(
         best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))
-    _add_conformal(result, task, deploy_folds, splits, X, y, deploy_held, X_ho, y_ho, log_target)
+    _add_conformal(result, task, best_folds, splits, X, y, held, X_ho, y_ho, log_target)
     if task == "regression":
         result["skewed_target"] = skewed
         result["target_transform"] = "log1p" if log_target else None

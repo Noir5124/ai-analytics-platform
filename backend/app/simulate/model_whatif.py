@@ -57,7 +57,7 @@ def build_config(prediction: dict) -> dict:
     drivers_from_importance = bool(ranked)
     drivers = [_driver(inputs[n]) for n in names]
     best = next(r for r in prediction["leaderboard"]
-                if r["model"] == prediction.get("whatif_model", prediction["best_model"]))
+                if r["model"] == prediction["best_model"])
     band, error_metric = error_band({"task": prediction["task"], "best": best["metrics"]})
     return {"mode": "model", "target": prediction["target"], "task": prediction["task"], "drivers": drivers,
             "baseline_inputs": {d["name"]: d["baseline"] for d in drivers}, "baseline_output": None,

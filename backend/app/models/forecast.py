@@ -71,7 +71,7 @@ def _bands(out: dict[str, np.ndarray]) -> tuple[np.ndarray, dict[str, np.ndarray
 def forecast_series(periods: list[dict], granularity: str, horizon: int, non_negative: bool) -> dict:
     """Forecast `horizon` periods past `periods` ([{label, value}], complete and contiguous, oldest first).
 
-    Fits ETS, ARIMA and Theta (plus seasonal variants with two full cycles of history), scores each on the same
+    Fits ETS, ARIMA and Theta (plus seasonal variants when the history before the holdout has two full cycles), scores each on the same
     held-out final periods and forecasts with the one that has the lowest holdout error.
 
     Returns {history, forecast: [{label, value, lo80, hi80, lo95, hi95}], seasonal, holdout: {periods, mae, mape?},
@@ -84,9 +84,9 @@ def forecast_series(periods: list[dict], granularity: str, horizon: int, non_neg
     if np.ptp(values) <= 1e-12 * max(1.0, float(np.abs(values).max())):
         raise ForecastError(FLAT)
     season = SEASON[granularity]
-    seasonal_periods = season if n >= 2 * season else None
-
     held = max(1, min(horizon, int(HOLDOUT_SHARE * n)))
+    # seasonal models need two full cycles in what they are fitted on, and the holdout fit has `held` periods less
+    seasonal_periods = season if n - held >= 2 * season else None
     actual = values[-held:]
     scored = []
     for name, model in _models(seasonal_periods).items():
@@ -119,6 +119,7 @@ def forecast_series(periods: list[dict], granularity: str, horizon: int, non_neg
         "history": [{"label": p["label"], "value": float(p["value"])} for p in periods],
         "forecast": forecast, "seasonal": selected.startswith("seasonal_"), "holdout": holdout,
         "model": selected, "model_selected": selected,
+        "holdout_note": f"Model chosen as the best of {len(scored)} on the last {held} periods",
         "candidates": [{"model": name, "holdout_mae": m} for m, name, _ in scored],
     }
 
