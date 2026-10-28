@@ -74,6 +74,13 @@ export interface LeaderboardRow {
   /** Typical error on the rows the model learned from / on unseen rows (set for number targets). */
   train_mae?: number;
   cv_mae?: number;
+  /** Scored within noise of the best real model (the simplest of the tied models is the one recommended). */
+  tied?: boolean;
+  /** The deep-learning (TabICL) row: it can only run on the GPU backend. */
+  requires_gpu?: boolean;
+  tuned?: boolean;
+  tuning_note?: string | null;
+  tuning_rows?: number | null;
 }
 
 export interface LearningCurve {
@@ -94,6 +101,40 @@ export interface ExcludedFeature {
 export interface ImportanceItem {
   feature: string;
   share: number;
+  /** Only when the payload says which way the input pushes the target (partial dependence); never inferred here. */
+  direction?: "up" | "down";
+}
+
+export type ValidationKind = "time" | "group" | "stratified" | "kfold";
+
+export interface ValidationInfo {
+  kind: ValidationKind;
+  column?: string;
+  /** Plain-language reason the backend chose this way of testing models. */
+  reason: string;
+  rows_without_time?: number;
+}
+
+/** The 90% range for number targets. `q` is the half-width ("symmetric") or the log-scale half-width ("log"). */
+export interface IntervalInfo {
+  level: number;
+  kind: "symmetric" | "log";
+  q: number;
+  holdout_coverage?: number;
+  holdout_avg_width?: number;
+}
+
+/** The shortlist of likely outcomes for class targets. */
+export interface PredictionSetInfo {
+  level: number;
+  threshold: number;
+  holdout_coverage?: number;
+  avg_set_size?: number;
+}
+
+export interface SkippedModel {
+  model: string;
+  reason: string;
 }
 
 export interface PredictionPayload {
@@ -124,6 +165,17 @@ export interface PredictionPayload {
   /** Fraction (0..1): how much lower the best model's typical error is than the simple guess's. */
   mae_improvement_vs_baseline?: number | null;
   confusion_matrix?: { labels: (string | number)[]; counts: number[][] };
+  validation?: ValidationInfo;
+  tied_with?: string[];
+  /** The model whose results are described (the best one this computer can run) and the top scorer overall. */
+  model_in_use?: string;
+  best_scoring_model?: string;
+  model_in_use_note?: string | null;
+  skipped_models?: SkippedModel[];
+  engine?: { gpu: boolean; device: string | null };
+  interval?: IntervalInfo | null;
+  prediction_set?: PredictionSetInfo | null;
+  range_unavailable_reason?: string | null;
 }
 
 export interface ForecastPoint {
@@ -147,6 +199,12 @@ export interface ForecastPayload {
   holdout: { periods: number; mae: number; mape?: number };
   interpolated_periods?: string[];
   partial_period_excluded?: boolean;
+  /** The method that scored best on the last periods, the methods tried and a plain note on how it was chosen. */
+  model_selected?: string;
+  candidates?: { model: string; holdout_mae: number }[];
+  holdout_note?: string;
+  /** Older runs name the chosen method here. */
+  model?: string;
   chart: ChartSpec;
 }
 
@@ -180,6 +238,14 @@ export const MODEL_LABEL: Record<string, string> = {
   linear: "Linear model",
   random_forest: "Random forest",
   gradient_boosting: "Gradient boosting",
+  catboost: "CatBoost",
+  tabicl: "TabICL (deep learning)",
+  ets: "Exponential smoothing",
+  arima: "ARIMA",
+  theta: "Theta",
+  seasonal_ets: "Seasonal exponential smoothing",
+  seasonal_arima: "Seasonal ARIMA",
+  seasonal_theta: "Seasonal Theta",
 };
 export const modelLabel = (id: string): string => MODEL_LABEL[id] ?? id.replace(/_/g, " ");
 
@@ -408,6 +474,23 @@ export function holdoutText(f: ForecastPayload): string {
   const { periods, mae, mape } = f.holdout;
   const pct = mape !== undefined ? ` (${pctText(mape)})` : "";
   return `Typical error on recent periods: ${formatWhole(mae, f.unit)}${pct}, measured by forecasting the last ${horizonLabel(periods, f.granularity)} and comparing with what happened.`;
+}
+
+/** Which method produced the forecast, how it was chosen, and what the other methods scored on the same recent periods. */
+export function forecastMethodNotes(f: ForecastPayload): string[] {
+  const out: string[] = [];
+  const chosen = f.model_selected ?? f.model;
+  if (chosen) out.push(`Method: ${modelLabel(chosen)}${f.holdout_note ? `. ${f.holdout_note}.` : "."}`);
+  const tried = f.candidates ?? [];
+  if (tried.length > 1) {
+    out.push(
+      `Typical error on those periods, by method: ${[...tried]
+        .sort((a, b) => a.holdout_mae - b.holdout_mae)
+        .map((c) => `${modelLabel(c.model)} ${formatWhole(c.holdout_mae, f.unit)}`)
+        .join(", ")}.`,
+    );
+  }
+  return out;
 }
 
 export const seasonalNote = (f: ForecastPayload): string =>

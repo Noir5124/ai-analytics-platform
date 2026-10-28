@@ -337,3 +337,126 @@ describe("PredictionsTab skewed targets rank by typical error", () => {
     expect(screen.getAllByTestId("model-headline")[1]).toHaveTextContent("Best of the trained models: Gradient boosting");
   });
 });
+
+describe("PredictionsTab business-first answer", () => {
+  const answered = (over: Partial<PredictionPayload> = {}) =>
+    prediction({
+      target: "shipping_cost",
+      leaderboard: [
+        { model: "baseline", metrics: { r2: { mean: 0, std: 0 }, mae: { mean: 90, std: 2 } } },
+        { model: "linear", metrics: { r2: { mean: 0.7, std: 0.02 }, mae: { mean: 40, std: 1 } }, tied: true, tuned: false },
+        { model: "gradient_boosting", metrics: { r2: { mean: 0.72, std: 0.02 }, mae: { mean: 33, std: 1 } }, tied: true, tuned: true, tuning_rows: 2400 },
+      ],
+      best_model: "linear",
+      tied_with: ["gradient_boosting"],
+      interval: { level: 0.9, kind: "symmetric", q: 61, holdout_coverage: 0.89 },
+      fit_summary: { fit: "good", train: 0.7, gap: 0.02, gap_reliable: true, unstable: false },
+      validation: { kind: "kfold", reason: "Rows are shuffled and split into 5 rounds" },
+      importance: [{ feature: "distance", share: 0.62 }, { feature: "weight", share: 0.3 }],
+      ...over,
+    });
+
+  it("leads with the answer, the reliability dots and the validation sentence", () => {
+    renderTab(answered());
+    const card = screen.getByTestId("answer-card");
+    expect(card).toHaveAttribute("data-verdict", "yes");
+    expect(within(card).getByRole("heading", { name: "Can we predict shipping_cost?" })).toBeInTheDocument();
+    expect(screen.getByTestId("answer-sentence")).toHaveTextContent("Yes — typically within ±40, and 9 in 10 predictions fall within ±61 (90% range).");
+    expect(within(card).getByRole("img", { name: "Reliability: Good (4 of 5)" })).toBeInTheDocument();
+    expect(within(card).getByText("Several models scored the same")).toBeInTheDocument();
+    expect(screen.getByTestId("validation-sentence")).toHaveTextContent("Rows are shuffled and split into 5 rounds");
+    expect(screen.queryByTestId("time-assumption")).not.toBeInTheDocument();
+  });
+
+  it("shows driver sentences below the answer", () => {
+    renderTab(answered());
+    const list = screen.getByRole("list", { name: "Main drivers" });
+    expect(within(list).getByText(/distance is the biggest factor \(62%\)/)).toBeInTheDocument();
+    expect(within(list).getByText(/weight is the next biggest \(30%\)/)).toBeInTheDocument();
+  });
+
+  it("keeps the evidence in a collapsed section, with tied, tuned and GPU-only markers", () => {
+    renderTab(
+      answered({
+        skipped_models: [{ model: "tabicl", reason: "GPU not available" }],
+        engine: { gpu: false, device: null },
+        model_in_use_note: "TabICL scored best but needs the GPU backend; results below describe the linear model, the best model this computer can run.",
+      }),
+    );
+    const how = screen.getByTestId("how-we-know");
+    expect(how).not.toHaveAttribute("open");
+    expect(within(how).getByText("How we know this")).toBeInTheDocument();
+    expect(within(screen.getByTestId("model-row-linear")).getByText("Tied")).toBeInTheDocument();
+    expect(within(screen.getByTestId("model-row-gradient_boosting")).getByText("Tuned")).toBeInTheDocument();
+    expect(within(screen.getByTestId("model-row-linear")).queryByText("Tuned")).not.toBeInTheDocument();
+    expect(screen.getByTestId("skipped-tabicl")).toHaveTextContent("Deep-learning model skipped — no GPU available");
+    expect(screen.getByTestId("engine-note")).toHaveTextContent("CPU");
+    expect(screen.getByTestId("tie-note")).toHaveTextContent("Gradient boosting scored the same as Linear model");
+    expect(screen.getByTestId("range-check")).toHaveTextContent("89% of rows the model never saw");
+    expect(screen.getByTestId("model-in-use-note")).toHaveTextContent("TabICL scored best but needs the GPU backend");
+  });
+
+  it("marks a GPU-only row and the top scorer when the model in use differs", () => {
+    const base = answered();
+    renderTab({
+      ...base,
+      best_scoring_model: "tabicl",
+      leaderboard: [...base.leaderboard, { model: "tabicl", metrics: { r2: { mean: 0.9, std: 0.01 }, mae: { mean: 20, std: 1 } }, requires_gpu: true }],
+    });
+    const row = screen.getByTestId("model-row-tabicl");
+    expect(within(row).getByText("Needs GPU")).toBeInTheDocument();
+    expect(within(row).getByText("Top score")).toBeInTheDocument();
+  });
+
+  it("says the answer assumes the future looks like the past on time-validated runs", () => {
+    renderTab(answered({ validation: { kind: "time", column: "order_date", reason: "Rows are ordered by order_date, so models are tested on later periods than they learn from" } }));
+    expect(screen.getByTestId("time-assumption")).toHaveTextContent("Assumes future data behaves like the past");
+  });
+
+  it("answers no for a weak model, with a danger banner", () => {
+    renderTab(answered({ weak_model: true }));
+    expect(screen.getByTestId("answer-card")).toHaveAttribute("data-verdict", "no");
+    expect(screen.getByTestId("answer-sentence")).toHaveTextContent(/^Not reliably — it barely beats a simple guess/);
+    expect(screen.getByRole("alert")).toHaveTextContent("This model barely beats a simple guess");
+  });
+
+  it("answers with caution when the scores are unstable", () => {
+    renderTab(answered({ fit_summary: { fit: "good", train: 0.7, gap: 0.02, gap_reliable: true, unstable: true } }));
+    expect(screen.getByTestId("answer-card")).toHaveAttribute("data-verdict", "caution");
+    expect(screen.getByRole("img", { name: /Reliability: Fair \(3 of 5\)/ })).toBeInTheDocument();
+  });
+
+  it("states accuracy for a class target", () => {
+    renderTab(
+      prediction({
+        task: "classification", target: "late_delivery", primary_metric: "f1_macro",
+        leaderboard: [
+          { model: "baseline", metrics: { accuracy: { mean: 0.6, std: 0.01 }, f1_macro: { mean: 0.37, std: 0.01 } } },
+          { model: "random_forest", metrics: { accuracy: { mean: 0.85, std: 0.02 }, f1_macro: { mean: 0.78, std: 0.02 } } },
+        ],
+        best_model: "random_forest",
+        prediction_set: { level: 0.9, threshold: 0.7, holdout_coverage: 0.91, avg_set_size: 1.3 },
+      }),
+    );
+    expect(screen.getByTestId("answer-sentence")).toHaveTextContent("Yes — right on 85% of unseen rows against 60% for always guessing the most common outcome");
+    expect(screen.getByTestId("range-check")).toHaveTextContent("The shortlist held the true value on 91%");
+  });
+
+  it("names the forecast method and what the others scored", () => {
+    const chart = { id: "forecast_main", type: "line", title: "Revenue: forecast", x: "x", series: [], data: [{ x: "2025-01", history: 10 }], annotations: [] };
+    renderTab(
+      null,
+      {
+        forecast: {
+          status: "ok", metric: "revenue", metric_label: "Revenue", unit: "currency", granularity: "month", horizon: 1, seasonal: false,
+          history: [{ label: "2025-02", value: 12 }], forecast: [{ label: "2025-03", value: 13, lo80: 11, hi80: 15, lo95: 10, hi95: 16 }],
+          holdout: { periods: 3, mae: 1.5 }, chart, model_selected: "theta", holdout_note: "Model chosen as the best of 3 on the last 3 periods",
+          candidates: [{ model: "ets", holdout_mae: 2.5 }, { model: "theta", holdout_mae: 1.5 }, { model: "arima", holdout_mae: 3 }],
+        },
+      },
+      ["forecast"],
+    );
+    expect(screen.getByText("Method: Theta. Model chosen as the best of 3 on the last 3 periods.")).toBeInTheDocument();
+    expect(screen.getByText("Typical error on those periods, by method: Theta 1.50, Exponential smoothing 2.50, ARIMA 3.00.")).toBeInTheDocument();
+  });
+});

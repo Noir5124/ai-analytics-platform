@@ -110,3 +110,33 @@ describe("OutcomePanel", () => {
     expect(screen.getByText("Move a slider to see how your KPIs would change.")).toBeInTheDocument();
   });
 });
+
+describe("OutcomePanel ranges", () => {
+  const ranged: SimulateResult = { ...regression, output: { value: 5200, range: { low: 4100, high: 6300, level: 0.9 } } };
+
+  it("shows the 90% range for a number target, with the time assumption only when asked", () => {
+    const { unmount } = panel(model, ranged);
+    expect(screen.getByTestId("outcome-range")).toHaveTextContent("9 in 10 times between 4,100 and 6,300");
+    expect(screen.queryByTestId("time-assumption")).not.toBeInTheDocument();
+    unmount();
+    panel(model, ranged, { timeValidated: true });
+    expect(screen.getByTestId("time-assumption")).toHaveTextContent("Assumes future data behaves like the past");
+  });
+
+  it("shows no range line, and no assumption, when the model has no range", () => {
+    panel(model, regression, { timeValidated: true });
+    expect(screen.queryByTestId("outcome-range")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("time-assumption")).not.toBeInTheDocument();
+  });
+
+  it("shows the likely set for a class target", () => {
+    const cls: WhatIfConfig = { ...model, task: "classification", target: "late" };
+    const result: SimulateResult = {
+      output: { predicted_class: "yes", probabilities: { yes: 0.55, no: 0.45 }, likely_set: ["yes", "no"] },
+      baseline_output: { predicted_class: "no", probabilities: { yes: 0.4, no: 0.6 } }, delta: { yes: 0.15, no: -0.15 }, warnings: [],
+    };
+    panel(cls, result, { timeValidated: true });
+    expect(screen.getByTestId("likely-set")).toHaveTextContent("Likely outcomes (9 in 10 times): yes, no");
+    expect(screen.getByTestId("time-assumption")).toBeInTheDocument();
+  });
+});

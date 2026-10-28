@@ -132,7 +132,12 @@ test("predict revenue -> forecast -> what-if -> save a scenario", async ({ page 
   await expect(page.getByRole("tab", { name: "Predictions" })).toBeVisible({ timeout: 120_000 });
   await page.getByRole("tab", { name: "Predictions" }).click();
   const panel = page.getByRole("tabpanel");
-  await expect(panel.getByTestId("model-headline")).toContainText("Best model:", { timeout: 60_000 });
+  await expect(panel.getByTestId("answer-card")).toContainText("Can we predict revenue?", { timeout: 60_000 });
+  await expect(panel.getByTestId("answer-sentence")).toBeVisible();
+  // the evidence is collapsed until asked for
+  await expect(panel.getByTestId("model-headline")).toBeHidden();
+  await panel.getByText("How we know this").click();
+  await expect(panel.getByTestId("model-headline")).toContainText("Best model:");
   await expect(panel.getByRole("table")).toContainText("Simple guess");
   await expect(panel.getByTestId("forecast-chart")).toBeVisible();
 
@@ -141,6 +146,14 @@ test("predict revenue -> forecast -> what-if -> save a scenario", async ({ page 
   const outcome = page.getByTestId("outcome-value");
   await expect(outcome).toBeVisible({ timeout: 30_000 });
   const before = await outcome.textContent();
+
+  // a guided question is one click, and the goal search answers with options or a plain "already there"
+  await expect(page.getByRole("group", { name: /^What if / }).first().getByRole("button").first()).toBeVisible();
+  await page.getByRole("button", { name: "Find ways" }).click();
+  await expect(page.getByTestId("suggestions")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("suggestion-note")).toContainText("not proven causes");
+
+  await page.getByText("Fine-tune inputs").click();
   const slider = page.getByRole("slider").first();
   await slider.press("End"); // End is valid even when max is not on the slider step grid
   await expect(outcome).not.toHaveText(before as string, { timeout: 15_000 });

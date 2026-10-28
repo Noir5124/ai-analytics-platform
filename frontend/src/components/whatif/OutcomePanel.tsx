@@ -4,6 +4,7 @@ import { formatValue } from "../../lib/format";
 import { deltaTone } from "../../lib/kpis";
 import type { DeltaTone, KpiDirection } from "../../lib/kpis";
 import { leakageBannerText, WEAK_MODEL_TEXT } from "../../lib/predictions";
+import { TIME_ASSUMPTION } from "../../lib/answer";
 import { errorBandText, percentChange, probabilityText, signedChange, warningText, whatIfDisclaimer } from "../../lib/whatif";
 import type { FormulaKpiOut, SimulateResult, WhatIfConfig } from "../../lib/whatif";
 
@@ -22,16 +23,31 @@ function Delta({ delta, tone, unit, from, to }: { delta: number; tone: DeltaTone
   );
 }
 
-function Regression({ config, result }: { config: WhatIfConfig; result: SimulateResult }) {
+function Assumption({ show }: { show: boolean }) {
+  return show ? (
+    <p data-testid="time-assumption" className="text-xs font-medium text-primary-800">
+      {TIME_ASSUMPTION}
+    </p>
+  ) : null;
+}
+
+function Regression({ config, result, timeValidated }: { config: WhatIfConfig; result: SimulateResult; timeValidated: boolean }) {
   const value = result.output.value ?? NaN;
   const base = result.baseline_output.value ?? NaN;
   const band = result.output.error_band ?? config.error_band;
+  const range = result.output.range;
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted-700">Estimated {config.target}</p>
       <p data-testid="outcome-value" className="text-4xl font-semibold tabular-nums text-primary-900">
         {formatValue(value, "none")}
       </p>
+      {range && (
+        <p data-testid="outcome-range" className="text-sm font-medium text-primary-800">
+          9 in 10 times between {formatValue(range.low, "none")} and {formatValue(range.high, "none")}
+        </p>
+      )}
+      {range && <Assumption show={timeValidated} />}
       {typeof band === "number" && <p className="text-sm text-muted-700">{errorBandText(band, config.error_metric)}</p>}
       <Delta delta={typeof result.delta === "number" ? result.delta : value - base} tone="neutral" from={base} to={value} />
       <p className="text-xs text-muted-700">Baseline: {formatValue(base, "none")}</p>
@@ -39,7 +55,7 @@ function Regression({ config, result }: { config: WhatIfConfig; result: Simulate
   );
 }
 
-function Classification({ config, result }: { config: WhatIfConfig; result: SimulateResult }) {
+function Classification({ config, result, timeValidated }: { config: WhatIfConfig; result: SimulateResult; timeValidated: boolean }) {
   const probs = Object.entries(result.output.probabilities ?? {}).sort((a, b) => b[1] - a[1]);
   const deltas = typeof result.delta === "object" ? result.delta : {};
   return (
@@ -48,6 +64,14 @@ function Classification({ config, result }: { config: WhatIfConfig; result: Simu
       <p data-testid="outcome-value" className="text-4xl font-semibold text-primary-900">
         {result.output.predicted_class}
       </p>
+      {result.output.likely_set && result.output.likely_set.length > 0 && (
+        <>
+          <p data-testid="likely-set" className="text-sm font-medium text-primary-800">
+            Likely outcomes (9 in 10 times): {result.output.likely_set.join(", ")}
+          </p>
+          <Assumption show={timeValidated} />
+        </>
+      )}
       <ul aria-label="Chance of each outcome" className="space-y-2">
         {probs.map(([cls, p]) => {
           const d = deltas[cls] ?? 0;
@@ -112,9 +136,11 @@ interface Props {
   /** The backend's message when it rejected the inputs (400), shown instead of a result. */
   error: string | null;
   directions: Record<string, KpiDirection>;
+  /** The model was tested on later periods than it learned from, so its ranges assume the future looks like the past. */
+  timeValidated?: boolean;
 }
 
-export function OutcomePanel({ config, result, loading, error, directions }: Props) {
+export function OutcomePanel({ config, result, loading, error, directions, timeValidated = false }: Props) {
   const leak = leakageBannerText({ suspiciously_good: !!config.suspiciously_good, leakage_warning: config.leakage_warning ?? null });
   return (
     <div className="space-y-4">
@@ -126,6 +152,7 @@ export function OutcomePanel({ config, result, loading, error, directions }: Pro
         </Banner>
       )}
       {config.warning && <Banner tone="info">{config.warning}</Banner>}
+      {config.mode === "model" && config.model_note && <Banner tone="info">{config.model_note}</Banner>}
       {error && (
         <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
           {error}
@@ -137,9 +164,9 @@ export function OutcomePanel({ config, result, loading, error, directions }: Pro
         ) : config.mode === "formula" ? (
           <FormulaKpis result={result} directions={directions} />
         ) : config.task === "classification" ? (
-          <Classification config={config} result={result} />
+          <Classification config={config} result={result} timeValidated={timeValidated} />
         ) : (
-          <Regression config={config} result={result} />
+          <Regression config={config} result={result} timeValidated={timeValidated} />
         )}
       </div>
       {result && result.warnings.length > 0 && (

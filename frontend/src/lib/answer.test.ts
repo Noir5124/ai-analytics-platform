@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import {
+  answerSentence, answerTitle, driverSentences, engineNote, rangeCheckText, rangeWarning, reliability, skippedText, tieText, timeAssumption, validationSentence,
+  verdict,
+} from "./answer";
+import { prediction } from "./predictionFixtures";
+import type { PredictionPayload } from "./predictions";
+
+const fit = (label: NonNullable<PredictionPayload["fit_summary"]>["fit"], unstable = false): PredictionPayload["fit_summary"] => ({
+  fit: label, train: 0.7, gap: 0.05, gap_reliable: true, unstable,
+});
+
+/** A number target whose best model is typically 33 off, with a 90% range of 61. */
+const good = (over: Partial<PredictionPayload> = {}) =>
+  prediction({
+    target: "shipping_cost",
+    leaderboard: [
+      { model: "baseline", metrics: { r2: { mean: 0, std: 0 }, mae: { mean: 90, std: 2 } } },
+      { model: "gradient_boosting", metrics: { r2: { mean: 0.8, std: 0.02 }, mae: { mean: 33, std: 1 } }, tied: false },
+    ],
+    interval: { level: 0.9, kind: "symmetric", q: 61, holdout_coverage: 0.89, holdout_avg_width: 122 },
+    fit_summary: fit("good"),
+    ...over,
+  });
+
+describe("answer verdict and sentence", () => {
+  it("says yes with the typical error and the 90% range for a good number model", () => {
+    const p = good();
+    expect(answerTitle(p)).toBe("Can we predict shipping_cost?");
+    expect(verdict(p)).toBe("yes");
+    expect(answerSentence(p)).toBe("Yes — typically within ±33, and 9 in 10 predictions fall within ±61 (90% range).");
+  });
+
+  it("words a multiplicative range as percentages of the estimate", () => {
+    const p = good({ interval: { level: 0.9, kind: "log", q: 0.4, holdout_coverage: 0.9 } });
+    expect(answerSentence(p)).toContain("within about −33% / +49% of the estimate");
+  });
+
+  it("leaves the range out when it could not be estimated, and says the typical error only", () => {
+    const p = good({ interval: null, range_unavailable_reason: "Not enough data to estimate a reliable range" });
+    expect(answerSentence(p)).toBe("Yes — typically within ±33.");
+    expect(rangeCheckText(p)).toBe("Not enough data to estimate a reliable range");
+  });
+
+  it("says not reliably for a weak model and compares with the simple guess", () => {
+    const p = good({ weak_model: true });
+    expect(verdict(p)).toBe("no");
+    expect(answerSentence(p)).toBe("Not reliably — it barely beats a simple guess (typical error 33, against 90 for always guessing the average), so don't rely on its numbers.");
+  });
+
+  it("asks for caution when results look too good, overfit or unstable", () => {
+    expect(verdict(good({ suspiciously_good: true }))).toBe("caution");
+    expect(verdict(good({ fit_summary: fit("overfitting") }))).toBe("caution");
+    expect(verdict(good({ fit_summary: fit("good", true) }))).toBe("caution");
+    expect(answerSentence(good({ fit_summary: fit("good", true) }))).toMatch(/^Yes, with caution — typically within ±33/);
+  });
+
+  it("treats a model with no signal as a no", () => {
+    expect(verdict(good({ fit_summary: fit("no_signal") }))).toBe("no");
+  });
+
+  const classification = (over: Partial<PredictionPayload> = {}) =>
+    prediction({
+      task: "classification", target: "late_delivery", primary_metric: "f1_macro",
+      leaderboard: [
+        { model: "baseline", metrics: { accuracy: { mean: 0.6, std: 0.01 }, f1_macro: { mean: 0.37, std: 0.01 }, balanced_accuracy: { mean: 0.5, std: 0 } } },
+        { model: "random_forest", metrics: { accuracy: { mean: 0.85, std: 0.02 }, f1_macro: { mean: 0.78, std: 0.02 }, balanced_accuracy: { mean: 0.7, std: 0.02 } } },
+      ],
+      best_model: "random_forest",
+      fit_summary: fit("good"),
+      prediction_set: { level: 0.9, threshold: 0.7, holdout_coverage: 0.91, avg_set_size: 1.3 },
+      ...over,
+    });
+
+  it("states accuracy against always guessing the common outcome, with the shortlist size", () => {
+    expect(answerSentence(classification())).toBe(
+      "Yes — right on 85% of unseen rows against 60% for always guessing the most common outcome; its shortlist of likely outcomes (averaging 1.3) holds the right one about 9 in 10 times.",
+    );
+  });
+
+  it("adds the balanced accuracy when one outcome is rare", () => {
+    expect(answerSentence(classification({ imbalanced: true }))).toContain("(70% when each outcome counts equally, since one is rare)");
+  });
+});
+
+describe("reliability dots", () => {
+  it("is full for a clean, untied fit", () => {
+    expect(reliability(good())).toMatchObject({ dots: 5, label: "High", reasons: [] });
+  });
+
+  it("loses a dot each for overfitting, unstable scores and a tie, and names why", () => {
+    const r = reliability(good({ fit_summary: fit("overfitting", true), tied_with: ["random_forest"] }));
+    expect(r.dots).toBe(2);
+    expect(r.label).toBe("Low");
+    expect(r.reasons).toEqual(["May be overfitting", "Scores vary between test rounds", "Several models scored the same"]);
+  });
+
+  it("drops two for severe overfitting", () => {
+    expect(reliability(good({ fit_summary: fit("overfitting_severe") })).dots).toBe(3);
+  });
+
+  it("is one dot for a weak model and capped at two when results look too good", () => {
+    expect(reliability(good({ weak_model: true })).dots).toBe(1);
+    expect(reliability(good({ suspiciously_good: true })).dots).toBe(2);
+  });
+
+  it("never goes below one", () => {
+    expect(reliability(good({ weak_model: true, fit_summary: fit("overfitting_severe", true), tied_with: ["linear"] })).dots).toBe(1);
+  });
+
+  it("counts the best model's own tied flag, not only the list", () => {
+    const base = good();
+    const p = { ...base, leaderboard: base.leaderboard.map((r) => (r.model === "gradient_boosting" ? { ...r, tied: true } : r)) };
+    expect(reliability(p).dots).toBe(4);
+  });
+});
+
+describe("how it was checked", () => {
+  it("uses the backend's validation reason and flags time-ordered testing", () => {
+    const p = good({ validation: { kind: "time", column: "order_date", reason: "Rows are ordered by order_date, so models are tested on later periods than they learn from" } });
+    expect(validationSentence(p)).toBe("Rows are ordered by order_date, so models are tested on later periods than they learn from");
+    expect(timeAssumption(p)).toBe("Assumes future data behaves like the past");
+    expect(timeAssumption(good({ validation: { kind: "kfold", reason: "x" } }))).toBeNull();
+    expect(timeAssumption(good())).toBeNull();
+  });
+
+  it("reports how often the range held on unseen rows and warns when it fell well short", () => {
+    expect(rangeCheckText(good())).toBe("The 90% range held the true value on 89% of rows the model never saw (aiming for 90%).");
+    expect(rangeWarning(good())).toBeNull();
+    const low = good({ interval: { level: 0.9, kind: "symmetric", q: 61, holdout_coverage: 0.7 } });
+    expect(rangeWarning(low)).toBe("The range held on only 70% of test rows, so treat it as a rough guide.");
+  });
+
+  it("names the tied models and the engine", () => {
+    expect(tieText(good({ tied_with: ["random_forest", "catboost"] }))).toContain("Random forest and CatBoost scored the same as Gradient boosting");
+    expect(tieText(good())).toBeNull();
+    expect(engineNote(good({ engine: { gpu: false, device: null } }))).toContain("CPU");
+    expect(engineNote(good({ engine: { gpu: true, device: "RTX 3050" } }))).toBe("Models ran on the GPU (RTX 3050).");
+    expect(engineNote(good())).toBeNull();
+  });
+
+  it("explains a skipped deep-learning model plainly", () => {
+    expect(skippedText({ model: "tabicl", reason: "GPU not available" })).toBe("Deep-learning model skipped — no GPU available");
+    expect(skippedText({ model: "tabicl", reason: "Dataset too large for the GPU model" })).toBe("TabICL (deep learning) skipped — dataset too large for the GPU model");
+  });
+});
+
+describe("driver sentences", () => {
+  const p = good({ importance: [{ feature: "distance", share: 0.62 }, { feature: "weight", share: 0.23 }, { feature: "region", share: 0.1 }, { feature: "noise", share: 0.02 }] });
+
+  it("ranks the top inputs with their share, in neutral wording without a direction", () => {
+    expect(driverSentences(p)).toEqual([
+      "distance is the biggest factor (62%) — the model relies on it most when predicting shipping_cost",
+      "weight is the next biggest (23%) — it also helps the model predict shipping_cost",
+      "region also matters (10%) — it also helps the model predict shipping_cost",
+    ]);
+  });
+
+  it("names a direction only when the payload gives one", () => {
+    const withDirection = good({ importance: [{ feature: "distance", share: 0.62, direction: "up" }, { feature: "weight", share: 0.3, direction: "down" }] });
+    expect(driverSentences(withDirection)).toEqual([
+      "distance is the biggest factor (62%) — higher distance goes with higher shipping_cost",
+      "weight is the next biggest (30%) — higher weight goes with lower shipping_cost",
+    ]);
+  });
+
+  it("is empty when nothing carries weight", () => {
+    expect(driverSentences(good({ importance: [{ feature: "a", share: 0.01 }] }))).toEqual([]);
+  });
+});

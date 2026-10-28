@@ -46,6 +46,8 @@ export interface WhatIfConfig {
   /** False when the model found no clear drivers, so the inputs shown are just the first columns. */
   drivers_from_importance?: boolean;
   warning?: string;
+  /** Set when the what-if uses a different model from the best-scoring one (for example the GPU-only model). */
+  model_note?: string | null;
 }
 
 export type WhatIfState = { status: "unavailable"; reason: string } | ({ status: "ok" } & WhatIfConfig);
@@ -62,6 +64,10 @@ export interface FormulaKpiOut {
 export interface Outcome {
   value?: number;
   error_band?: number;
+  /** 90% range around `value` (number targets). */
+  range?: { low: number; high: number; level: number };
+  /** Shortlist of likely classes, most probable first (class targets). */
+  likely_set?: string[];
   probabilities?: Record<string, number>;
   predicted_class?: string;
   kpis?: FormulaKpiOut[];
@@ -103,6 +109,40 @@ const base = (runId: string) => `/api/runs/${runId}/whatif`;
 
 export const simulate = (runId: string, inputs: Inputs) =>
   apiFetch<SimulateResult>(`${base(runId)}/simulate`, { method: "POST", body: JSON.stringify({ inputs }) });
+export interface SuggestedChange {
+  driver: string;
+  from: InputValue;
+  to: InputValue;
+}
+
+export interface Suggestion {
+  changes: SuggestedChange[];
+  output: Outcome;
+  /** False for the closest attempt when nothing reaches the goal. */
+  achieved: boolean;
+  warnings: { driver: string; kind: string }[];
+}
+
+/** class targets: the outcome to reach; number targets: the percentage change to the estimate. */
+export interface Goal {
+  target_class?: string;
+  change_pct?: number;
+  /** Echoed back for number goals: the value the estimate has to reach. */
+  target_value?: number;
+}
+
+export interface CounterfactualResult {
+  goal: Goal;
+  current: Outcome;
+  found: boolean;
+  already_achieved: boolean;
+  suggestions: Suggestion[];
+  note: string;
+  model_note?: string | null;
+}
+
+export const counterfactual = (runId: string, inputs: Inputs, goal: Goal) =>
+  apiFetch<CounterfactualResult>(`${base(runId)}/counterfactual`, { method: "POST", body: JSON.stringify({ inputs, goal }) });
 export const listScenarios = (runId: string) => apiFetch<Scenario[]>(`${base(runId)}/scenarios`);
 export const createScenario = (runId: string, name: string, inputs: Inputs) =>
   apiFetch<Scenario>(`${base(runId)}/scenarios`, { method: "POST", body: JSON.stringify({ name, inputs }) });
