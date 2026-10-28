@@ -12,11 +12,11 @@ Phase 3 (safe KPI formula language, 6-10 KPIs per niche, time axis, chart engine
 Analytics tabs), Phase 4 (prediction with leakage guard, forecasting, what-if simulator, Predictions + What-if tabs),
 and Phase 4b (adaptive AutoML: per-dataset validation, light tuning, CatBoost/TabICL, tie rule, conformal ranges,
 auto-forecast, counterfactual suggestions, business-first Predictions/What-if UI). Branches: `phase3-kpis-analytics`,
-`phase4-predict-whatif`, `phase4b-automl` (all pushed). Phase 4b Tasks 1-6 and 8 are done; only the final review and
-merge remain. **Deferred until after Phase 5:** Task 7 (offline evaluation suite) and the GPU build / TabICL run on
+`phase4-predict-whatif`, `phase4b-automl` (all pushed). Phase 4b passed its final review and was merged to `master`
+with Phase 4 on 2026-10-29. **Deferred until after Phase 5:** Task 7 (offline evaluation suite) and the GPU build / TabICL run on
 the GTX 1650 (switch `backend/Dockerfile.gpu` to a prebuilt PyTorch CUDA base image first: the staged torch wheel
 downloads failed on earlier builds).
-**Next:** merge phase4 + phase4b to master (needs user approval), then **Phase 5** - decision-support chatbot
+**Next / in progress: Phase 5** (branch `phase5-assistant`) - decision-support chatbot
 (pluggable LLMProvider with Gemini as the first adapter, key in `.env`; read-only result tools; AI role suggestions);
 needs a plan (superpowers:writing-plans), then subagent-driven execution (keep usage lean: sonnet implementers/
 reviewers, haiku for small re-reviews, opus only for the final whole-branch review; pair small tasks).
