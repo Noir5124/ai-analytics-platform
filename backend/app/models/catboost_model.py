@@ -42,26 +42,44 @@ class _CatBoostBase(BaseEstimator):
                     verbose=False, allow_writing_files=False,
                     one_hot_max_size=ONE_HOT_MAX)  # low-cardinality categories one-hot inside CatBoost: ~7x faster
 
-    def _eval_split(self, frame: pd.DataFrame, stratify):
+    def _eval_split(self, frame: pd.DataFrame, stratify, split: str | None = None):
         """Positions of (fit part, early-stopping part): the evaluation part never precedes or shares groups with the fit part
         when the data is validated by time or group."""
         idx = np.arange(len(frame))
-        if self.split == "time":  # rows arrive ordered by time
+        split = split or self.split
+        if split == "time":  # rows arrive ordered by time
             cut = len(idx) - max(int(round(len(idx) * EVAL_SHARE)), 1)
             return idx[:cut], idx[cut:]
-        if self.split == "group" and self.groups is not None:
+        if split == "group" and self.groups is not None:
             groups = np.asarray(self.groups)[frame.index.to_numpy()]
             return next(GroupShuffleSplit(1, test_size=EVAL_SHARE, random_state=SEED).split(idx, groups=groups))
         if stratify is not None and pd.Series(stratify).value_counts().min() < 2:
             stratify = None  # a class this rare cannot be split across both parts
         return train_test_split(idx, test_size=EVAL_SHARE, random_state=SEED, stratify=stratify)
 
+    def _classifier_split_ok(self, y, tr, ev) -> bool:
+        """The fit part must hold every class and the early-stopping part no class the fit part lacks."""
+        fit_classes = set(y[tr])
+        return fit_classes == set(self.classes_) and not set(y[ev]) - fit_classes
+
     def _fit(self, model, X, y, stratify):
         self._fit_columns(X)
         frame = self._prepare(X)
+        y = np.asarray(y)
         tr, ev = self._eval_split(frame, stratify)
-        model.fit(frame.iloc[tr], np.asarray(y)[tr], cat_features=self.categorical_,
-                  eval_set=(frame.iloc[ev], np.asarray(y)[ev]), use_best_model=True)
+        eval_set = (frame.iloc[ev], y[ev])
+        if hasattr(self, "classes_") and not self._classifier_split_ok(y, tr, ev):
+            # a time/group cut left a class out of the fit part: use a stratified random cut, or stop on a fixed count
+            tr, ev = self._eval_split(frame, stratify, "random")
+            if self._classifier_split_ok(y, tr, ev):
+                eval_set = (frame.iloc[ev], y[ev])
+            else:
+                eval_set, tr = None, np.arange(len(frame))
+        if eval_set is None:
+            model.set_params(use_best_model=False, od_type=None, od_wait=None)
+            model.fit(frame.iloc[tr], y[tr], cat_features=self.categorical_)
+        else:
+            model.fit(frame.iloc[tr], y[tr], cat_features=self.categorical_, eval_set=eval_set, use_best_model=True)
         self.model_ = model
         return self
 
@@ -77,9 +95,10 @@ class CatBoostReg(RegressorMixin, _CatBoostBase):
 class CatBoostClf(ClassifierMixin, _CatBoostBase):
     def fit(self, X, y):
         params = self._params()
+        self.classes_ = np.array(sorted(pd.unique(np.asarray(y))))
+        params["class_names"] = list(self.classes_)  # predict_proba columns always follow classes_
         if self.balanced:
             params["auto_class_weights"] = "Balanced"
-        self.classes_ = np.array(sorted(pd.unique(np.asarray(y))))
         self._fit(CatBoostClassifier(**params), X, np.asarray(y), np.asarray(y))
         return self
 

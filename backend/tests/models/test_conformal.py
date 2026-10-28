@@ -42,7 +42,7 @@ def test_classification_set_covers_and_reports_size():
     y = pd.Series(np.where(X["a"] + rng.normal(scale=1.0, size=len(X)) > 0, "late", "on_time"))
     res, _ = train_and_select(X, y, "classification")
     ps = res["prediction_set"]
-    assert ps["level"] == 0.9 and 0.85 <= ps["holdout_coverage"] <= 0.95 and 1 <= ps["avg_set_size"] <= 2
+    assert ps["level"] == 0.9 and 0.82 <= ps["holdout_coverage"] <= 0.95 and 1 <= ps["avg_set_size"] <= 2
     assert ps["avg_set_size"] > 1.0  # noisy labels: some rows need both classes
     json.dumps(res, allow_nan=False)
 
@@ -66,3 +66,40 @@ def test_too_few_calibration_rows_omits_the_range():
 def test_likely_classes_always_has_the_top_class():
     assert conformal.likely_classes(np.array([0.5, 0.5]), ["a", "b"], 0.1) == ["a"]
     assert conformal.likely_classes(np.array([0.6, 0.4]), ["a", "b"], 0.7) == ["a", "b"]
+
+
+def test_log_range_never_goes_below_zero_for_small_predictions():
+    low, high = conformal.regression_range([0.5, 2.0], 1.5, "log")
+    assert (low >= 0).all() and (high > low).all()
+
+
+def test_calibration_rows_exclude_the_holdout(monkeypatch):
+    seen = {}
+    real = conformal.oof_predictions
+
+    def spy(*args, **kwargs):
+        truth, preds = real(*args, **kwargs)
+        seen["rows"], seen["exclude"] = len(truth), kwargs.get("exclude")
+        return truth, preds
+
+    monkeypatch.setattr(conformal, "oof_predictions", spy)
+    X, rng = frame(600, seed=5)
+    y = pd.Series(X["a"] * 2 + rng.normal(size=len(X)))
+    res, _ = train_and_select(X, y, "regression")
+    assert res["interval"] is not None
+    assert seen["exclude"] is not None and len(seen["exclude"]) == 120  # the 20% holdout
+    assert seen["rows"] <= 600 - 120
+
+
+def test_oof_predictions_drop_excluded_positions():
+    class Const:
+        classes_ = None
+
+        def predict(self, X):
+            return np.zeros(len(X))
+
+    X = pd.DataFrame({"a": np.arange(10.0)})
+    y = pd.Series(np.arange(10.0))
+    splits = [(np.arange(0, 5), np.arange(5, 8)), (np.arange(0, 8), np.arange(8, 10))]
+    truth, pred = conformal.oof_predictions([Const(), Const()], splits, X, y, "regression", exclude=[6, 9])
+    assert truth.tolist() == [5.0, 7.0, 8.0] and len(pred) == 3

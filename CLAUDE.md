@@ -88,7 +88,7 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   rows each; training is capped at 50k rows (seeded sample).
 - **Validation (per dataset, deterministic; same family for CV, holdout, learning curve, tuning, conformal):**
   `time` when a time-axis column exists with ≥50% usable dates, ≥6 distinct dates and every expanding-window training
-  part holds every class (rows without a date dropped and counted; `TimeSeriesSplit(5)`, holdout = latest 20%); else
+  part holds every class (rows without a date dropped, counted and disclosed in "How we know this"; `TimeSeriesSplit(5)`, holdout = latest 20%); else
   `group` when an id column with an entity role (customer/employee/patient/product/account/driver/vehicle/doctor)
   repeats (no missing, distinct < 50% of rows, ≥5): `GroupKFold(5)` / `StratifiedGroupKFold`, holdout
   `GroupShuffleSplit` 20%; else `stratified` (classification) / `kfold` (regression), shuffled, seed 42, random 20%
@@ -116,16 +116,19 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   everything explains and what what-if/counterfactuals use: the winner, unless that is TabICL, then the best model that
   loads without torch (`model_in_use_note`/`model_note` say so).
 - **Ranges (cross-conformal, 90%):** calibrated on out-of-fold predictions of the in-use model from the same
-  validation splitter (reuses the CV fold models); ≥50 rows else "Not enough data to estimate a reliable range".
+  validation splitter (reuses the CV fold models), excluding the holdout rows so the shown holdout coverage is strictly
+  out-of-sample; ≥50 rows else "Not enough data to estimate a reliable range".
   Regression: symmetric ± q (finite-sample quantile), or for log1p models q is taken in log space and applied
-  multiplicatively (`expm1(log1p(pred) ± q)`, never below 0). Classification: smallest class set with 1 − p ≤ threshold,
+  multiplicatively (`expm1(log1p(pred) ± q)`, lower end clipped at 0). Classification: smallest class set with 1 − p ≤ threshold,
   always ≥1 class. Holdout coverage and average width/set size are reported; what-if outputs carry the range / `likely_set`.
 - **Forecast:** needs ≥12 complete periods (gaps ≤10% interpolated), never fits the partial last period, else
   "unavailable" with a reason (flat history, too many gaps, no date column). Auto-selected by StatsForecast: AutoETS,
   AutoARIMA, AutoTheta (+ seasonal variants, season 52/12/4 by week/month/quarter, only when the history before the
   holdout has ≥2 full cycles) scored on the last min(horizon, 20% of periods) periods; lowest holdout MAE wins (ties
   keep simplest first), refit on the full history; 80%/95% bands, non-negative metrics clipped at 0. Payload:
-  `model_selected`, `candidates [{model, holdout_mae}]`, `holdout {periods, mae, mape?}`, `holdout_note`.
+  `model_selected`, `seasonal`, `seasonal_considered` (seasonal models were candidates; the UI says "tried but a
+  non-seasonal one was more accurate" vs "needs two full cycles"), `candidates [{model, holdout_mae}]`, `holdout {periods, mae, mape?}`,
+  `holdout_note`.
 - **What-if:** bounded to the observed range (400 `out_of_range`; UI sliders clamp), flags values outside p5–p95, ≤6
   drivers, falls back to formula mode (KPI inputs scaled by %) when no model exists; outputs labelled estimates.
   Stored model not loadable/scorable (torch/CUDA missing, GPU out of memory) → 409 `whatif_unavailable` "This model
@@ -142,7 +145,8 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   with caution", "Not reliably"); the classification headline uses the ranking metric (macro-F1) against the baseline's
   same metric; reliability dots can never say Good when the model does not beat the baseline. NO uppercase caution tags
   and NO stacked warning banners (the user said they "look as if it was made with AI"): weak / suspicious / leakage are
-  each shown once as a short reason next to the reliability dots. Drivers are sentences, with a "patterns, not causes"
+  each shown once as a short reason next to the reliability dots; the What-if tab merges its cautions (weak, leakage,
+  fallback, model note, out-of-range / p5–p95) into one muted note line in the outcome panel. Drivers are sentences, with a "patterns, not causes"
   note. "How we know this" is collapsed by default and its charts mount only when it is open. Time-validated runs note
   "Assumes future data behaves like the past". What-if order: quick what-if presets, then the goal finder (≤3
   suggestion cards), then collapsed fine-tune sliders, then scenarios.

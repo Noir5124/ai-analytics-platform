@@ -26,9 +26,7 @@ describe("OutcomePanel", () => {
 
   it("shows the same too-good-to-be-true warning as the Predictions tab", () => {
     panel({ ...model, suspiciously_good: true, leakage_warning: { features: ["delivery_time"], reason: "Almost perfectly accurate." } }, regression);
-    const text = screen.getByText(/Results look too good to be true — delivery_time may leak the answer/);
-    expect(text.closest('[role="alert"]')).toBeInTheDocument();
-    expect(screen.getByText("Almost perfectly accurate.")).toBeInTheDocument();
+    expect(screen.getByTestId("outcome-note")).toHaveTextContent(/Results look too good to be true — delivery_time may leak the answer.*Almost perfectly accurate\./);
   });
 
   it("does not warn about leakage for a normal model", () => {
@@ -38,14 +36,31 @@ describe("OutcomePanel", () => {
 
   it("warns when an input is near the edge of what the data covers", () => {
     panel(model, { ...regression, warnings: [{ driver: "unit_price", kind: "near_edge" }] });
-    const list = screen.getByRole("list", { name: "Warnings" });
-    expect(within(list).getByText(/unit_price is outside the range most of your data covers/)).toBeInTheDocument();
+    expect(screen.getByTestId("outcome-note")).toHaveTextContent(/unit_price is outside the range most of your data covers/);
   });
 
-  it("shows the weak-model danger banner and the fallback info banner", () => {
-    panel({ ...model, weak_model: true, warning: "Prediction didn't produce a model — showing KPI-based what-if instead" }, regression);
-    expect(screen.getByRole("alert")).toHaveTextContent("This model barely beats a simple guess — don't rely on it");
-    expect(screen.getByRole("status")).toHaveTextContent("showing KPI-based what-if instead");
+  it("merges every caution into one note line, each said once", () => {
+    panel(
+      {
+        ...model, weak_model: true, suspiciously_good: true, leakage_warning: { features: ["delivery_time"], reason: "Almost perfectly accurate." },
+        warning: "Prediction didn't produce a model — showing KPI-based what-if instead",
+        model_note: "What-if uses the linear model because the deep-learning model needs the GPU backend",
+      },
+      { ...regression, warnings: [{ driver: "unit_price", kind: "near_edge" }, { driver: "unit_price", kind: "near_edge" }] },
+    );
+    expect(screen.getAllByTestId("outcome-note")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    const note = screen.getByTestId("outcome-note");
+    for (const part of [/barely beats a simple guess/, /too good to be true/, /showing KPI-based what-if instead/, /deep-learning model needs the GPU backend/]) {
+      expect(note.textContent?.match(new RegExp(part, "g"))).toHaveLength(1);
+    }
+    expect(note.textContent?.match(/outside the range most of your data covers/g)).toHaveLength(1);
+  });
+
+  it("shows no note line when there is nothing to say", () => {
+    panel(model, regression);
+    expect(screen.queryByTestId("outcome-note")).not.toBeInTheDocument();
   });
 
   it("shows the backend's message instead of a result when inputs are rejected", () => {

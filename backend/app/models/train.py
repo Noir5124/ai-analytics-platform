@@ -362,13 +362,13 @@ def _evaluate(candidates: dict, X, y, splits, scoring: dict, primary: str, task:
 
 
 def _add_conformal(result: dict, task: Task, folds: list, splits: list, X, y, held, X_ho, y_ho,
-                   log_target: bool) -> None:
+                   log_target: bool, hold_idx=None) -> None:
     """Set `interval` (regression) or `prediction_set` (classification): a 90% range calibrated on out-of-fold
     predictions of the recommended model, with its coverage on the holdout. Never fails the run."""
     key = "interval" if task == "regression" else "prediction_set"
     result[key], result["range_unavailable_reason"] = None, conformal.UNAVAILABLE
     try:
-        oof = conformal.oof_predictions(folds, splits, X, y, task)
+        oof = conformal.oof_predictions(folds, splits, X, y, task, exclude=hold_idx)
         if oof is None:
             return
         truth, pred = oof
@@ -496,7 +496,7 @@ def train_and_select(X: pd.DataFrame, y: pd.Series, task: Task,
     top2 = sum(i["share"] for i in result["importance"][:2])
     result["suspiciously_good"] = bool(
         best_score >= SUSPICIOUS_SCORE or (best_score >= SUSPICIOUS_SCORE_CONCENTRATED and top2 >= CONCENTRATION))
-    _add_conformal(result, task, best_folds, splits, X, y, held, X_ho, y_ho, log_target)
+    _add_conformal(result, task, best_folds, splits, X, y, held, X_ho, y_ho, log_target, hold_idx)
     if task == "regression":
         result["skewed_target"] = skewed
         result["target_transform"] = "log1p" if log_target else None

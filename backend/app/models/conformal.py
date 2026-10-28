@@ -1,4 +1,4 @@
-"""Split-conformal prediction ranges from out-of-fold predictions of the recommended model.
+"""Cross-conformal (out-of-fold) prediction ranges from the recommended model's cross-validation folds.
 
 Regression: a 90% range around each prediction (symmetric, or multiplicative for log1p models). Classification: the
 smallest set of classes that contains the true one about 90% of the time. Calibration uses the rows that the same
@@ -11,9 +11,10 @@ MIN_CALIBRATION_ROWS = 50
 UNAVAILABLE = "Not enough data to estimate a reliable range"
 
 
-def oof_predictions(fold_models: list, splits: list, X, y, task: str):
+def oof_predictions(fold_models: list, splits: list, X, y, task: str, exclude=None):
     """(true values, predictions or class probabilities) for the rows that were a test fold at least once, from the
-    per-fold fitted models. None when a fold model's class list differs from the data's."""
+    per-fold fitted models, minus the positions in `exclude` (the holdout, so calibration never sees the rows the
+    shown coverage is measured on). None when a fold model's class list differs from the data's."""
     rows, preds = [], []
     classes = sorted(y.unique().tolist())
     for model, (_, test) in zip(fold_models, splits):
@@ -24,8 +25,9 @@ def oof_predictions(fold_models: list, splits: list, X, y, task: str):
         else:
             preds.append(np.asarray(model.predict(X.iloc[test]), dtype=float))
         rows.append(np.asarray(test))
-    idx = np.concatenate(rows)
-    return y.to_numpy()[idx], np.concatenate(preds)
+    idx, preds = np.concatenate(rows), np.concatenate(preds)
+    keep = ~np.isin(idx, np.asarray(exclude if exclude is not None else [], dtype=int))
+    return y.to_numpy()[idx[keep]], preds[keep]
 
 
 def _quantile(scores: np.ndarray) -> float:
@@ -42,7 +44,8 @@ def regression_range(pred, q: float, kind: str) -> tuple[np.ndarray, np.ndarray]
     """(low, high) around each prediction; the log kind widens multiplicatively and never goes below zero."""
     pred = np.asarray(pred, dtype=float)
     if kind == "log":
-        return np.expm1(_log(pred) - q), np.expm1(_log(pred) + q)
+        # the target is non-negative (that is why it is on a log scale), so the lower end is clipped at zero
+        return np.clip(np.expm1(_log(pred) - q), 0, None), np.expm1(_log(pred) + q)
     return pred - q, pred + q
 
 

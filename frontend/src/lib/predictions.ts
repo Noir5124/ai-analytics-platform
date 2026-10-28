@@ -196,6 +196,8 @@ export interface ForecastPayload {
   history: { label: string; value: number }[];
   forecast: ForecastPoint[];
   seasonal: boolean;
+  /** Seasonal methods were among the candidates (enough history); absent in results stored before this field. */
+  seasonal_considered?: boolean;
   holdout: { periods: number; mae: number; mape?: number };
   interpolated_periods?: string[];
   partial_period_excluded?: boolean;
@@ -496,7 +498,9 @@ export function forecastMethodNotes(f: ForecastPayload): string[] {
 export const seasonalNote = (f: ForecastPayload): string =>
   f.seasonal
     ? "The forecast follows a repeating seasonal pattern found in your history."
-    : "No seasonal pattern was fitted: that needs at least two full cycles of history.";
+    : f.seasonal_considered
+      ? "Seasonal models were tried but a non-seasonal one was more accurate."
+      : "No seasonal pattern was tried: that needs at least two full cycles of history.";
 
 // ---- Run option state ----------------------------------------------------------------------------------------
 

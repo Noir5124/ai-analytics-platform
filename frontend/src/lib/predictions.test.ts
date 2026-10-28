@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRunOptions, confusionInsight, formatMetric, forecastInsight, getForecast, getPrediction, headline, horizonLabel, initialOptions,
-  fitBanners, imbalanceNote, learningCurveChart, learningCurveInsight, skewedR2Note, trainScoreHeader, trainScoreText, leakageBannerText, logScaleNote, missingOption, sortLeaderboard,
+  fitBanners, imbalanceNote, seasonalNote, learningCurveChart, learningCurveInsight, skewedR2Note, trainScoreHeader, trainScoreText, leakageBannerText, logScaleNote, missingOption, sortLeaderboard,
 } from "./predictions";
 import type { ForecastPayload } from "./predictions";
 import { prediction } from "./predictionFixtures";
@@ -92,6 +92,15 @@ describe("forecast wording", () => {
       holdout: { periods: 2, mae: 5 }, chart: { id: "forecast_main", type: "line", title: "t", series: [], data: [] },
       ...over,
     }) as ForecastPayload;
+
+  it("explains the seasonal note by whether seasonal models were tried", () => {
+    expect(seasonalNote(f({ seasonal: true, seasonal_considered: true }))).toMatch(/repeating seasonal pattern/);
+    expect(seasonalNote(f({ seasonal: false, seasonal_considered: true })))
+      .toBe("Seasonal models were tried but a non-seasonal one was more accurate.");
+    expect(seasonalNote(f({ seasonal: false, seasonal_considered: false })))
+      .toBe("No seasonal pattern was tried: that needs at least two full cycles of history.");
+    expect(seasonalNote(f({ seasonal: false }))).toMatch(/two full cycles/);  // results stored before the flag existed
+  });
 
   it("describes the projected change against the latest period", () => {
     expect(forecastInsight(f())).toBe("Revenue is projected to rise 10% by Feb, compared with the latest period");

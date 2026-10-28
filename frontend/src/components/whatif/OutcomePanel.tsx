@@ -1,5 +1,4 @@
-import { AlertTriangle, ArrowDown, ArrowUp, Info, Minus } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowDown, ArrowUp, Info, Minus } from "lucide-react";
 import { formatValue } from "../../lib/format";
 import { deltaTone } from "../../lib/kpis";
 import type { DeltaTone, KpiDirection } from "../../lib/kpis";
@@ -114,21 +113,6 @@ function FormulaKpis({ result, directions }: { result: SimulateResult; direction
   );
 }
 
-function Banner({ tone, children }: { tone: "danger" | "warning" | "info"; children: ReactNode }) {
-  const Icon = tone === "info" ? Info : AlertTriangle;
-  const style = {
-    danger: "border-danger/40 bg-danger/10 text-danger",
-    warning: "border-warning/40 bg-warning/10 text-warning",
-    info: "border-primary-200 bg-primary-50 text-primary-700",
-  }[tone];
-  return (
-    <div role={tone === "info" ? "status" : "alert"} className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-sm font-medium ${style}`}>
-      <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <div className="space-y-0.5">{children}</div>
-    </div>
-  );
-}
-
 interface Props {
   config: WhatIfConfig;
   result: SimulateResult | undefined;
@@ -140,19 +124,29 @@ interface Props {
   timeValidated?: boolean;
 }
 
-export function OutcomePanel({ config, result, loading, error, directions, timeValidated = false }: Props) {
+/** Everything the user should keep in mind about this estimate, each said once, as one short line. */
+function noteLines(config: WhatIfConfig, result: SimulateResult | undefined): string[] {
   const leak = leakageBannerText({ suspiciously_good: !!config.suspiciously_good, leakage_warning: config.leakage_warning ?? null });
+  const lines = [
+    config.weak_model ? WEAK_MODEL_TEXT : null,
+    leak ? [leak, config.leakage_warning?.reason].filter(Boolean).join(" ") : null,
+    config.warning ?? null,
+    config.mode === "model" ? config.model_note ?? null : null,
+    ...(result?.warnings ?? []).map(warningText),
+  ];
+  return [...new Set(lines.filter((l): l is string => !!l))];
+}
+
+export function OutcomePanel({ config, result, loading, error, directions, timeValidated = false }: Props) {
+  const notes = noteLines(config, result);
   return (
     <div className="space-y-4">
-      {config.weak_model && <Banner tone="danger">{WEAK_MODEL_TEXT}</Banner>}
-      {leak && (
-        <Banner tone="warning">
-          <p>{leak}</p>
-          {config.leakage_warning?.reason && <p className="font-normal">{config.leakage_warning.reason}</p>}
-        </Banner>
+      {notes.length > 0 && (
+        <p data-testid="outcome-note" className="flex items-start gap-2 text-xs text-muted-700">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{notes.map((n) => (/[.!?]$/.test(n) ? n : `${n}.`)).join(" ")}</span>
+        </p>
       )}
-      {config.warning && <Banner tone="info">{config.warning}</Banner>}
-      {config.mode === "model" && config.model_note && <Banner tone="info">{config.model_note}</Banner>}
       {error && (
         <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
           {error}
@@ -169,21 +163,6 @@ export function OutcomePanel({ config, result, loading, error, directions, timeV
           <Regression config={config} result={result} timeValidated={timeValidated} />
         )}
       </div>
-      {result && result.warnings.length > 0 && (
-        <ul aria-label="Warnings" className="space-y-1">
-          {result.warnings.map((w) => {
-            const text = warningText(w);
-            return (
-              text && (
-                <li key={`${w.driver}-${w.kind}`} className="flex items-start gap-2 text-xs font-medium text-warning">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {text}
-                </li>
-              )
-            );
-          })}
-        </ul>
-      )}
       <p className="border-t border-frost pt-3 text-xs text-muted-700">{whatIfDisclaimer(config)}</p>
     </div>
   );

@@ -191,3 +191,13 @@ def test_no_warnings_from_the_forecasting_models():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         forecast_series(monthly(36, season=80), "month", 3, True)
+
+
+def test_seasonal_considered_flag_tells_tried_from_not_tried():
+    short = forecast_series(monthly(24, season=100), "month", 3, False)
+    assert short["seasonal_considered"] is False and short["seasonal"] is False
+    long_plain = forecast_series(monthly(48, trend=10.0, season=0.0), "month", 3, False)
+    assert long_plain["seasonal_considered"] is True
+    assert any(c["model"].startswith("seasonal_") for c in long_plain["candidates"])
+    seasonal = forecast_series(monthly(48, season=120), "month", 3, False)
+    assert seasonal["seasonal_considered"] is True and seasonal["seasonal"] is True

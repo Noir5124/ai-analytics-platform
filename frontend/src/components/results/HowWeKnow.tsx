@@ -39,6 +39,11 @@ function Notes({ prediction }: { prediction: PredictionPayload }) {
   const lines = [
     `Trained on ${prediction.rows_used.toLocaleString()} rows${prediction.sample_capped ? " (a random sample: the dataset is larger than the model uses)" : ""}.`,
   ];
+  const undated = prediction.validation?.kind === "time" ? (prediction.validation.rows_without_time ?? 0) : 0;
+  if (undated > 0) {
+    const col = prediction.validation?.column;
+    lines.push(`${undated.toLocaleString()} rows without ${col ? `an ${col}` : "a date"} were left out (time-ordered testing needs a date).`);
+  }
   if (prediction.rows_dropped_imputed)
     lines.push(
       `${prediction.rows_dropped_imputed.toLocaleString()} rows were left out because their ${prediction.target} value was missing before cleaning. Filled-in values are never used as answers to learn from.`,
@@ -183,7 +188,7 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
   const tie = tieText(prediction);
   const rangeCheck = rangeCheckText(prediction);
   return (
-    <details data-testid="how-we-know" onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-xl border border-frost bg-white shadow-sm">
+    <details data-testid="how-we-know" data-charts={open ? "mounted" : "closed"} onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-xl border border-frost bg-white shadow-sm">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-frost-light/40 [&::-webkit-details-marker]:hidden">
         <span>
           <span className="block text-base font-semibold text-primary-900">How we know this</span>

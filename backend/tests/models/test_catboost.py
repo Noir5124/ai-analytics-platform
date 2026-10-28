@@ -78,3 +78,33 @@ def test_catboost_fits_with_time_and_group_split():
     groups = np.repeat(np.arange(30), 10)
     assert np.isfinite(CatBoostReg(iterations=30, split="time").fit(X, y).predict(X.iloc[:3])).all()
     assert np.isfinite(CatBoostReg(iterations=30, split="group", groups=groups).fit(X, y).predict(X.iloc[:3])).all()
+
+
+@pytest.mark.filterwarnings("ignore:y_pred contains classes not in y_true")  # early folds never see the rare class
+def test_time_validation_with_a_class_that_first_appears_late_does_not_crash():
+    # The rare class first shows up in the last 10% of the first expanding-window training part, so CatBoost's own
+    # early-stopping split (latest 10% of each training part) used to leave it out of the fit part and raise.
+    from app.models.validation import Validation
+    n = 1200
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame({"a": rng.normal(size=n), "b": rng.normal(size=n)})
+    y = pd.Series(np.where(X["a"] > 0, "yes", "no"), dtype=object)
+    y.iloc[190:200] = "rare"
+    y.iloc[600:610] = "rare"
+    validation = Validation("time", "classification", "when", "r", np.arange(n))
+    res, pipe = train_and_select(X, y, "classification", validation)
+    assert any(r["model"] == "catboost" for r in res["leaderboard"]) or any(
+        s["model"] == "catboost" for s in res["skipped_models"])
+    cb = next(r for r in res["leaderboard"] if r["model"] == "catboost")
+    assert np.isfinite(cb["metrics"][res["primary_metric"]]["mean"])
+
+
+def test_catboost_classifier_keeps_all_classes_when_the_eval_part_has_an_unseen_class():
+    n = 300
+    rng = np.random.default_rng(1)
+    X = pd.DataFrame({"a": rng.normal(size=n)})
+    y = np.where(X["a"] > 0, "yes", "no").astype(object)
+    y[-5:] = "rare"  # only in the latest rows
+    model = CatBoostClf(iterations=20, split="time").fit(X, y)
+    assert list(model.classes_) == ["no", "rare", "yes"]
+    assert model.predict_proba(X.iloc[:4]).shape == (4, 3)

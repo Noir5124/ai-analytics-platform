@@ -117,7 +117,8 @@ def forecast_series(periods: list[dict], granularity: str, horizon: int, non_neg
     ]
     return {
         "history": [{"label": p["label"], "value": float(p["value"])} for p in periods],
-        "forecast": forecast, "seasonal": selected.startswith("seasonal_"), "holdout": holdout,
+        "forecast": forecast, "seasonal": selected.startswith("seasonal_"),
+        "seasonal_considered": seasonal_periods is not None, "holdout": holdout,
         "model": selected, "model_selected": selected,
         "holdout_note": f"Model chosen as the best of {len(scored)} on the last {held} periods",
         "candidates": [{"model": name, "holdout_mae": m} for m, name, _ in scored],

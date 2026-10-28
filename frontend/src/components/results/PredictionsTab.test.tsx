@@ -19,6 +19,8 @@ const renderTab = (p: PredictionPayload | null, extra: Record<string, unknown> =
 const openHow = async () => {
   fireEvent.click(screen.getByText("How we know this"));
   await waitFor(() => expect(screen.getByTestId("how-we-know")).toHaveAttribute("open"));
+  // the toggle event mounts the charts asynchronously: wait for that so later assertions do not race it
+  await waitFor(() => expect(screen.getByTestId("how-we-know")).toHaveAttribute("data-charts", "mounted"));
 };
 
 describe("PredictionsTab model card", () => {
@@ -95,6 +97,15 @@ describe("PredictionsTab model card", () => {
     renderTab(prediction({ sample_capped: true, rows_dropped_imputed: 12 }));
     expect(screen.getByText(/Trained on 1,200 rows \(a random sample/)).toBeInTheDocument();
     expect(screen.getByText(/12 rows were left out because their revenue value was missing/)).toBeInTheDocument();
+  });
+
+  it("discloses rows dropped for having no date under time validation, only when there are some", () => {
+    const validation = { kind: "time" as const, reason: "r", column: "order_date" };
+    const { unmount } = renderTab(prediction({ validation: { ...validation, rows_without_time: 40 } }));
+    expect(screen.getByText("40 rows without an order_date were left out (time-ordered testing needs a date).")).toBeInTheDocument();
+    unmount();
+    renderTab(prediction({ validation: { ...validation, rows_without_time: 0 } }));
+    expect(screen.queryByText(/rows without/)).not.toBeInTheDocument();
   });
 
   it("says so when the prediction step produced no model", () => {
