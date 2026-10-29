@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.middleware import SecurityHeadersMiddleware, UploadSizeLimitMiddleware
 from app.core.ratelimit import limiter, rate_limit_handler
+from app.chat.router import router as chat_router
 from app.runs import executor
 from app.runs.router import router as runs_router
 from app.simulate.router import router as simulate_router
@@ -45,6 +46,7 @@ def create_app(use_lifespan: bool = True) -> FastAPI:
     app.include_router(datasets_router)
     app.include_router(runs_router)
     app.include_router(simulate_router)
+    app.include_router(chat_router)
 
     @app.get("/api/health")
     def health() -> dict:
