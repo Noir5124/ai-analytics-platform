@@ -83,7 +83,7 @@ def test_tool_result_round_trip():
         Message("tool", '{"value": 4.5}', tool_call_id="call_0", name="get_kpis"),
         Message("tool", '{"value": 7}', tool_call_id="call_1", name="get_charts"),
     ]
-    provider(handler).chat("S", messages, [])
+    provider(handler).chat("S", messages, [TOOL])
     last = seen["body"]["contents"][-1]
     assert last["role"] == "user"
     assert last["parts"] == [

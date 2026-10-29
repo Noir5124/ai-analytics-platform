@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import httpx
 
-from app.chat.llm import LLMError, LLMResponse, Message, ToolCall, ToolSpec, post_json
+from app.chat.llm import LLMError, LLMResponse, Message, ToolCall, ToolSpec, flatten_tool_history, post_json
 
 _URL = "https://api.anthropic.com/v1/messages"
 
@@ -40,7 +40,7 @@ class ClaudeProvider:
         return out
 
     def chat(self, system: str, messages: list[Message], tools: list[ToolSpec]) -> LLMResponse:
-        body: dict = {"model": self.model, "max_tokens": 1024, "system": system, "messages": self._messages(messages)}
+        body: dict = {"model": self.model, "max_tokens": 1024, "system": system, "messages": self._messages(messages if tools else flatten_tool_history(messages))}
         if tools:
             body["tools"] = [{"name": t.name, "description": t.description, "input_schema": t.parameters} for t in tools]
         headers = {"x-api-key": self._key, "anthropic-version": "2023-06-01"}

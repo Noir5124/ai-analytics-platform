@@ -1,6 +1,7 @@
 """Provider-neutral LLM types, errors and the shared HTTP helper."""
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
@@ -62,6 +63,49 @@ def _safe_error(text: str) -> str:
     return text[:200]
 
 
+def flatten_tool_history(messages: list[Message]) -> list[Message]:
+    """Rewrite tool turns as plain text so a call with no tool definitions stays valid.
+
+    Used for the forced final call (tools == []): some APIs reject tool-call blocks without definitions.
+    """
+    out: list[Message] = []
+    prev_results = False
+    for m in messages:
+        if m.role == "tool":
+            line = f"[Result of tool {m.name or 'unknown'}]: {m.content}"
+            if prev_results:
+                out[-1] = Message("user", out[-1].content + "\n" + line)
+            else:
+                out.append(Message("user", line))
+            prev_results = True
+            continue
+        prev_results = False
+        if m.role == "assistant" and m.tool_calls:
+            calls = "\n".join(f"[Called tool {c.name} with arguments {json.dumps(c.args)}]" for c in m.tool_calls)
+            out.append(Message("assistant", m.content + "\n" + calls if m.content else calls))
+        else:
+            out.append(m)
+    return out
+
+
+def _error_detail(resp: httpx.Response) -> str:
+    try:
+        err = resp.json().get("error")
+    except (ValueError, AttributeError):
+        return ""
+    msg = err.get("message") if isinstance(err, dict) else err
+    return _safe_error(msg) if isinstance(msg, str) else ""
+
+
+def _is_invalid_key(resp: httpx.Response) -> bool:
+    """Gemini answers an invalid key with 400 INVALID_ARGUMENT and reason API_KEY_INVALID."""
+    try:
+        details = resp.json()["error"]["details"]
+    except (ValueError, KeyError, TypeError):
+        return False
+    return isinstance(details, list) and any(isinstance(d, dict) and d.get("reason") == "API_KEY_INVALID" for d in details)
+
+
 def post_json(
     url: str,
     headers: dict,
@@ -76,7 +120,9 @@ def post_json(
             resp = client.post(url, headers=headers, json=body)
     except httpx.TimeoutException:
         raise LLMError("unavailable", "The AI provider timed out") from None
-    except httpx.TransportError:
+    except httpx.DecodingError:
+        raise LLMError("bad_response", "The AI provider returned an unreadable response") from None
+    except (httpx.HTTPError, httpx.InvalidURL):
         raise LLMError("unavailable", unreachable) from None
     code = resp.status_code
     if code in (401, 403):
@@ -85,8 +131,11 @@ def post_json(
         raise LLMError("rate_limited", "The AI provider is rate limiting requests")
     if code >= 500:
         raise LLMError("unavailable", "The AI provider is unavailable")
+    if code == 400 and _is_invalid_key(resp):
+        raise LLMError("auth", "The AI provider rejected the credentials")
     if code >= 400:
-        raise LLMError("bad_response", f"The AI provider rejected the request ({code})")
+        detail = _error_detail(resp)
+        raise LLMError("bad_response", f"The AI provider rejected the request ({code})" + (f": {detail}" if detail else ""))
     try:
         data = resp.json()
     except ValueError:

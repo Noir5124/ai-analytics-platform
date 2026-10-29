@@ -5,7 +5,7 @@ import json
 
 import httpx
 
-from app.chat.llm import LLMError, LLMResponse, Message, ToolCall, ToolSpec, post_json
+from app.chat.llm import LLMError, LLMResponse, Message, ToolCall, ToolSpec, flatten_tool_history, post_json
 
 _URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -51,7 +51,7 @@ class GeminiProvider:
     def chat(self, system: str, messages: list[Message], tools: list[ToolSpec]) -> LLMResponse:
         body: dict = {
             "systemInstruction": {"parts": [{"text": system}]},
-            "contents": self._contents(messages),
+            "contents": self._contents(messages if tools else flatten_tool_history(messages)),
             "generationConfig": {"temperature": 0.2},
         }
         if tools:

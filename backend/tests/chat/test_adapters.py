@@ -114,7 +114,7 @@ def test_tool_results(name):
         seen["body"] = json.loads(req.content)
         return text_response(name, "done")
 
-    build(name, handler).chat("S", HISTORY, [])
+    build(name, handler).chat("S", HISTORY, [TOOL])
     msgs = seen["body"]["messages"]
     if name == "claude":
         assert [m["role"] for m in msgs] == ["user", "assistant", "user"]
@@ -286,7 +286,7 @@ def test_non_json_200_is_bad_response(name):
 
 
 def test_malformed_ollama_url_is_unavailable():
-    p = OllamaProvider("http://[bad", "m", 5, httpx.MockTransport(lambda req: httpx.Response(200, json={})))
+    p = OllamaProvider("http://host:notaport", "m", 5, httpx.MockTransport(lambda req: httpx.Response(200, json={})))
     with pytest.raises(LLMError) as e:
         p.chat("S", [Message("user", "q")], [])
     assert e.value.kind == "unavailable"
