@@ -10,7 +10,7 @@ from sklearn.pipeline import Pipeline
 
 from app.models import train
 from app.models.validation import shuffled_validation
-from app.models.train import _candidates, _diagnose, _preprocessor, fit_label, fit_label_mae, train_and_select
+from app.models.train import MAE_GAP_MIN_VS_BASELINE, _candidates, _diagnose, _preprocessor, fit_label, fit_label_mae, train_and_select
 
 
 def row(name, mean, std, train_score):
@@ -134,13 +134,29 @@ def test_fit_label_thresholds():
 
 
 def test_fit_label_mae_thresholds():
-    assert fit_label_mae(0.5, 0.30) == "good"
-    assert fit_label_mae(0.5, 0.31) == "overfitting"
-    assert fit_label_mae(0.5, 0.50) == "overfitting"
-    assert fit_label_mae(0.5, 0.51) == "overfitting_severe"
-    assert fit_label_mae(0.09, 0.9) == "no_signal"
-    assert fit_label_mae(0.10, 0.0) == "good"
-    assert fit_label_mae(0.5, -0.2) == "good"  # better on unseen rows than on training rows
+    big = 0.5  # gap vs the simple guess's error, well above MAE_GAP_MIN_VS_BASELINE
+    assert fit_label_mae(0.5, 0.30, big) == "good"
+    assert fit_label_mae(0.5, 0.31, big) == "overfitting"
+    assert fit_label_mae(0.5, 0.50, big) == "overfitting"
+    assert fit_label_mae(0.5, 0.51, big) == "overfitting_severe"
+    assert fit_label_mae(0.09, 0.9, big) == "no_signal"
+    assert fit_label_mae(0.10, 0.0, big) == "good"
+    assert fit_label_mae(0.5, -0.2, big) == "good"  # better on unseen rows than on training rows
+
+
+def test_fit_label_mae_ignores_a_gap_that_is_tiny_next_to_the_simple_guess():
+    assert MAE_GAP_MIN_VS_BASELINE == 0.05
+    # relative gap 0.9 (held-out 0.08 vs training 0.05 would be 0.375) but the gap is under 5% of the guess's error
+    assert fit_label_mae(0.96, 0.9, 0.049) == "good"
+    assert fit_label_mae(0.96, 0.9, 0.051) == "overfitting_severe"
+    assert fit_label_mae(0.96, 0.4, 0.049) == "good"
+    assert fit_label_mae(0.96, 0.4, 0.051) == "overfitting"
+
+
+def test_diagnose_near_perfect_model_is_not_called_overfitting():
+    board = [mae_row("baseline", 2.19, 2.19), mae_row("catboost", 0.08, 0.05)]  # relative gap 0.375, gap/guess 1.4%
+    _diagnose(board, "r2", skewed=True)
+    assert board[1]["gap"] == pytest.approx(0.375) and board[1]["fit"] == "good"
 
 
 def mae_row(name, cv_mae, train_mae):

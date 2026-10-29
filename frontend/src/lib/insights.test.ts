@@ -9,6 +9,16 @@ describe("pctText", () => {
     expect(pctText(4.26)).toBe("4.3%");
     expect(pctText(-12.4)).toBe("12%");
   });
+  it("never rounds a share up to 100% or down to 0% when it is not exactly that", () => {
+    expect(pctText(99.6)).toBe("99.6%");
+    expect(pctText(99.96)).toBe("99.9%");
+    expect(pctText(99.04)).toBe("99%");
+    expect(pctText(99)).toBe("99%");
+    expect(pctText(100)).toBe("100%");
+    expect(pctText(0)).toBe("0%");
+    expect(pctText(0.03)).toBe("<0.1%");
+    expect(pctText(0.4)).toBe("0.4%");
+  });
 });
 
 describe("shareInsight", () => {

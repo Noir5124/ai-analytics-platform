@@ -1,5 +1,7 @@
-import { baselineRow, bestRow, diagnosesByError, formatMetric, metricName, modelLabel } from "./predictions";
+import { baselineRow, bestRow, diagnosesByError, formatMetric, metricName, modelLabel, rankMetric, sortLeaderboard } from "./predictions";
+import type { LeaderboardRow } from "./predictions";
 import type { PredictionPayload } from "./predictions";
+import { distinctPair } from "./format";
 import { pctText } from "./insights";
 
 // ---- The plain-language answer to "Can we predict <target>?" -------------------------------------------------
@@ -201,12 +203,59 @@ export function rangeWarning(p: PredictionPayload): string | null {
   return `The range held on only ${asPct(found.holdout_coverage)} of test rows, so treat it as a rough guide.`;
 }
 
-/** "Gradient boosting and Random forest scored the same as Linear model within noise; we use the simplest". */
+/** The real models, best first on the metric the models are ranked by (the simple guess is left out). */
+const realModels = (p: PredictionPayload): LeaderboardRow[] => sortLeaderboard(p).filter((r) => r.model !== p.baseline_model);
+
+/** The model with the lowest error (or highest score) on unseen rows, whether or not it is the one in use. */
+export const topModel = (p: PredictionPayload): string | undefined => realModels(p)[0]?.model;
+
+/** "CatBoost's error was 199 lower, but that's within the normal swing between test rounds (±750), so the simpler
+ *  Gradient boosting is used." The numbers come from the leaderboard; without the top model's row it falls back to a
+ *  plain statement. */
 export function tieText(p: PredictionPayload): string | null {
   const others = p.tied_with ?? [];
   if (others.length === 0) return null;
-  const names = others.map(modelLabel).join(" and ");
-  return `${names} scored the same as ${modelLabel(p.best_model)} on unseen rows, within the usual spread, so the simplest of them is used.`;
+  const metric = rankMetric(p);
+  const top = realModels(p)[0];
+  const inUse = bestRow(p);
+  const topStat = top?.metrics[metric];
+  const useStat = inUse?.metrics[metric];
+  if (!top || top.model === p.best_model || !others.includes(top.model) || !topStat || !useStat) {
+    const names = others.map(modelLabel).join(" and ");
+    return `${names} scored the same as ${modelLabel(p.best_model)} on unseen rows, within the usual spread, so the simplest of them is used.`;
+  }
+  const error = metric === "mae";
+  const diff = Math.abs(useStat.mean - topStat.mean);
+  const shown = distinctPair(0, diff, (v) => formatMetric(metric, v))[1]; // a small gap never shows as "0"
+  const swing = distinctPair(0, topStat.std, (v) => formatMetric(metric, v))[1];
+  const lead = error
+    ? `${modelLabel(top.model)}'s error was ${shown} lower`
+    : `${modelLabel(top.model)} scored ${shown} higher on ${metricName(metric)}`;
+  const reason =
+    diff <= topStat.std
+      ? `within the normal swing between test rounds (±${swing})`
+      : error
+        ? "too small to call (under 3% of its error)"
+        : `too small to call (under ${formatMetric(metric, 0.01)})`;
+  const rest = others.filter((m) => m !== top.model);
+  const also = rest.length ? ` ${rest.map(modelLabel).join(" and ")} also scored within that range.` : "";
+  return `${lead}, but that's ${reason}, so the simpler ${modelLabel(p.best_model)} is used.${also}`;
+}
+
+/** "Random forest wasn't chosen: its error on unseen rows was higher (11,540)." for the best model that is not in use
+ *  and not tied with it. Null when there is none, or when it did not score worse. */
+export function nextBestText(p: PredictionPayload): string | null {
+  const metric = rankMetric(p);
+  const useStat = bestRow(p)?.metrics[metric];
+  const next = realModels(p).find((r) => r.model !== p.best_model && !r.tied && !(p.tied_with ?? []).includes(r.model) && !r.requires_gpu);
+  const stat = next?.metrics[metric];
+  if (!next || !stat || !useStat) return null;
+  const error = metric === "mae";
+  if (error ? stat.mean <= useStat.mean : stat.mean >= useStat.mean) return null;
+  const [shown, inUse] = distinctPair(stat.mean, useStat.mean, (v) => formatMetric(metric, v));
+  return error
+    ? `${modelLabel(next.model)} wasn't chosen: its error on unseen rows was higher (${shown} vs ${inUse}).`
+    : `${modelLabel(next.model)} wasn't chosen: its ${metricName(metric)} on unseen rows was lower (${shown} vs ${inUse}).`;
 }
 
 export function engineNote(p: PredictionPayload): string | null {

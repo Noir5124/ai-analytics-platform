@@ -9,9 +9,12 @@ export interface InsightItem {
 const OTHER = "Other";
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** "4%", "12%", "4.2%": whole numbers from 10 up, one decimal below, trailing ".0" dropped. */
+/** "4%", "12%", "4.2%": whole numbers from 10 up, one decimal below, trailing ".0" dropped. A share that is not
+ *  exactly 100% or 0% never shows as such: 99.6 stays "99.6%" (cut, not rounded up) and 0.03 shows as "<0.1%". */
 export function pctText(pct: number): string {
   const abs = Math.abs(pct);
+  if (abs > 99 && abs < 100) return `${Number((Math.floor(abs * 10 + 1e-9) / 10).toFixed(1))}%`;
+  if (abs > 0 && abs < 0.05) return "<0.1%";
   return `${abs >= 10 ? Math.round(abs) : Number(abs.toFixed(1))}%`;
 }
 
