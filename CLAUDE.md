@@ -83,7 +83,9 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   `weak_model` (best − baseline < 0.05; skewed targets: MAE < 10% better than guess) and `suspiciously_good` (best
   ≥ 0.95, or ≥ 0.85 with two inputs holding ≥ 90% of importance) flags. Leakage guard: target, id/text/cleaning-added
   columns and raw dates are excluded; role-based derivation rules (revenue ← price×quantity, late flag ←
-  delivery/promised time); |r| ≥ 0.98 and single-feature CV ≥ 0.98 are dropped, each listed with a reason. Never train
+  delivery/promised time); for number targets, a deterministic formula check (`formula_exclusions`: over pairs of the 25 numeric inputs most correlated with
+  the target, ≤20k seeded rows, |Pearson r| ≥ 0.98 with a ÷ b (b ≠ 0) or a × b, and better than either column alone by 0.02) drops the numerator of a
+  ratio / both factors of a product with the reason "<target> looks calculated as a ÷ b"; |r| ≥ 0.98 and single-feature CV ≥ 0.98 are dropped, each listed with a reason. Never train
   on imputed targets (rows with a missing target before cleaning are dropped). Classification needs 2–20 classes, ≥10
   rows each; training is capped at 50k rows (seeded sample).
 - **Validation (per dataset, deterministic; same family for CV, holdout, learning curve, tuning, conformal):**
@@ -103,7 +105,8 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   non-negative regression targets (skew > 1) → log1p for RF/boosting/CatBoost/TabICL only (not linear), and MAE drives
   best-model choice, weak flag, unstable (MAE std/mean > 0.30) and fit gap; otherwise R²/macro-F1. Every model shows
   training vs held-out score and a fit badge (good / overfitting gap > 0.10 (MAE rel. 0.30) / severe > 0.25 (0.50) /
-  no signal / unstable). Learning curve (3-fold, validation family) on the in-use model when ≤20k rows and the run is
+  no signal / unstable). For MAE fit the relative gap only counts when it is also ≥ `MAE_GAP_MIN_VS_BASELINE` = 0.05 of the simple guess's MAE
+  ((held-out − training MAE) ÷ baseline MAE), so a near-perfect model is not called overfitting; score gaps are already absolute, so R²/F1 need no such rule. Learning curve (3-fold, validation family) on the in-use model when ≤20k rows and the run is
   under 75 s; failures skip it, never fail the run.
 - **Tuning:** HGB and CatBoost only, searched inside each outer training fold (never sees the evaluation fold):
   `HalvingRandomSearchCV` (8 candidates, factor 3, 3 inner folds, seed 42, small fixed spaces) on a sample of
@@ -151,7 +154,7 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   a rough guide" (dots unchanged; classification unchanged); reliability dots can never say Good when the model does not beat the baseline. NO uppercase caution tags
   and NO stacked warning banners (the user said they "look as if it was made with AI"): weak / suspicious / leakage are
   each shown once as a short reason next to the reliability dots; the What-if tab merges its cautions (weak, leakage,
-  fallback, model note, out-of-range / p5–p95) into one muted note line in the outcome panel. Drivers are sentences, with a "patterns, not causes"
+  fallback, model note, out-of-range / p5–p95) into one muted note line in the outcome panel. Model table: the model in use is badged "In use"; a different leaderboard winner is "Lowest error" (MAE-ranked) / "Top score"; the tie and next-best lines quote the real numbers; the column is "Error on training rows" (memorisation, not used for ranking). The "R² is pulled down" note shows only for a skewed target with R² < 0.5; shares never round to 100% / 0% (`pctText`). What-if outcome panel is sticky below the top bar (`lg:top-[4.5rem]`) with its own max-height scroll. Drivers are sentences, with a "patterns, not causes"
   note. "How we know this" is collapsed by default and its charts mount only when it is open. Time-validated runs note
   "Assumes future data behaves like the past". What-if order: quick what-if presets, then the goal finder (≤3
   suggestion cards), then collapsed fine-tune sliders, then scenarios.

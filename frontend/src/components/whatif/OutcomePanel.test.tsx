@@ -29,6 +29,11 @@ describe("OutcomePanel", () => {
     expect(screen.getByTestId("outcome-note")).toHaveTextContent(/Results look too good to be true — delivery_time may leak the answer.*Almost perfectly accurate\./);
   });
 
+  it("puts a full stop between the leakage warning and the reason", () => {
+    panel({ ...model, suspiciously_good: true, leakage_warning: { features: ["delivery_time"], reason: "This model is almost perfectly accurate" } }, regression);
+    expect(screen.getByTestId("outcome-note")).toHaveTextContent("delivery_time may leak the answer. This model is almost perfectly accurate.");
+  });
+
   it("does not warn about leakage for a normal model", () => {
     panel(model, regression);
     expect(screen.queryByText(/too good to be true/)).not.toBeInTheDocument();

@@ -62,6 +62,7 @@ LC_GAP = 0.05
 # Skewed regression targets are diagnosed on typical error (MAE): R2 is dominated by a few extreme rows there.
 MAE_GAP_OVERFIT = 0.30  # relative: (held-out MAE - training MAE) / held-out MAE
 MAE_GAP_SEVERE = 0.50
+MAE_GAP_MIN_VS_BASELINE = 0.05  # the gap must also be this share of the simple guess's error: (held-out - training MAE) / baseline MAE
 MAE_NO_SIGNAL = 0.10  # MAE improvement over the simple guess below this = no signal
 LC_MAE_GAIN = 0.03  # last step lowers held-out MAE by more than this share ...
 LC_FAILED = "Learning curve could not be computed"
@@ -247,10 +248,14 @@ def fit_label(cv_score: float, baseline_score: float, gap: float) -> str:
     return "good"
 
 
-def fit_label_mae(improvement: float, rel_gap: float) -> str:
-    """Fit label from typical error: improvement over the simple guess and the relative train/held-out gap."""
+def fit_label_mae(improvement: float, rel_gap: float, gap_vs_baseline: float) -> str:
+    """Fit label from typical error: improvement over the simple guess and the relative train/held-out gap. A relative
+    gap only counts as overfitting when it is also meaningful next to the simple guess's error: a near-perfect model
+    (held-out 0.08 vs training 0.05 against a guess of 2.19) has a large relative gap but nothing worth warning about."""
     if improvement < MAE_NO_SIGNAL:
         return "no_signal"
+    if gap_vs_baseline < MAE_GAP_MIN_VS_BASELINE:
+        return "good"
     if rel_gap > MAE_GAP_SEVERE:
         return "overfitting_severe"
     if rel_gap > MAE_GAP_OVERFIT:
@@ -280,7 +285,8 @@ def _diagnose(leaderboard: list[dict], primary: str, skewed: bool) -> None:
             continue
         if skewed:
             improvement = 1 - row["cv_mae"] / base_mae if base_mae > 0 else 0.0
-            row["fit"] = fit_label_mae(improvement, row["gap"])
+            vs_guess = (row["cv_mae"] - row["train_mae"]) / base_mae if base_mae > 0 else 0.0
+            row["fit"] = fit_label_mae(improvement, row["gap"], vs_guess)
             mae_stat = row["metrics"]["mae"]
             row["unstable"] = bool(mae_stat["mean"] > 0 and mae_stat["std"] / mae_stat["mean"] > MAE_UNSTABLE_CV)
         else:

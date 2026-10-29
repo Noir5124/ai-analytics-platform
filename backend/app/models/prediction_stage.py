@@ -5,7 +5,7 @@ from app.charts.recommend import chart_for_ranking
 from app.charts.spec import clean, make_spec
 from app.kpis.timeaxis import resolve_time_axis
 from app.models.features import PredictionError, build_dataset, imputed_target_mask, usable_rows
-from app.models.leakage import derived_exclusions, leakage_exclusions
+from app.models.leakage import derived_exclusions, formula_exclusions, leakage_exclusions
 from app.models.store import dump_pipeline
 from app.models.train import train_and_select
 from app.models.validation import choose_validation
@@ -95,8 +95,10 @@ def prediction_stage(df: pd.DataFrame, ctx: StageContext) -> StageResult:
     X, y, task, excluded, rows_usable, dropped_imputed = build_dataset(df, ctx.columns, target, time_column, imputed)
     derived = derived_exclusions(ctx.columns, target, list(X.columns))
     X = X.drop(columns=[d["column"] for d in derived])
+    calculated = formula_exclusions(X, y, task, target) if not X.empty else []
+    X = X.drop(columns=[c["column"] for c in calculated])
     leaks = leakage_exclusions(X, y, task) if not X.empty else []
-    excluded = excluded + derived + leaks
+    excluded = excluded + derived + calculated + leaks
     X = X.drop(columns=[leak["column"] for leak in leaks])
     if X.empty:
         raise PredictionError("Every input column was removed as a leak of the target or derived from it.")

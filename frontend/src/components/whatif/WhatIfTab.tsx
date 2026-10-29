@@ -123,7 +123,7 @@ function Simulator({ runId, config, results }: { runId: string; config: WhatIfCo
             </div>
           </details>
         </div>
-        <Card className="h-fit space-y-4 lg:sticky lg:top-4">
+        <Card className="h-fit space-y-4 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto">
           <header className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-primary-900">Estimated outcome</h2>
             <Button variant="ghost" onClick={() => setInputs({})} disabled={changed === 0}>
