@@ -97,4 +97,30 @@ describe("Sidebar", () => {
     expect(screen.getByLabelText("Status: done").className).toMatch(/ring-white/);
     expect(screen.getByLabelText("Status: running").className).not.toMatch(/ring-white/);
   });
+
+  it("disables the Chat item with a tooltip when there is no finished run", () => {
+    render(
+      <MemoryRouter future={future}>
+        <Sidebar collapsed={false} onToggle={() => undefined} />
+      </MemoryRouter>,
+    );
+    const chat = screen.getByTitle("Run an analysis first");
+    expect(chat).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("link", { name: "Chat" })).not.toBeInTheDocument();
+  });
+
+  it("links Chat to the newest finished run with ?chat=1", () => {
+    const at = new Date().toISOString();
+    const runs: RunSummary[] = [
+      { id: "r1", dataset_id: "d1", dataset_name: "a.csv", niches: ["finance"], status: "running", progress: 40, created_at: at, finished_at: null },
+      { id: "r2", dataset_id: "d2", dataset_name: "b.csv", niches: ["finance"], status: "done", progress: 100, created_at: at, finished_at: at },
+      { id: "r3", dataset_id: "d3", dataset_name: "c.csv", niches: ["finance"], status: "done", progress: 100, created_at: at, finished_at: at },
+    ];
+    render(
+      <MemoryRouter future={future}>
+        <Sidebar collapsed={false} onToggle={() => undefined} recentRuns={runs} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Chat" })).toHaveAttribute("href", "/runs/r2?chat=1");
+  });
 });

@@ -1,5 +1,7 @@
-import { AlertTriangle } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { AlertTriangle, MessageSquare } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ChatDrawer } from "../components/chat/ChatDrawer";
 import { ResultsTabs } from "../components/results/ResultsTabs";
 import { RunProgress } from "../components/runs/RunProgress";
 import { Button } from "../components/ui/Button";
@@ -13,6 +15,24 @@ export default function RunPage() {
   const { id = "" } = useParams();
   const { data: run, isError } = useRun(id);
   const results = useRunResults(id, isFinished(run?.status));
+  const [params, setParams] = useSearchParams();
+  const [chatOpen, setChatOpen] = useState(params.get("chat") === "1");
+  const wantsChat = params.get("chat") === "1";
+  useEffect(() => {
+    if (wantsChat) setChatOpen(true);
+  }, [wantsChat]);
+  const closeChat = useCallback(() => {
+    setChatOpen(false);
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("chat");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setParams]);
+  const openTab = (tab: string) => setParams({ tab }, { replace: true });
 
   if (isError && !run) {
     return (
@@ -39,10 +59,21 @@ export default function RunPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-primary-900">{run.dataset_name}</h1>
-        <p className="text-sm text-muted-700">{run.niches.map(nicheLabel).join(" + ")}</p>
+      <header className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold text-primary-900">{run.dataset_name}</h1>
+          <p className="text-sm text-muted-700">{run.niches.map(nicheLabel).join(" + ")}</p>
+        </div>
+        {isFinished(run.status) && (
+          <Button variant="secondary" onClick={() => setChatOpen(true)}>
+            <MessageSquare className="h-4 w-4" aria-hidden="true" /> Ask the assistant
+          </Button>
+        )}
       </header>
+
+      {isFinished(run.status) && (
+        <ChatDrawer runId={run.id} open={chatOpen} results={results.data} onClose={closeChat} onCite={openTab} />
+      )}
 
       {isActive(run.status) && (
         <Card className="max-w-xl">

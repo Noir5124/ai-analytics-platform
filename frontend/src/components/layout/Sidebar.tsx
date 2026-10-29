@@ -4,6 +4,7 @@ import {
   Database,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
@@ -12,6 +13,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
 import { nicheLabel, relativeTime } from "../../lib/datasets";
+import { isFinished } from "../../lib/runs";
 import type { RunSummary } from "../../lib/runs";
 import { RunStatusDot } from "../runs/RunStatusDot";
 import { EmptyState } from "../ui/EmptyState";
@@ -47,6 +49,23 @@ function NavItem({ to, label, icon: Icon, collapsed }: { to: string; label: stri
       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
       {!collapsed && <span className="truncate">{label}</span>}
     </NavLink>
+  );
+}
+
+function ChatItem({ run, collapsed }: { run: RunSummary | undefined; collapsed: boolean }) {
+  if (run) return <NavItem to={`/runs/${run.id}?chat=1`} label="Chat" icon={MessageSquare} collapsed={collapsed} />;
+  return (
+    <button
+      type="button"
+      aria-disabled="true"
+      title="Run an analysis first"
+      aria-label={collapsed ? "Chat (run an analysis first)" : undefined}
+      onClick={(e) => e.preventDefault()}
+      className={`w-full cursor-not-allowed text-muted ${itemClass(collapsed, false).replace("text-primary-800 hover:bg-white/60", "")}`}
+    >
+      <MessageSquare className="h-5 w-5 shrink-0" aria-hidden="true" />
+      {!collapsed && <span className="truncate">Chat</span>}
+    </button>
   );
 }
 
@@ -86,6 +105,7 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
         {NAV.map((item) => (
           <NavItem key={item.to} {...item} collapsed={collapsed} />
         ))}
+        <ChatItem run={recentRuns.find((r) => isFinished(r.status))} collapsed={collapsed} />
       </nav>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-6">
