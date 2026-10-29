@@ -22,6 +22,7 @@ class ToolCall:
     id: str
     name: str
     args: dict
+    meta: dict = field(default_factory=dict)  # opaque provider data to echo back (Gemini 3 thoughtSignature)
 
 
 @dataclass

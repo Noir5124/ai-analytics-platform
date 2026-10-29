@@ -5,6 +5,7 @@ import pytest
 from app.chat import ratelimit
 from app.chat.llm import LLMResponse, ToolCall
 from app.chat.router import get_chat_provider
+from app.core.config import get_settings
 from app.runs.models import AnalysisRun
 from tests.chat.fakes import ScriptedProvider
 from tests.simulate.helpers import dataset, run
@@ -15,6 +16,15 @@ def _fresh_rate_limit():
     ratelimit.reset()
     yield
     ratelimit.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_provider(monkeypatch):
+    """The developer's .env may configure a real provider; these tests assume none unless they override it."""
+    monkeypatch.setenv("LLM_PROVIDER", "none")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture

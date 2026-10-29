@@ -205,3 +205,40 @@ def test_payload_has_no_empty_object_schemas():
     assert by["get_trend"]["parameters"]["required"] == ["metric"]
     assert by["suggest_changes"]["parameters"]["properties"]["goal"]["properties"]["change_pct"] == {
         "type": "number", "description": by["suggest_changes"]["parameters"]["properties"]["goal"]["properties"]["change_pct"]["description"]}
+
+
+def test_thought_signature_is_echoed_back_with_the_function_call():
+    """Gemini 3 rejects a tool round-trip whose functionCall part lost its thoughtSignature."""
+    bodies = []
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        if len(bodies) == 1:
+            return ok([{"functionCall": {"name": "get_kpis", "args": {}}, "thoughtSignature": "sig-abc"}])
+        return ok([{"text": "done"}])
+
+    p = provider(handler)
+    first = p.chat("sys", [Message("user", "q")], [TOOL])
+    call = first.tool_calls[0]
+    history = [
+        Message("user", "q"),
+        Message("assistant", "", tool_calls=[call]),
+        Message("tool", '{"kpis": []}', tool_call_id=call.id, name="get_kpis"),
+    ]
+    p.chat("sys", history, [TOOL])
+    model_turn = bodies[1]["contents"][1]
+    assert model_turn["role"] == "model"
+    assert model_turn["parts"][0] == {"functionCall": {"name": "get_kpis", "args": {}}, "thoughtSignature": "sig-abc"}
+
+
+def test_function_call_without_signature_sends_none():
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return ok([{"text": "done"}])
+
+    history = [Message("user", "q"), Message("assistant", "", tool_calls=[ToolCall("call_0", "get_kpis", {})]),
+               Message("tool", "{}", tool_call_id="call_0", name="get_kpis")]
+    provider(handler).chat("sys", history, [TOOL])
+    assert seen["body"]["contents"][1]["parts"][0] == {"functionCall": {"name": "get_kpis", "args": {}}}

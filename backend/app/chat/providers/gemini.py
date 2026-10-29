@@ -25,6 +25,14 @@ def _declaration(tool: ToolSpec) -> dict:
     return decl
 
 
+def _call_part(call: ToolCall) -> dict:
+    """Gemini 3 requires each functionCall to come back with the thoughtSignature it was issued with."""
+    part: dict = {"functionCall": {"name": call.name, "args": call.args}}
+    if call.meta.get("thought_signature"):
+        part["thoughtSignature"] = call.meta["thought_signature"]
+    return part
+
+
 class GeminiProvider:
     name = "gemini"
 
@@ -44,7 +52,7 @@ class GeminiProvider:
                 prev_tool = False
             elif m.role == "assistant":
                 parts: list[dict] = [{"text": m.content}] if m.content else []
-                parts += [{"functionCall": {"name": c.name, "args": c.args}} for c in m.tool_calls]
+                parts += [_call_part(c) for c in m.tool_calls]
                 out.append({"role": "model", "parts": parts or [{"text": ""}]})
                 prev_tool = False
             else:
@@ -85,7 +93,9 @@ class GeminiProvider:
             fc = part.get("functionCall")
             if isinstance(fc, dict) and fc.get("name"):
                 args = fc.get("args")
-                calls.append(ToolCall(id=f"call_{len(calls)}", name=fc["name"], args=args if isinstance(args, dict) else {}))
+                sig = part.get("thoughtSignature")
+                calls.append(ToolCall(id=f"call_{len(calls)}", name=fc["name"], args=args if isinstance(args, dict) else {},
+                                      meta={"thought_signature": sig} if isinstance(sig, str) and sig else {}))
         text = "".join(texts)
         if not text and not calls:
             if cand.get("finishReason") in ("SAFETY", "RECITATION"):
