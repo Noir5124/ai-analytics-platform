@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { DataPreviewTable } from "../components/DataPreviewTable";
+import { RoleSuggestions } from "../components/RoleSuggestions";
 import { RoleTable, USAGE_SECTIONS } from "../components/RoleTable";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -135,6 +136,7 @@ export default function RolesReviewPage() {
         >
           {usageSummary}
         </p>
+        <RoleSuggestions datasetId={id} onAccept={(col, role) => setOverrides((o) => ({ ...o, [col]: role }))} />
         <RoleTable columns={columns} onChange={(col, role) => setOverrides((o) => ({ ...o, [col]: role }))} />
       </section>
 

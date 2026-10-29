@@ -16,10 +16,10 @@ auto-forecast, counterfactual suggestions, business-first Predictions/What-if UI
 with Phase 4 on 2026-10-29. **Deferred until after Phase 5:** Task 7 (offline evaluation suite) and the GPU build / TabICL run on
 the GTX 1650 (switch `backend/Dockerfile.gpu` to a prebuilt PyTorch CUDA base image first: the staged torch wheel
 downloads failed on earlier builds).
-**Next / in progress: Phase 5** (branch `phase5-assistant`) - decision-support chatbot
-(pluggable LLMProvider with Gemini as the first adapter, key in `.env`; read-only result tools; AI role suggestions);
-needs a plan (superpowers:writing-plans), then subagent-driven execution (keep usage lean: sonnet implementers/
-reviewers, haiku for small re-reviews, opus only for the final whole-branch review; pair small tasks).
+**Phase 5 near completion** (branch `phase5-assistant`): decision-support chatbot (pluggable LLMProvider, Gemini first,
+key in `.env`; read-only result tools; number verifier; chat drawer) and AI role suggestions are built. Remaining: the live
+Gemini check with the user, the final whole-branch review, merge to master (needs user approval), then the deferred Task 7 / GPU run.
+Execution style: subagent-driven (keep usage lean: sonnet implementers/reviewers, haiku for small re-reviews, opus only for the final whole-branch review).
 Spec: `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md` (source of truth, incl. §12 amendment).
 Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders; use niches Supply Chain + Sales/Retail).
 
@@ -73,7 +73,27 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
 - **Analytics/charts:** sum only ADDITIVE_ROLES (revenue, cost, profit, quantity, weight, distance, …), else mean;
   privacy floor: dimensions >200 distinct or >50% unique skipped, groups <5 rows folded/omitted; payloads are
   aggregates only (scatter ≤500 sampled points flagged `contains_points`, to be stripped from LLM tools).
-- **AI role suggestions** deferred to Phase 5 (LLM proposes from names+types only, user confirms).
+- **AI role suggestions:** `POST /api/datasets/{id}/roles/suggest` sends the LLM column names and types only (never
+  values), for columns with no role and type not id/text (<=50 candidates). Nothing is saved: the Roles page lists
+  column -> role + reason with Accept (fills the page's pending overrides) / Dismiss; the normal Save persists. The button shows
+  only when `/api/chat/status` says configured. Empty: "No suggestions: the remaining columns don't match a known role."
+- **Assistant (Phase 5):** settings `LLM_PROVIDER` (gemini | claude | openai | ollama | none, default none), `LLM_TIMEOUT_S`
+  (60), `GEMINI_API_KEY`/`GEMINI_MODEL` (gemini-2.5-flash), `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL`, `OPENAI_API_KEY`/
+  `OPENAI_MODEL`, `OLLAMA_BASE_URL`/`OLLAMA_MODEL`; keys only in `.env`, never logged or returned. Read-only tools over
+  the stored run results, scoped to the owner's run: `get_run_overview`, `get_kpis`, `get_quality_report`,
+  `get_segment_breakdown`, `get_trend`, `get_model_summary`, `get_forecast`, `run_whatif`, `suggest_changes`. Privacy:
+  tool output passes `strip_private` (drops `holdout_points`, `points`, `learning_curve`, and `data` of charts flagged
+  `contains_points`) and `cap` (12,000 JSON chars; longest lists cut, marked `truncated`); the LLM never sees raw rows.
+  Citations: tool results carry `cite` ids (`[kpi:id]`, `[chart:id]`, `[model]`, `[quality]`, `[forecast]`, `[whatif]`,
+  `[run]`); markers are stripped from the text and returned as chips that open the matching tab; unknown ids are dropped.
+  Verifier: every non-trivial number in a reply (skips integers <=10 and years 1900-2100) must match a number in this
+  session's tool results (rounded to the digits written, scaled k/M/bn, percent may match a fraction); misses are listed
+  per message as `unverified` and shown as one muted "Unverified" chip (tooltip lists them), nothing is rewritten.
+  Limits: 20 requests/min/user (shared by chat and role suggestions, 429 `rate_limited`), 5 tool rounds per answer, 4
+  tool calls per round, last 20 messages of history. Error codes (flat `{code, message, details}`): `assistant_not_configured`
+  503, `run_not_finished` 409, `llm_unavailable` 502, `llm_rate_limited` 429, `llm_bad_response` 502, `rate_limited` 429.
+  UI: "Ask the assistant" button on finished runs opens a right drawer; not configured shows "The assistant isn't set up yet."
+  with the reason; no uppercase tags or warning banners.
 - **UI:** Overview = score card (before→after, dimension bars) + icon tiles + "What cleaning did" + "Top issues";
   Data Quality chart = dumbbell before→after on a zoomed axis. KPI cards: hero row of 3, colour by meaning
   (improving green / worsening red), category accent palette (cat-* tokens), area trend with min/max markers;
@@ -228,6 +248,8 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"                    
 docker compose up -d --build                          # app :5173, API :8000
 docker compose stop backend && docker compose --profile gpu up -d --build --no-deps backend-gpu   # optional GPU backend (NVIDIA; runs INSTEAD of backend, same port)
 docker compose stop backend-gpu && docker compose up -d backend                                  # back to the CPU backend
+# enable the assistant: in .env set LLM_PROVIDER=gemini and GEMINI_API_KEY=<key> (see .env.example), then:
+docker compose up -d backend                          # restart so the backend reads the new env
 docker compose run --rm backend pytest                # backend tests
 docker compose run --rm frontend npx vitest run       # frontend tests
 cd e2e && npx playwright test                         # E2E (stack running; PW_CHANNEL=chrome to use installed Chrome)

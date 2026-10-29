@@ -46,6 +46,25 @@ docker compose stop backend-gpu && docker compose up -d backend    # back to the
 The GPU image is not yet verified on the project's GTX 1650 (planned after Phase 5). `backend-gpu` takes over the `backend` network name, so the frontend and database need no changes. Model weights are
 downloaded once while building the image; running it never touches the network.
 
+## AI assistant (optional)
+
+The decision-support assistant answers questions about a finished run and can suggest column roles. It is off by default.
+Choose a provider in `.env` (`gemini`, `claude`, `openai` or `ollama`) and add its key, for example:
+
+```
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=<your key>
+```
+
+then restart the backend with `docker compose up -d backend`. Other settings are listed in `.env.example`.
+
+- Answers come from tools that read your stored results; the model never receives raw rows, only aggregates.
+- Numbers in replies are checked against those results; any that cannot be found are marked "Unverified".
+- Role suggestions use column names and types only. Nothing is applied until you accept a suggestion and save.
+- Limit: 20 assistant requests per minute per user.
+
+Without a provider the app works as before and the assistant drawer explains how to set one up.
+
 ## Tests
 
 ```bash

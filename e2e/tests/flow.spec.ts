@@ -86,6 +86,11 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
   await page.getByRole("tab", { name: "Cleaning Report" }).click();
   await expect(page.getByRole("table").locator("tbody tr").first()).toBeVisible();
 
+  // the assistant is not configured in E2E (LLM_PROVIDER unset): the drawer explains how to set it up
+  await page.getByRole("button", { name: /Ask the assistant/ }).click();
+  await expect(page.getByText("The assistant isn't set up yet.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
   const recent = page.getByRole("region", { name: "Recent Runs" });
   await expect(recent.getByRole("link", { name: /delivery_logistics/ })).toBeVisible();
   await expect(recent.getByLabel("Status: done")).toBeVisible();
@@ -137,7 +142,7 @@ test("predict revenue -> forecast -> what-if -> save a scenario", async ({ page 
   // the evidence is collapsed until asked for
   await expect(panel.getByTestId("model-headline")).toBeHidden();
   await panel.getByText("How we know this").click();
-  await expect(panel.getByTestId("model-headline")).toContainText("Best model:");
+  await expect(panel.getByTestId("model-headline")).toContainText("Model in use:");
   await expect(panel.getByRole("table")).toContainText("Simple guess");
   await expect(panel.getByTestId("forecast-chart")).toBeVisible();
 
