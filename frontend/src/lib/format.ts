@@ -75,3 +75,24 @@ export function formatWhole(value: number | null | undefined, unit?: string | nu
   }
   return `${nf(0, 0).format(value)}${SUFFIX[unit ?? ""] ?? ""}`;
 }
+
+const sig = (v: number, digits: number): string => new Intl.NumberFormat("en-US", { maximumSignificantDigits: digits }).format(v);
+
+/** A formatter for a set of numbers that are shown side by side: `base` when it keeps every different value
+ *  looking different, else the fewest significant digits (3 or 4) that do. Equal values stay equal. */
+export function distinctFormatter(values: number[], base: (v: number) => string): (v: number) => string {
+  const unique = [...new Set(values.filter(Number.isFinite))];
+  const distinct = (f: (v: number) => string) => new Set(unique.map(f)).size === unique.length;
+  if (distinct(base)) return base;
+  for (const digits of [3, 4]) {
+    const f = (v: number) => sig(v, digits);
+    if (distinct(f)) return f;
+  }
+  return base;
+}
+
+/** Two compared numbers as text that never look equal when they are not: distinctPair(0.0812, 0.0835) is ["0.0812", "0.0835"]. */
+export function distinctPair(a: number, b: number, base: (v: number) => string = (v) => formatValue(v, "none")): [string, string] {
+  const f = distinctFormatter([a, b], base);
+  return [f(a), f(b)];
+}

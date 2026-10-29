@@ -1,5 +1,6 @@
 import { topModel } from "../../lib/answer";
-import { fitInfo, formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, rankMetric, sortLeaderboard, TRAIN_SCORE_HELP, trainScoreHeader, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
+import { distinctFormatter } from "../../lib/format";
+import { fitInfo, formatMetric, METRIC_HELP, metricName, metricsFor, modelLabel, rankMetric, sortLeaderboard, TRAIN_SCORE_HELP, trainScoreHeader, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
 import type { LeaderboardRow, PredictionPayload } from "../../lib/predictions";
 import { Badge } from "../ui/Badge";
 
@@ -12,8 +13,9 @@ function MetricHead({ k, ranked = false }: { k: string; ranked?: boolean }) {
   );
 }
 
-function MetricCell({ k, row }: { k: string; row: LeaderboardRow }) {
-  return <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{row.metrics[k] ? formatStat(k, row.metrics[k]) : "—"}</td>;
+function MetricCell({ k, row, fmt }: { k: string; row: LeaderboardRow; fmt: (v: number) => string }) {
+  const stat = row.metrics[k];
+  return <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{stat ? `${fmt(stat.mean)} (± ${formatMetric(k, stat.std)})` : "—"}</td>;
 }
 
 function tunedTitle(row: LeaderboardRow): string {
@@ -77,6 +79,8 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
   const metrics = [ranked, ...all.filter((k) => k !== ranked)].filter((k) => all.includes(k));
   const [primary, ...others] = metrics;
   const rows = sortLeaderboard(prediction);
+  // two models whose scores would print the same get enough digits to tell them apart
+  const fmt = (k: string) => distinctFormatter(rows.flatMap((r) => (r.metrics[k] ? [r.metrics[k].mean] : [])), (v) => formatMetric(k, v));
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
@@ -111,7 +115,7 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
                     {baseline && <span className="text-xs font-normal">always predicts the average or most common value</span>}
                   </span>
                 </th>
-                {primary && <MetricCell k={primary} row={r} />}
+                {primary && <MetricCell k={primary} row={r} fmt={fmt(primary)} />}
                 <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums" data-testid={`train-${r.model}`}>
                   {trainScoreText(prediction, r)}
                 </td>
@@ -119,7 +123,7 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
                   <FitCell row={r} />
                 </td>
                 {others.map((k) => (
-                  <MetricCell key={k} k={k} row={r} />
+                  <MetricCell key={k} k={k} row={r} fmt={fmt(k)} />
                 ))}
               </tr>
             );

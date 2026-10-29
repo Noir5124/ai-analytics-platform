@@ -52,4 +52,18 @@ describe("ModelLeaderboard labels", () => {
     expect(screen.getByText("Severe overfitting")).toHaveClass("whitespace-nowrap");
     expect(screen.getByText("Good fit")).toHaveClass("whitespace-nowrap");
   });
+
+  it("shows more digits when two models' errors would print the same", () => {
+    const p = board({
+      tied_with: [],
+      leaderboard: [
+        { model: "baseline", metrics: { r2: { mean: 0, std: 0 }, mae: { mean: 2.19, std: 0.1 } } },
+        { model: "catboost", metrics: { r2: { mean: 0.99, std: 0 }, mae: { mean: 0.0812, std: 0.005 } }, tied: false },
+        { model: "gradient_boosting", metrics: { r2: { mean: 0.99, std: 0 }, mae: { mean: 0.0835, std: 0.005 } }, tied: false },
+      ],
+    });
+    render(<ModelLeaderboard prediction={p} />);
+    expect(within(screen.getByTestId("model-row-catboost")).getByText(/^0\.0812 \(±/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("model-row-gradient_boosting")).getByText(/^0\.0835 \(±/)).toBeInTheDocument();
+  });
 });

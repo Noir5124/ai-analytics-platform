@@ -34,10 +34,10 @@ describe("run options", () => {
 
 describe("prediction wording", () => {
   it("writes the headline with the spread and the simple-guess score", () => {
-    expect(headline(prediction())).toBe("Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
+    expect(headline(prediction())).toBe("Model in use: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
   });
 
-  it("says 'Best of the trained models' when the best does not beat the simple guess", () => {
+  it("says the model in use does not beat the simple guess when the best does not beat it", () => {
     const p = prediction({
       leaderboard: [
         { model: "baseline", metrics: { r2: { mean: 0, std: 0 } } },
@@ -45,7 +45,7 @@ describe("prediction wording", () => {
       ],
       best_model: "linear",
     });
-    expect(headline(p)).toBe("Best of the trained models: Linear model · R² -0.02 (± 0.05) vs simple guess 0.00");
+    expect(headline(p)).toBe("Model in use (does not beat the simple guess): Linear model · R² -0.02 (± 0.05) vs simple guess 0.00");
   });
 
   it("shows three decimals from 0.995 so near-perfect is not rounded to 1.00", () => {
@@ -129,8 +129,8 @@ describe("fit wording", () => {
 
   it("describes the headline by error improvement for number targets", () => {
     const p = prediction({ mae_improvement_vs_baseline: 0.5 });
-    expect(headline(p)).toBe("Best model: Gradient boosting · Typical error 50% lower than the simple guess (MAE 500 vs 900) · R² 0.62 (± 0.03)");
-    expect(headline(prediction({ mae_improvement_vs_baseline: null }))).toBe("Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
+    expect(headline(p)).toBe("Model in use: Gradient boosting · Typical error 50% lower than the simple guess (MAE 500 vs 900) · R² 0.62 (± 0.03)");
+    expect(headline(prediction({ mae_improvement_vs_baseline: null }))).toBe("Model in use: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
   });
 
   it("writes the imbalance and log-scale notes only when they apply", () => {

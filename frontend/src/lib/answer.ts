@@ -1,6 +1,7 @@
 import { baselineRow, bestRow, diagnosesByError, formatMetric, metricName, modelLabel, rankMetric, sortLeaderboard } from "./predictions";
 import type { LeaderboardRow } from "./predictions";
 import type { PredictionPayload } from "./predictions";
+import { distinctPair } from "./format";
 import { pctText } from "./insights";
 
 // ---- The plain-language answer to "Can we predict <target>?" -------------------------------------------------
@@ -225,12 +226,14 @@ export function tieText(p: PredictionPayload): string | null {
   }
   const error = metric === "mae";
   const diff = Math.abs(useStat.mean - topStat.mean);
+  const shown = distinctPair(0, diff, (v) => formatMetric(metric, v))[1]; // a small gap never shows as "0"
+  const swing = distinctPair(0, topStat.std, (v) => formatMetric(metric, v))[1];
   const lead = error
-    ? `${modelLabel(top.model)}'s error was ${formatMetric(metric, diff)} lower`
-    : `${modelLabel(top.model)} scored ${formatMetric(metric, diff)} higher on ${metricName(metric)}`;
+    ? `${modelLabel(top.model)}'s error was ${shown} lower`
+    : `${modelLabel(top.model)} scored ${shown} higher on ${metricName(metric)}`;
   const reason =
     diff <= topStat.std
-      ? `within the normal swing between test rounds (±${formatMetric(metric, topStat.std)})`
+      ? `within the normal swing between test rounds (±${swing})`
       : error
         ? "too small to call (under 3% of its error)"
         : `too small to call (under ${formatMetric(metric, 0.01)})`;
@@ -244,14 +247,15 @@ export function tieText(p: PredictionPayload): string | null {
 export function nextBestText(p: PredictionPayload): string | null {
   const metric = rankMetric(p);
   const useStat = bestRow(p)?.metrics[metric];
-  const next = realModels(p).find((r) => r.model !== p.best_model && !r.tied && !r.requires_gpu);
+  const next = realModels(p).find((r) => r.model !== p.best_model && !r.tied && !(p.tied_with ?? []).includes(r.model) && !r.requires_gpu);
   const stat = next?.metrics[metric];
   if (!next || !stat || !useStat) return null;
   const error = metric === "mae";
   if (error ? stat.mean <= useStat.mean : stat.mean >= useStat.mean) return null;
+  const [shown] = distinctPair(stat.mean, useStat.mean, (v) => formatMetric(metric, v));
   return error
-    ? `${modelLabel(next.model)} wasn't chosen: its error on unseen rows was higher (${formatMetric(metric, stat.mean)}).`
-    : `${modelLabel(next.model)} wasn't chosen: its ${metricName(metric)} on unseen rows was lower (${formatMetric(metric, stat.mean)}).`;
+    ? `${modelLabel(next.model)} wasn't chosen: its error on unseen rows was higher (${shown}).`
+    : `${modelLabel(next.model)} wasn't chosen: its ${metricName(metric)} on unseen rows was lower (${shown}).`;
 }
 
 export function engineNote(p: PredictionPayload): string | null {

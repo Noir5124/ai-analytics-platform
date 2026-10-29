@@ -309,7 +309,7 @@ export function headline(p: PredictionPayload): string {
   const base = baselineRow(p)?.metrics[p.primary_metric];
   const gain = p.mae_improvement_vs_baseline;
   const noBetter = diagnosesByError(p) && typeof gain === "number" ? gain <= 0 : !!best && !!base && best.mean <= base.mean;
-  const lead = noBetter ? "Best of the trained models" : "Best model";
+  const lead = noBetter ? "Model in use (does not beat the simple guess)" : "Model in use";
   if (!best) return `${lead}: ${modelLabel(p.best_model)}`;
   const mae = bestRow(p)?.metrics.mae;
   const baseMae = baselineRow(p)?.metrics.mae;

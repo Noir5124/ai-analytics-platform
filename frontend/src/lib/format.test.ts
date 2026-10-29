@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAxis, formatValue, formatValueCompact, isCompacted } from "./format";
+import { distinctFormatter, distinctPair, formatAxis, formatValue, formatValueCompact, isCompacted } from "./format";
 
 describe("formatValue", () => {
   it.each([
@@ -56,5 +56,22 @@ describe("formatValueCompact", () => {
     expect(isCompacted(1_200_000, "currency")).toBe(true);
     expect(isCompacted(1_200, "currency")).toBe(false);
     expect(isCompacted(null, "currency")).toBe(false);
+  });
+});
+
+describe("distinctPair", () => {
+  it("adds digits only when two different numbers would look equal", () => {
+    expect(distinctPair(0.0812, 0.0835)).toEqual(["0.0812", "0.0835"]);
+    expect(distinctPair(0.081, 0.0835)).toEqual(["0.081", "0.0835"]);
+    expect(distinctPair(34.31, 34.39)).toEqual(["34.31", "34.39"]);
+    expect(distinctPair(11540, 12000)).toEqual(["11,540", "12,000"]);
+  });
+  it("keeps equal numbers equal and stops at four significant digits", () => {
+    expect(distinctPair(0.08, 0.08)).toEqual(["0.08", "0.08"]);
+    expect(distinctPair(0.0812341, 0.0812344)[0]).toBe(distinctPair(0.0812341, 0.0812344)[1]);
+  });
+  it("picks one precision for a whole column", () => {
+    const f = distinctFormatter([0.0812, 0.0835, 0.2], (v) => v.toFixed(2));
+    expect([0.0812, 0.0835, 0.2].map(f)).toEqual(["0.0812", "0.0835", "0.2"]);
   });
 });

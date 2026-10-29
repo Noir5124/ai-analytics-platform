@@ -26,7 +26,7 @@ const openHow = async () => {
 describe("PredictionsTab model card", () => {
   it("leads with the plain-language headline and explains every metric", () => {
     renderTab(prediction());
-    expect(screen.getByTestId("model-headline")).toHaveTextContent("Best model: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
+    expect(screen.getByTestId("model-headline")).toHaveTextContent("Model in use: Gradient boosting · R² 0.62 (± 0.03) vs simple guess 0.00");
     expect(screen.getByText(/share of variation explained \(1 = perfect/)).toBeInTheDocument();
     expect(screen.getByText("typical error, in the target's units")).toBeInTheDocument();
     expect(screen.getByText("typical error, penalising big misses")).toBeInTheDocument();
@@ -235,7 +235,7 @@ describe("PredictionsTab headline variants and notes", () => {
   it("leads a number target with the error improvement when known", () => {
     renderTab(prediction({ mae_improvement_vs_baseline: 0.444 }));
     expect(screen.getByTestId("model-headline")).toHaveTextContent(
-      "Best model: Gradient boosting · Typical error 44% lower than the simple guess (MAE 500 vs 900) · R² 0.62 (± 0.03)",
+      "Model in use: Gradient boosting · Typical error 44% lower than the simple guess (MAE 500 vs 900) · R² 0.62 (± 0.03)",
     );
   });
 
@@ -363,9 +363,9 @@ describe("PredictionsTab skewed targets rank by typical error", () => {
 
   it("describes the MAE-selected model in the headline, and is cautious when it is no better than the simple guess", () => {
     renderTab(board());
-    expect(screen.getByTestId("model-headline")).toHaveTextContent("Best model: Gradient boosting · Typical error 50% lower");
+    expect(screen.getByTestId("model-headline")).toHaveTextContent("Model in use: Gradient boosting · Typical error 50% lower");
     renderTab({ ...board(), mae_improvement_vs_baseline: -0.1 });
-    expect(screen.getAllByTestId("model-headline")[1]).toHaveTextContent("Best of the trained models: Gradient boosting");
+    expect(screen.getAllByTestId("model-headline")[1]).toHaveTextContent("Model in use (does not beat the simple guess): Gradient boosting");
   });
 });
 

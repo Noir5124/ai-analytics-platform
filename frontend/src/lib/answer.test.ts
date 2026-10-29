@@ -215,6 +215,26 @@ describe("how it was checked", () => {
       expect(nextBestText(skewedBoard())).toBe("Random forest wasn't chosen: its error on unseen rows was higher (11,540).");
     });
 
+    it("never shows two different errors as the same number", () => {
+      const p = skewedBoard({
+        tied_with: [],
+        leaderboard: [
+          { model: "baseline", metrics: { r2: { mean: 0, std: 0 }, mae: { mean: 2.19, std: 0.1 } } },
+          { model: "random_forest", metrics: { r2: { mean: 0.99, std: 0 }, mae: { mean: 0.0812, std: 0.005 } }, tied: false },
+          { model: "gradient_boosting", metrics: { r2: { mean: 0.99, std: 0 }, mae: { mean: 0.0835, std: 0.005 } }, tied: false },
+        ],
+      });
+      p.best_model = "random_forest";
+      expect(nextBestText(p)).toBe("Gradient boosting wasn't chosen: its error on unseen rows was higher (0.0835).");
+    });
+
+    it("does not call a tied model 'not chosen'", () => {
+      const p = skewedBoard({ tied_with: ["catboost"] });
+      p.leaderboard = p.leaderboard.map((r) => (r.model === "random_forest" ? { ...r, tied: false } : r.model === "linear" ? { ...r, tied: true } : r));
+      p.tied_with = ["catboost", "random_forest"]; // listed as tied even though a row flag is missing
+      expect(nextBestText(p)).toBeNull(); // every other real model is tied
+    });
+
     it("uses scores for class and symmetric number targets, and nothing when there is no other model", () => {
       const p = prediction({
         best_model: "linear",
