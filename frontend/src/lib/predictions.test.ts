@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRunOptions, confusionInsight, formatMetric, forecastInsight, getForecast, getPrediction, headline, horizonLabel, initialOptions,
-  fitBanners, imbalanceNote, seasonalNote, learningCurveChart, learningCurveInsight, skewedR2Note, trainScoreHeader, trainScoreText, leakageBannerText, logScaleNote, missingOption, sortLeaderboard,
+  fitBanners, imbalanceNote, seasonalNote, learningCurveChart, learningCurveInsight, skewedR2Note, predictionInsights, trainScoreHeader, trainScoreText, leakageBannerText, logScaleNote, missingOption, sortLeaderboard,
 } from "./predictions";
 import type { ForecastPayload } from "./predictions";
 import { prediction } from "./predictionFixtures";
@@ -147,9 +147,34 @@ describe("fit wording", () => {
   });
 });
 
+describe("explained-variance sentence", () => {
+  const r2 = (mean: number) =>
+    prediction({
+      leaderboard: [
+        { model: "baseline", metrics: { r2: { mean: 0, std: 0 } } },
+        { model: "gradient_boosting", metrics: { r2: { mean, std: 0.01 } } },
+      ],
+    });
+  it("never rounds a share up to 100%", () => {
+    expect(predictionInsights(r2(0.996))[0]).toContain("explains 99.6% of the variation");
+    expect(predictionInsights(r2(0.62))[0]).toContain("explains 62% of the variation");
+  });
+});
+
 describe("skewed target wording", () => {
   it("only notes R2 for a skewed number target", () => {
-    expect(skewedR2Note(prediction({ skewed_target: true }))).toMatch(/pulled down by a few extreme values/);
+    const lowR2 = (r2: number) =>
+      prediction({
+        skewed_target: true,
+        leaderboard: [
+          { model: "baseline", metrics: { r2: { mean: 0, std: 0 } } },
+          { model: "gradient_boosting", metrics: { r2: { mean: r2, std: 0.03 } } },
+        ],
+      });
+    expect(skewedR2Note(lowR2(0.3))).toMatch(/pulled down by a few extreme values/);
+    expect(skewedR2Note(lowR2(0.499))).toMatch(/pulled down/);
+    expect(skewedR2Note(lowR2(0.5))).toBeNull();
+    expect(skewedR2Note(lowR2(0.996))).toBeNull(); // R² of 0.996 is not "pulled down"
     expect(skewedR2Note(prediction({ skewed_target: false }))).toBeNull();
     expect(skewedR2Note(prediction({ task: "classification", skewed_target: true }))).toBeNull();
   });
@@ -157,9 +182,9 @@ describe("skewed target wording", () => {
   it("reads training error from train_mae when diagnosing by error", () => {
     const p = prediction({ diagnostic_metric: "mae" });
     const row = { model: "linear", metrics: {}, train: 0.2, train_mae: 123.4 };
-    expect(trainScoreHeader(p)).toBe("Training error (MAE)");
+    expect(trainScoreHeader(p)).toBe("Error on training rows");
     expect(trainScoreText(p, row)).toBe("123.4");
-    expect(trainScoreHeader(prediction())).toBe("Training score");
+    expect(trainScoreHeader(prediction())).toBe("Score on training rows");
     expect(trainScoreText(prediction(), row)).toBe("0.20");
     expect(trainScoreText(p, { model: "x", metrics: {} })).toBe("—");
   });

@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { engineNote, rangeCheckText, skippedText, tieText } from "../../lib/answer";
+import { engineNote, nextBestText, rangeCheckText, skippedText, tieText } from "../../lib/answer";
 import type { ChartSpec } from "../../lib/charts";
 import {
   baselineRow, bestRow, confusionInsight, formatMetric, formatStat, headline, imbalanceNote, importanceInsight, learningCurveChart,
@@ -186,6 +186,7 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
   const insights = predictionInsights(prediction);
   const r2Note = skewedR2Note(prediction);
   const tie = tieText(prediction);
+  const nextBest = nextBestText(prediction);
   const rangeCheck = rangeCheckText(prediction);
   return (
     <details data-testid="how-we-know" data-charts={open ? "mounted" : "closed"} onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-xl border border-frost bg-white shadow-sm">
@@ -225,6 +226,11 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
           {tie && (
             <p data-testid="tie-note" className="text-xs text-muted-700">
               {tie}
+            </p>
+          )}
+          {nextBest && (
+            <p data-testid="next-best-note" className="text-xs text-muted-700">
+              {nextBest}
             </p>
           )}
           <EngineNotes prediction={prediction} />

@@ -51,7 +51,7 @@ describe("PredictionsTab model card", () => {
     const baseline = screen.getByTestId("model-row-baseline");
     expect(baseline).toHaveClass("text-muted-700");
     expect(within(baseline).getByText("0.00 (± 0.00)")).toBeInTheDocument();
-    expect(within(screen.getByTestId("model-row-gradient_boosting")).getByText("Best")).toBeInTheDocument();
+    expect(within(screen.getByTestId("model-row-gradient_boosting")).getByText("In use")).toBeInTheDocument();
   });
 
   it("shows classification metrics and the confusion matrix", async () => {
@@ -311,13 +311,14 @@ describe("PredictionsTab skewed number targets", () => {
 
   it("shows training error (MAE) instead of the training score", () => {
     renderTab(skewed());
-    expect(screen.getByText("Training error (MAE)")).toBeInTheDocument();
-    expect(screen.queryByText("Training score")).not.toBeInTheDocument();
+    expect(screen.getByText("Error on training rows")).toBeInTheDocument();
+    expect(screen.queryByText(/Training (score|error)/)).not.toBeInTheDocument();
     expect(within(screen.getByTestId("model-row-gradient_boosting")).getByTestId("train-gradient_boosting")).toHaveTextContent("320");
   });
 
-  it("explains that R² is pulled down by extreme values", () => {
-    renderTab(skewed());
+  it("explains that R² is pulled down by extreme values, only when R² is low", () => {
+    const low = skewed();
+    renderTab({ ...low, leaderboard: low.leaderboard.map((r) => (r.model === "gradient_boosting" ? { ...r, metrics: { ...r.metrics, r2: { mean: 0.3, std: 0.05 } } } : r)) });
     expect(screen.getByTestId("r2-note")).toHaveTextContent("R² is pulled down by a few extreme values — typical error is the better guide here.");
   });
 
@@ -329,7 +330,7 @@ describe("PredictionsTab skewed number targets", () => {
 
   it("keeps the score header, no R² note and a plain curve for ordinary targets", () => {
     renderTab(withFit({ learning_curve: { sizes: [1, 2, 3, 4], train: [0.9, 0.8, 0.7, 0.7], cv: [0.3, 0.4, 0.5, 0.5], more_data_helps: false } }));
-    expect(screen.getByText("Training score")).toBeInTheDocument();
+    expect(screen.getByText("Score on training rows")).toBeInTheDocument();
     expect(screen.queryByTestId("r2-note")).not.toBeInTheDocument();
     expect(screen.queryByText("Typical error (lower is better)")).not.toBeInTheDocument();
   });
@@ -427,7 +428,7 @@ describe("PredictionsTab business-first answer", () => {
     expect(within(screen.getByTestId("model-row-linear")).queryByText("Tuned")).not.toBeInTheDocument();
     expect(screen.getByTestId("skipped-tabicl")).toHaveTextContent("Deep-learning model skipped — no GPU available");
     expect(screen.getByTestId("engine-note")).toHaveTextContent("CPU");
-    expect(screen.getByTestId("tie-note")).toHaveTextContent("Gradient boosting scored the same as Linear model");
+    expect(screen.getByTestId("tie-note")).toHaveTextContent(/Gradient boosting scored 0.02 higher on R².*so the simpler Linear model is used/);
     expect(screen.getByTestId("range-check")).toHaveTextContent("89% of rows the model never saw");
     expect(screen.getByTestId("model-in-use-note")).toHaveTextContent("TabICL scored best but needs the GPU backend");
   });

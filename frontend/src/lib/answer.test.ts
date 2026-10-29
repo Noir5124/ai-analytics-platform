@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  answerSentence, answerTitle, driverSentences, engineNote, rangeCheckText, rangeWarning, reliability, skippedText, tieText, timeAssumption, validationSentence,
+  answerSentence, answerTitle, driverSentences, engineNote, rangeCheckText, rangeWarning, reliability, skippedText, tieText, nextBestText, timeAssumption, validationSentence,
   verdict, isWideRange, WIDE_RANGE_RATIO,
 } from "./answer";
 import { prediction } from "./predictionFixtures";
@@ -180,6 +180,56 @@ describe("how it was checked", () => {
     expect(engineNote(good({ engine: { gpu: false, device: null } }))).toContain("CPU");
     expect(engineNote(good({ engine: { gpu: true, device: "RTX 3050" } }))).toBe("Models ran on the GPU (RTX 3050).");
     expect(engineNote(good())).toBeNull();
+  });
+
+  describe("model choice notes with real numbers", () => {
+    const skewedBoard = (over: Partial<PredictionPayload> = {}) =>
+      prediction({
+        diagnostic_metric: "mae",
+        skewed_target: true,
+        best_model: "gradient_boosting",
+        tied_with: ["catboost"],
+        leaderboard: [
+          { model: "baseline", metrics: { r2: { mean: 0, std: 0 }, mae: { mean: 15000, std: 400 } } },
+          { model: "catboost", metrics: { r2: { mean: 0.9, std: 0.01 }, mae: { mean: 9801, std: 750 } }, tied: true },
+          { model: "gradient_boosting", metrics: { r2: { mean: 0.89, std: 0.01 }, mae: { mean: 10000, std: 700 } }, tied: true },
+          { model: "random_forest", metrics: { r2: { mean: 0.8, std: 0.02 }, mae: { mean: 11540, std: 500 } }, tied: false },
+          { model: "linear", metrics: { r2: { mean: 0.5, std: 0.02 }, mae: { mean: 13000, std: 300 } }, tied: false },
+        ],
+        ...over,
+      });
+
+    it("gives the size of the gap, the swing and the model used", () => {
+      expect(tieText(skewedBoard())).toBe(
+        "CatBoost's error was 199 lower, but that's within the normal swing between test rounds (±750), so the simpler Gradient boosting is used.",
+      );
+    });
+
+    it("says the gap is too small to call when it is bigger than the swing but still a tie", () => {
+      const p = skewedBoard();
+      p.leaderboard[1].metrics.mae.std = 50;
+      expect(tieText(p)).toContain("too small to call (under 3% of its error)");
+    });
+
+    it("names the next-best model that was not chosen with its error", () => {
+      expect(nextBestText(skewedBoard())).toBe("Random forest wasn't chosen: its error on unseen rows was higher (11,540).");
+    });
+
+    it("uses scores for class and symmetric number targets, and nothing when there is no other model", () => {
+      const p = prediction({
+        best_model: "linear",
+        tied_with: ["gradient_boosting"],
+        leaderboard: [
+          { model: "baseline", metrics: { r2: { mean: 0, std: 0 } } },
+          { model: "gradient_boosting", metrics: { r2: { mean: 0.62, std: 0.05 } }, tied: true },
+          { model: "linear", metrics: { r2: { mean: 0.61, std: 0.05 } }, tied: true },
+          { model: "random_forest", metrics: { r2: { mean: 0.4, std: 0.05 } }, tied: false },
+        ],
+      });
+      expect(tieText(p)).toBe("Gradient boosting scored 0.01 higher on R², but that's within the normal swing between test rounds (±0.05), so the simpler Linear model is used.");
+      expect(nextBestText(p)).toBe("Random forest wasn't chosen: its R² on unseen rows was lower (0.40).");
+      expect(nextBestText(good())).toBeNull();
+    });
   });
 
   it("explains a skipped deep-learning model plainly", () => {

@@ -349,7 +349,8 @@ export const fitInfo = (row: Pick<LeaderboardRow, "fit">): FitInfo | null => (ro
 
 export const diagnosesByError = (p: PredictionPayload): boolean => p.diagnostic_metric === "mae";
 
-export const trainScoreHeader = (p: PredictionPayload): string => (diagnosesByError(p) ? "Training error (MAE)" : "Training score");
+export const trainScoreHeader = (p: PredictionPayload): string => (diagnosesByError(p) ? "Error on training rows" : "Score on training rows");
+export const TRAIN_SCORE_HELP = "How the model does on the rows it learned from. It shows memorisation, so it is not used for ranking: a big difference from the unseen-rows result means it memorised.";
 
 export function trainScoreText(p: PredictionPayload, row: LeaderboardRow): string {
   if (diagnosesByError(p)) return typeof row.train_mae === "number" ? formatMetric("mae", row.train_mae) : "—";
@@ -357,7 +358,12 @@ export function trainScoreText(p: PredictionPayload, row: LeaderboardRow): strin
 }
 
 export const SKEWED_R2_NOTE = "R² is pulled down by a few extreme values — typical error is the better guide here.";
-export const skewedR2Note = (p: PredictionPayload): string | null => (p.task === "regression" && p.skewed_target ? SKEWED_R2_NOTE : null);
+/** Only when it is true: a skewed number target whose R² on unseen rows is actually low (under 0.5). */
+export const SKEWED_R2_LOW = 0.5;
+export function skewedR2Note(p: PredictionPayload): string | null {
+  const r2 = bestRow(p)?.metrics.r2?.mean;
+  return p.task === "regression" && p.skewed_target && typeof r2 === "number" && r2 < SKEWED_R2_LOW ? SKEWED_R2_NOTE : null;
+}
 
 export interface FitBanner {
   tone: "warning" | "info";

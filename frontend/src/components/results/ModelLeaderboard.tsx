@@ -1,4 +1,5 @@
-import { fitInfo, formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, rankMetric, sortLeaderboard, trainScoreHeader, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
+import { topModel } from "../../lib/answer";
+import { fitInfo, formatStat, METRIC_HELP, metricName, metricsFor, modelLabel, rankMetric, sortLeaderboard, TRAIN_SCORE_HELP, trainScoreHeader, trainScoreText, UNSTABLE_HELP } from "../../lib/predictions";
 import type { LeaderboardRow, PredictionPayload } from "../../lib/predictions";
 import { Badge } from "../ui/Badge";
 
@@ -20,12 +21,17 @@ function tunedTitle(row: LeaderboardRow): string {
 }
 
 function ModelChips({ row, prediction }: { row: LeaderboardRow; prediction: PredictionPayload }) {
-  const best = row.model === prediction.best_model;
-  const topScorer = !!prediction.best_scoring_model && prediction.best_scoring_model !== prediction.best_model && row.model === prediction.best_scoring_model;
+  const inUse = row.model === prediction.best_model;
+  const top = topModel(prediction);
+  const byError = rankMetric(prediction) === "mae";
+  const topElsewhere = !!top && top !== prediction.best_model && row.model === top;
+  const topTitle = row.requires_gpu
+    ? "Best result overall, but it needs the GPU backend, so it is not the model in use"
+    : "Best result overall, but it is within the normal spread of the model in use, so the simpler one is used";
   return (
     <>
-      {best && <Badge tone="primary">Best</Badge>}
-      {topScorer && <Badge tone="primary" title="Top score overall, but it needs the GPU backend, so it is not the model in use">Top score</Badge>}
+      {inUse && <Badge tone="primary" title="The model used for the answer, the drivers and the what-if simulator">In use</Badge>}
+      {topElsewhere && <Badge tone="neutral" title={topTitle}>{byError ? "Lowest error" : "Top score"}</Badge>}
       {row.tied && (
         <Badge tone="neutral" title="Scored the same as the best model within the usual spread of results">
           Tied
@@ -51,12 +57,12 @@ function FitCell({ row }: { row: LeaderboardRow }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {info && (
-        <Badge tone={info.tone} title={info.help}>
+        <Badge tone={info.tone} title={info.help} className="whitespace-nowrap">
           {info.label}
         </Badge>
       )}
       {row.unstable && (
-        <Badge tone="neutral" title={UNSTABLE_HELP}>
+        <Badge tone="neutral" title={UNSTABLE_HELP} className="whitespace-nowrap">
           Unstable
         </Badge>
       )}
@@ -79,7 +85,7 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
           <tr className="border-b border-frost text-xs uppercase tracking-wide text-muted-700">
             <th scope="col" className="py-2 pr-4 font-semibold">Model</th>
             {primary && <MetricHead k={primary} ranked />}
-            <th scope="col" className="px-3 py-2 text-right font-semibold" title="How the model does on the rows it learned from. A big difference from the held-out result means it memorised.">
+            <th scope="col" className="px-3 py-2 text-right font-semibold" title={TRAIN_SCORE_HELP}>
               {trainScoreHeader(prediction)}
             </th>
             <th scope="col" className="px-3 py-2 font-semibold">Fit</th>

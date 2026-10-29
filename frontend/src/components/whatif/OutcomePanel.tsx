@@ -126,18 +126,18 @@ interface Props {
   timeValidated?: boolean;
 }
 
+const sentence = (n: string) => (/[.!?]$/.test(n) ? n : `${n}.`);
+
 /** Cautions the user must not miss (weak model, possible leakage) and the plain notes, each said once. */
 function noteLines(config: WhatIfConfig, result: SimulateResult | undefined): { cautions: string[]; danger: boolean; notes: string[] } {
   const leak = leakageBannerText({ suspiciously_good: !!config.suspiciously_good, leakage_warning: config.leakage_warning ?? null });
   const unique = (xs: (string | null)[]) => [...new Set(xs.filter((l): l is string => !!l))];
   return {
-    cautions: unique([config.weak_model ? WEAK_MODEL_TEXT : null, leak ? [leak, config.leakage_warning?.reason].filter(Boolean).join(" ") : null]),
+    cautions: unique([config.weak_model ? WEAK_MODEL_TEXT : null, leak ? [leak, config.leakage_warning?.reason].filter((s): s is string => !!s).map(sentence).join(" ") : null]),
     danger: !!config.weak_model,
     notes: unique([config.warning ?? null, config.mode === "model" ? config.model_note ?? null : null, ...(result?.warnings ?? []).map(warningText)]),
   };
 }
-
-const sentence = (n: string) => (/[.!?]$/.test(n) ? n : `${n}.`);
 
 export function OutcomePanel({ config, result, loading, error, directions, timeValidated = false }: Props) {
   const { cautions, danger, notes } = noteLines(config, result);
