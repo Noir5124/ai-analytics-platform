@@ -29,7 +29,7 @@ def test_selected_provider_without_key_is_not_configured():
 
 def test_configured_status_has_no_key():
     st = provider_status(make(LLM_PROVIDER="gemini", GEMINI_API_KEY="secret-key-value"))
-    assert st == {"configured": True, "provider": "gemini", "model": "gemini-2.5-flash", "reason": None}
+    assert st == {"configured": True, "provider": "gemini", "model": "gemini-3.5-flash", "reason": None}
 
 
 def test_safe_error_strips_keys():

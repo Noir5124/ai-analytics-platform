@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "none"
     LLM_TIMEOUT_S: int = Field(default=60, ge=1)
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash"
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
     OPENAI_API_KEY: str = ""

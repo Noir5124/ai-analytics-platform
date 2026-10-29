@@ -78,7 +78,7 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   column -> role + reason with Accept (fills the page's pending overrides) / Dismiss; the normal Save persists. The button shows
   only when `/api/chat/status` says configured. Empty: "No suggestions: the remaining columns don't match a known role."
 - **Assistant (Phase 5):** settings `LLM_PROVIDER` (gemini | claude | openai | ollama | none, default none), `LLM_TIMEOUT_S`
-  (60), `GEMINI_API_KEY`/`GEMINI_MODEL` (gemini-2.5-flash), `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL`, `OPENAI_API_KEY`/
+  (60), `GEMINI_API_KEY`/`GEMINI_MODEL` (gemini-3.5-flash), `ANTHROPIC_API_KEY`/`ANTHROPIC_MODEL`, `OPENAI_API_KEY`/
   `OPENAI_MODEL`, `OLLAMA_BASE_URL`/`OLLAMA_MODEL`; keys only in `.env`, never logged or returned. Read-only tools over
   the stored run results, scoped to the owner's run: `get_run_overview`, `get_kpis`, `get_quality_report`,
   `get_segment_breakdown`, `get_trend`, `get_model_summary`, `get_forecast`, `run_whatif`, `suggest_changes`. Privacy:
