@@ -68,7 +68,7 @@ def get_run_overview(ctx: ToolContext, args: dict) -> dict:
     cleaning = res.get("cleaning") or {}
     scored = (res.get("quality") or {}).get("before") or {}
     out = {
-        "cite": "run", "dataset": ds.original_name if ds else None, "niches": list(ds.niches) if ds else [],
+        "cite": "run", "cite_label": "Run overview", "dataset": ds.original_name if ds else None, "niches": list(ds.niches) if ds else [],
         "status": ctx.run.status, "features_run": list(ctx.run.features),
         "rows": cleaning.get("rows_before", scored.get("row_count")),
         "columns": cleaning.get("cols_before", scored.get("col_count")),
@@ -89,6 +89,7 @@ _KPI_KEYS = ("id", "label", "value", "unit", "direction", "status", "reason", "d
 def _kpi_item(kpi: dict) -> dict:
     item = _pick(kpi, _KPI_KEYS)
     item["cite"] = f"kpi:{_cite_id(str(kpi['id']))}"
+    item["cite_label"] = str(kpi.get("label") or kpi["id"])
     if kpi.get("sparkline") and kpi.get("period_labels"):
         item["recent"] = [{"period": p, "value": v} for p, v in
                           zip(kpi["period_labels"][-SPARK_POINTS:], kpi["sparkline"][-SPARK_POINTS:])]
@@ -110,7 +111,7 @@ def get_quality_report(ctx: ToolContext, args: dict) -> dict:
     before, after = payload.get("before") or {}, payload.get("after")
     shown = after if after else before
     issues = sorted(shown.get("issues", []), key=lambda i: -i.get("pct", 0))[:MAX_ISSUES]
-    out = {"cite": "quality", "before": _pick(before, ("overall", "dimensions")),
+    out = {"cite": "quality", "cite_label": "Data quality", "before": _pick(before, ("overall", "dimensions")),
            "after": _pick(after, ("overall", "dimensions")) if after else None, "delta": payload.get("delta"),
            "issues_measured": "after cleaning" if after else "before cleaning", "top_issues": issues}
     cleaning = ctx.results.get("cleaning")
@@ -126,17 +127,21 @@ def _segment_candidates(ctx: ToolContext) -> list[dict]:
     segments = ctx.results.get("segments") or {}
     measure = (segments.get("summary") or {}).get("measure")
     for chart in segments.get("charts", []):
+        if chart.get("contains_points"):
+            continue  # point-level charts never feed the assistant
         cid, tail = str(chart.get("id", "")), f"_{measure}"
         if measure and cid.startswith("seg_") and cid.endswith(tail) and len(cid) > 4 + len(tail):
             found.append({"dimension": cid[4:-len(tail)], "metric": measure, "unit": chart.get("unit"),
                           "names": {measure.casefold(), cid.casefold(), str(chart.get("title", "")).casefold()},
-                          "groups": chart.get("data", []), "cite": f"chart:segments:{_cite_id(cid)}"})
+                          "groups": chart.get("data", []), "cite": f"chart:segments:{_cite_id(cid)}",
+                          "cite_label": str(chart.get("title") or measure)})
     for kpi in (ctx.results.get("kpis") or {}).get("kpis", []):
         group = kpi.get("group")
         if group and group.get("by"):
             found.append({"dimension": group["by"], "metric": kpi["label"], "unit": kpi.get("unit"),
                           "names": {str(kpi["id"]).casefold(), kpi["label"].casefold()},
-                          "groups": group.get("items", []), "cite": f"kpi:{_cite_id(str(kpi['id']))}"})
+                          "groups": group.get("items", []), "cite": f"kpi:{_cite_id(str(kpi['id']))}",
+                          "cite_label": kpi["label"]})
     return found
 
 
@@ -155,7 +160,7 @@ def get_segment_breakdown(ctx: ToolContext, args: dict) -> dict:
         return {"error": "unknown_metric", "message": f"{metric} has no breakdown by {args['dimension']}.",
                 "available_metrics": [c["metric"] for c in same_dimension]}
     chosen = matches[0]
-    out = _pick(chosen, ("dimension", "metric", "unit", "cite"))
+    out = _pick(chosen, ("dimension", "metric", "unit", "cite", "cite_label"))
     out["groups"] = [_pick(g, ("label", "value")) for g in chosen["groups"][:MAX_GROUPS]]
     others = [c["metric"] for c in same_dimension if c is not chosen]
     if others:
@@ -168,18 +173,18 @@ def _trend_candidates(ctx: ToolContext) -> list[dict]:
     for kpi in (ctx.results.get("kpis") or {}).get("kpis", []):
         if kpi.get("sparkline") and kpi.get("period_labels"):
             found.append({"metric": kpi["label"], "unit": kpi.get("unit"), "cite": f"kpi:{_cite_id(str(kpi['id']))}",
-                          "names": {str(kpi["id"]).casefold(), kpi["label"].casefold()},
+                          "cite_label": kpi["label"], "names": {str(kpi["id"]).casefold(), kpi["label"].casefold()},
                           "series": [{"period": p, "value": v} for p, v in zip(kpi["period_labels"], kpi["sparkline"])],
                           "granularity": kpi.get("granularity"), "last_point_partial": kpi.get("last_point_partial")})
     trends = ctx.results.get("trends") or {}
     gran = (trends.get("summary") or {}).get("granularity")
     for chart in trends.get("charts", []):
         series = chart.get("series") or []
-        if not series:
+        if not series or chart.get("contains_points"):
             continue
         key, label = series[0]["key"], series[0].get("label", series[0]["key"])
         found.append({"metric": label, "unit": chart.get("unit"), "cite": f"chart:trends:{_cite_id(str(chart['id']))}",
-                      "names": {str(chart["id"]).casefold(), str(chart.get("title", "")).casefold(),
+                      "cite_label": str(chart.get("title") or label), "names": {str(chart["id"]).casefold(), str(chart.get("title", "")).casefold(),
                                 label.casefold(), str(key).casefold()},
                       "series": [{"period": row.get("x"), "value": row.get(key)} for row in chart.get("data", [])],
                       "granularity": gran})
@@ -195,7 +200,7 @@ def get_trend(ctx: ToolContext, args: dict) -> dict:
     if chosen is None:
         return {"error": "unknown_metric", "message": f"{args['metric']} has no trend in this analysis.",
                 "available_metrics": list(dict.fromkeys(c["metric"] for c in found))}
-    out = _pick(chosen, ("metric", "unit", "granularity", "last_point_partial", "cite"))
+    out = _pick(chosen, ("metric", "unit", "granularity", "last_point_partial", "cite", "cite_label"))
     out["series"] = chosen["series"][-MAX_POINTS:]
     return out
 
@@ -216,7 +221,7 @@ def get_model_summary(ctx: ToolContext, args: dict) -> dict:
                           "skewed_target", "mae_improvement_vs_baseline", "rows_used", "weak_model",
                           "suspiciously_good", "leakage_warning", "validation", "interval", "prediction_set",
                           "range_unavailable_reason", "tied_with"))
-    out.update(cite="model:prediction", model_in_use=in_use,
+    out.update(cite="model:prediction", cite_label="Prediction model", model_in_use=in_use,
                score={"metric": primary, "model": best.get(primary), "simple_guess": base.get(primary)})
     if payload.get("task") == "regression":
         out["error_mae"] = {"model": best.get("mae"), "simple_guess": base.get("mae")}
@@ -231,16 +236,35 @@ def get_forecast(ctx: ToolContext, args: dict) -> dict:
         return missing
     out = _pick(payload, ("metric", "metric_label", "unit", "granularity", "horizon", "model_selected", "seasonal",
                           "holdout", "holdout_note"))
-    out["cite"] = "forecast"
+    out["cite"], out["cite_label"] = "forecast", "Forecast"
     out["forecast"] = payload.get("forecast", [])
     return out
 
 
+def _parse_pairs(drivers: list[dict], pairs: list) -> dict:
+    """[{driver, value}] -> {driver: value}; numeric drivers get their value as a number."""
+    kinds = {d["name"]: d["kind"] for d in drivers}
+    inputs: dict = {}
+    for pair in pairs:
+        if not isinstance(pair, dict) or not isinstance(pair.get("driver"), str) or "value" not in pair:
+            raise AppError("invalid_arguments", "Each input needs a driver and a value.", 400)
+        name, value = pair["driver"], pair["value"]
+        if kinds.get(name, "categorical") != "categorical" and isinstance(value, str):
+            try:
+                value = float(value.replace(",", "").strip())
+            except ValueError:
+                raise AppError("invalid_value", f"{name} must be a number.", 400, {"driver": name}) from None
+        inputs[name] = value
+    return inputs
+
+
 def run_whatif(ctx: ToolContext, args: dict) -> dict:
-    result = simulate_service.simulate(ctx.db, ctx.owner_id, ctx.run_id, args["inputs"])
-    return {**result, "cite": "whatif"}
+    _run, config = simulate_service.resolve(ctx.db, ctx.owner_id, ctx.run_id)
+    inputs = _parse_pairs(config["drivers"], args["inputs"])
+    result = simulate_service.simulate(ctx.db, ctx.owner_id, ctx.run_id, inputs)
+    return {**result, "cite": "whatif", "cite_label": "What-if"}
 
 
 def suggest_changes(ctx: ToolContext, args: dict) -> dict:
     result = simulate_service.counterfactual(ctx.db, ctx.owner_id, ctx.run_id, {}, args["goal"])
-    return {**result, "cite": "whatif"}
+    return {**result, "cite": "whatif", "cite_label": "What-if"}

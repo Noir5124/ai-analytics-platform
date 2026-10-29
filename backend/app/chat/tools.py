@@ -21,7 +21,7 @@ def _object(properties: dict, required: list[str]) -> dict:
     return {"type": "object", "properties": properties, "required": required}
 
 
-_TYPES = {"string": str, "object": dict}
+_TYPES = {"string": str, "object": dict, "array": list, "number": (int, float)}
 
 # name -> (description, parameters, handler)
 _TOOLS: dict[str, tuple[str, dict, Callable[[impl.ToolContext, dict], dict]]] = {
@@ -51,11 +51,19 @@ _TOOLS: dict[str, tuple[str, dict, Callable[[impl.ToolContext, dict], dict]]] = 
         _NO_ARGS, impl.get_forecast),
     "run_whatif": (
         "Estimate the outcome if inputs change. Values must stay within the observed range of each driver.",
-        _object({"inputs": {"type": "object", "description": "Driver name to number (or category text)"}}, ["inputs"]),
+        _object({"inputs": {
+            "type": "array", "description": "Inputs to change, one entry per driver. Give numbers as text, e.g. \"12.5\".",
+            "items": _object({"driver": {"type": "string", "description": "Driver name"},
+                              "value": {"type": "string", "description": "New value: a number or a category"}},
+                             ["driver", "value"])}}, ["inputs"]),
         impl.run_whatif),
     "suggest_changes": (
         "Suggest input changes that would reach a goal: {target_class} for a category target, or {change_pct}.",
-        _object({"goal": {"type": "object", "description": "{target_class: text} or {change_pct: number}"}}, ["goal"]),
+        _object({"goal": {
+            "type": "object", "description": "Give target_class or change_pct, not both.",
+            "properties": {"target_class": {"type": "string", "description": "The category to reach"},
+                           "change_pct": {"type": "number", "description": "Wanted change in percent, e.g. 10 or -5"}}}},
+                ["goal"]),
         impl.suggest_changes),
 }
 
@@ -75,7 +83,9 @@ def _check_args(schema: dict, args: object) -> str | None:
             return f"Missing argument: {key}."
     for key, value in args.items():
         spec = schema["properties"].get(key)
-        if spec is not None and not isinstance(value, _TYPES[spec["type"]]):
+        if spec is not None and (
+            not isinstance(value, _TYPES[spec["type"]]) or isinstance(value, bool)
+        ):
             return f"Argument {key} must be a {spec['type']}."
     return None
 

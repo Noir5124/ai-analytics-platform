@@ -45,6 +45,18 @@ describe("RoleSuggestions", () => {
     vi.unstubAllGlobals();
   });
 
+  it("accept is disabled with a hint when another column already holds the single-column role", async () => {
+    const onAccept = vi.fn();
+    render(<RoleSuggestions datasetId="d1" onAccept={onAccept} heldBy={(_c, r) => (r === "cost" ? "freight" : undefined)} />);
+    await open();
+    const accept = await screen.findByRole("button", { name: "Accept ship_cost" });
+    expect(accept).toBeDisabled();
+    expect(screen.getByText(/already used by freight/)).toBeInTheDocument();
+    fireEvent.click(accept);
+    expect(onAccept).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Accept qty" })).toBeEnabled();
+  });
+
   it("dismiss removes row", async () => {
     const onAccept = vi.fn();
     render(<RoleSuggestions datasetId="d1" onAccept={onAccept} />);

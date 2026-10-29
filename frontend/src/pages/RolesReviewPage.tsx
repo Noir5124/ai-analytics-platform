@@ -9,6 +9,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
 import { getDataset, getPreview, nicheLabel, rolesErrorMessage, updateRoles } from "../lib/datasets";
+import { isMultiRole } from "../lib/roles";
 import type { Capabilities, ColumnProfile, Dataset, DatasetPreview } from "../lib/datasets";
 
 const CAPABILITY_LABELS: [keyof Capabilities, string][] = [
@@ -136,7 +137,13 @@ export default function RolesReviewPage() {
         >
           {usageSummary}
         </p>
-        <RoleSuggestions datasetId={id} onAccept={(col, role) => setOverrides((o) => ({ ...o, [col]: role }))} />
+        <RoleSuggestions
+          datasetId={id}
+          onAccept={(col, role) => setOverrides((o) => ({ ...o, [col]: role }))}
+          heldBy={(col, role) =>
+            isMultiRole(role) ? undefined : Object.keys(columns).find((n) => n !== col && columns[n].role === role)
+          }
+        />
         <RoleTable columns={columns} onChange={(col, role) => setOverrides((o) => ({ ...o, [col]: role }))} />
       </section>
 

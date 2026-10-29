@@ -84,8 +84,10 @@ Manual test data: `test-data/supply_chain_orders.csv` (messy supply-chain orders
   `get_segment_breakdown`, `get_trend`, `get_model_summary`, `get_forecast`, `run_whatif`, `suggest_changes`. Privacy:
   tool output passes `strip_private` (drops `holdout_points`, `points`, `learning_curve`, and `data` of charts flagged
   `contains_points`) and `cap` (12,000 JSON chars; longest lists cut, marked `truncated`); the LLM never sees raw rows.
-  Citations: tool results carry `cite` ids (`[kpi:id]`, `[chart:id]`, `[model]`, `[quality]`, `[forecast]`, `[whatif]`,
-  `[run]`); markers are stripped from the text and returned as chips that open the matching tab; unknown ids are dropped.
+  Citations: tool results carry `cite` ids (`[kpi:<id>]`, `[chart:segments:<id>]`, `[chart:trends:<id>]`, `[model:prediction]`, `[quality]`, `[forecast]`,
+  `[whatif]`, `[run]`; a bare `[kpi]`/`[chart]`/`[model]` is dropped), each with a `cite_label`; markers are stripped from the text and returned as chips
+  labelled for the business (Run overview, Data quality, Prediction model, Forecast, What-if, the chart title or KPI label, never a tool name) that open the matching tab; unknown ids are dropped.
+  Gemini tools: no-argument tools send no `parameters`; `run_whatif.inputs` is a list of `{driver, value}` pairs (numbers as text, converted by driver type). Provider failures log at WARNING (provider, kind, sanitised message). A turn is limited to 3 x `LLM_TIMEOUT_S` (then `llm_unavailable`) and holds no DB transaction during provider calls.
   Verifier: every non-trivial number in a reply (skips integers <=10 and years 1900-2100) must match a number in this
   session's tool results (rounded to the digits written, scaled k/M/bn, percent may match a fraction); misses are listed
   per message as `unverified` and shown as one muted "Unverified" chip (tooltip lists them), nothing is rewritten.

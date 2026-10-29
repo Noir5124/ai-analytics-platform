@@ -54,3 +54,8 @@ def test_extract_fields():
 
 def test_tolerance_is_rounding_only():
     assert verify("12.3 points", [{"v": 12.4}])["unverified"] == ["12.3"]
+
+
+def test_digits_in_iso_dates_and_day_counts_are_skipped():
+    assert verify("Shipped on 2024-09-15, a 30-day window with 45-day terms.", [{"x": 1}])["unverified"] == []
+    assert verify("Orders rose 45 in the 30-day window.", [{"x": 1}])["unverified"] == ["45"]

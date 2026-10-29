@@ -187,11 +187,11 @@ def test_run_whatif_in_range_and_out_of_range_returns_error_dict(db, real):
     owner, rid = real
     config = get_results(db, owner, rid)["whatif"]
     driver = config["drivers"][0]
-    ok = call(db, owner, rid, "run_whatif", {"inputs": {driver["name"]: driver["baseline"]}})
+    ok = call(db, owner, rid, "run_whatif", {"inputs": [{"driver": driver["name"], "value": str(driver["baseline"])}]})
     assert ok["cite"] == "whatif" and "output" in ok
-    bad = call(db, owner, rid, "run_whatif", {"inputs": {driver["name"]: driver["max"] + 1000}})
+    bad = call(db, owner, rid, "run_whatif", {"inputs": [{"driver": driver["name"], "value": str(driver["max"] + 1000)}]})
     assert bad["error"] == "out_of_range" and bad["message"]
-    unknown = call(db, owner, rid, "run_whatif", {"inputs": {"not_a_driver": 1}})
+    unknown = call(db, owner, rid, "run_whatif", {"inputs": [{"driver": "not_a_driver", "value": "1"}]})
     assert unknown["error"] == "unknown_driver"
 
 
@@ -224,7 +224,7 @@ def test_other_users_run_returns_error_not_data(client, db, real):
     make_dataset(client, "intruder@x.com")
     intruder = _owner(db, "intruder@x.com")
     for name, args in (("get_run_overview", {}), ("get_kpis", {}), ("get_trend", {"metric": "x"}),
-                       ("run_whatif", {"inputs": {}}), ("suggest_changes", {"goal": {"change_pct": 5}})):
+                       ("run_whatif", {"inputs": []}), ("suggest_changes", {"goal": {"change_pct": 5}})):
         out = run_tool(db, intruder, rid, name, args)
         assert out["error"] == "not_found", name
         assert "kpis" not in out and "output" not in out
@@ -238,3 +238,60 @@ def test_wide_results_are_capped(db, real):
     _put(db, rid, "kpis", {"kpis": kpis, "granularity": "month"})
     out = call(db, owner, rid, "get_kpis")
     assert out["truncated"] is True and 0 < len(out["kpis"]) < 200
+
+
+def _walk(node):
+    yield node
+    if isinstance(node, dict):
+        for v in node.values():
+            yield from _walk(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _walk(v)
+
+
+def test_every_declared_object_schema_has_properties():
+    for spec in TOOL_SPECS:
+        for node in _walk(spec.parameters):
+            if isinstance(node, dict) and node.get("type") == "object" and spec.parameters["properties"]:
+                assert node.get("properties"), spec.name
+
+
+def test_whatif_and_goal_have_declared_shapes():
+    specs = {s.name: s.parameters for s in TOOL_SPECS}
+    goal = specs["suggest_changes"]["properties"]["goal"]
+    assert goal["properties"]["target_class"]["type"] == "string"
+    assert goal["properties"]["change_pct"]["type"] == "number" and not goal.get("required")
+    inputs = specs["run_whatif"]["properties"]["inputs"]
+    assert inputs["type"] == "array" and set(inputs["items"]["properties"]) == {"driver", "value"}
+
+
+def test_run_whatif_pairs_convert_numeric_strings_and_reject_bad_numbers(db, real):
+    owner, rid = real
+    driver = get_results(db, owner, rid)["whatif"]["drivers"][0]
+    args = {"inputs": [{"driver": driver["name"], "value": f"{driver['baseline']}"}]}
+    assert call(db, owner, rid, "run_whatif", args)["cite"] == "whatif"
+    bad = call(db, owner, rid, "run_whatif", {"inputs": [{"driver": driver["name"], "value": "lots"}]})
+    assert bad["error"] == "invalid_value"
+    assert call(db, owner, rid, "run_whatif", {"inputs": [{"driver": driver["name"]}]})["error"] == "invalid_arguments"
+
+
+def test_cite_labels_are_business_labels(db, real):
+    owner, rid = real
+    assert call(db, owner, rid, "get_run_overview")["cite_label"] == "Run overview"
+    kpi = call(db, owner, rid, "get_kpis")["kpis"][0]
+    assert kpi["cite_label"] == kpi["label"]
+    assert call(db, owner, rid, "get_quality_report").get("cite_label", "Data quality") == "Data quality"
+
+
+def test_scatter_charts_are_skipped_by_segments_and_trends(db, real):
+    owner, rid = real
+    _put(db, rid, "segments", {"summary": {"measure": "revenue"}, "charts": [
+        {"id": "seg_region_revenue", "title": "R", "contains_points": True, "data": [{"label": "a", "value": 1}]}]})
+    _put(db, rid, "trends", {"summary": {"granularity": "month"}, "charts": [
+        {"id": "t1", "title": "T", "contains_points": True, "series": [{"key": "y", "label": "Revenue"}],
+         "data": [{"x": "2024-01", "y": 1}]}]})
+    from app.chat import tool_impl
+    ctx = tool_impl.ToolContext(db, owner, rid)
+    assert not [c for c in tool_impl._segment_candidates(ctx) if c["cite"].startswith("chart:")]
+    assert not [c for c in tool_impl._trend_candidates(ctx) if c["cite"].startswith("chart:")]

@@ -41,7 +41,7 @@ def test_request_shape():
     assert [c["role"] for c in body["contents"]] == ["user", "model", "user"]
     assert body["contents"][1]["parts"] == [{"text": "thinking"}, {"functionCall": {"name": "get_kpis", "args": {"a": 1}}}]
     assert body["tools"] == [
-        {"functionDeclarations": [{"name": "get_kpis", "description": "List KPIs", "parameters": TOOL.parameters}]}
+        {"functionDeclarations": [{"name": "get_kpis", "description": "List KPIs"}]}
     ]
 
 
@@ -173,3 +173,35 @@ def test_other_400_is_not_auth():
     with pytest.raises(LLMError) as e:
         provider(lambda req: httpx.Response(400, json=body)).chat("S", [Message("user", "q")], [])
     assert e.value.kind == "bad_response"
+
+
+def test_payload_has_no_empty_object_schemas():
+    from app.chat.tools import TOOL_SPECS
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return ok([{"text": "hi"}])
+
+    provider(handler).chat("S", [Message("user", "q")], TOOL_SPECS)
+    decls = seen["body"]["tools"][0]["functionDeclarations"]
+    assert len(decls) == len(TOOL_SPECS)
+
+    def walk(node):
+        if isinstance(node, dict):
+            if str(node.get("type", "")).lower() == "object":
+                assert node.get("properties"), node
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+
+    for d in decls:
+        walk(d.get("parameters", {}))
+        if d["name"] in ("get_kpis", "get_run_overview", "get_forecast"):
+            assert "parameters" not in d
+    by = {d["name"]: d for d in decls}
+    assert by["get_trend"]["parameters"]["required"] == ["metric"]
+    assert by["suggest_changes"]["parameters"]["properties"]["goal"]["properties"]["change_pct"] == {
+        "type": "number", "description": by["suggest_changes"]["parameters"]["properties"]["goal"]["properties"]["change_pct"]["description"]}

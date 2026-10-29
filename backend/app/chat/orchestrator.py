@@ -2,23 +2,26 @@
 from __future__ import annotations
 
 import json
+import time
 import uuid
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.chat.citations import parse_citations
-from app.chat.llm import LLMError, LLMProvider, Message
+from app.chat.llm import LLMError, LLMProvider, Message, log_provider_failure
 from app.chat.models import ChatMessage, ChatSession
 from app.chat.prompt import SYSTEM_PROMPT
 from app.chat.ratelimit import check_rate
 from app.chat.tools import TOOL_SPECS, run_tool
 from app.chat.verify import verify
+from app.core.config import get_settings
 from app.core.errors import AppError
 
 HISTORY_LIMIT = 20
 MAX_ROUNDS = 5
 MAX_CALLS_PER_ROUND = 4
+TURN_BUDGET_FACTOR = 3  # a whole turn may take at most this many provider timeouts
 _BARE_CITES = {"run", "quality", "forecast", "whatif"}  # a bare "kpi"/"chart"/"model" is not citable on its own
 _ERRORS = {
     "auth": ("llm_unavailable", "The AI provider is unavailable right now.", 502),
@@ -26,6 +29,10 @@ _ERRORS = {
     "rate_limited": ("llm_rate_limited", "The AI provider is busy. Please try again shortly.", 429),
     "bad_response": ("llm_bad_response", "The AI provider returned an answer that could not be used.", 502),
 }
+
+
+def _turn_budget() -> float:
+    return TURN_BUDGET_FACTOR * get_settings().LLM_TIMEOUT_S
 
 
 def _history(db: Session, session: ChatSession) -> list[Message]:
@@ -36,24 +43,30 @@ def _history(db: Session, session: ChatSession) -> list[Message]:
     return [Message(r.role, r.content) for r in reversed(list(rows))]
 
 
+_FIXED_LABELS = {"run": "Run overview", "quality": "Data quality", "model:prediction": "Prediction model",
+                 "forecast": "Forecast", "whatif": "What-if"}
+
+
 def _known_cites(results: list[dict]) -> dict[str, str]:
-    """cite id -> label, from every `cite` in the tool results (label = nearest `label`, else the tool name)."""
+    """cite id -> business label, from every `cite` in the tool results (their `cite_label`, else a fixed label,
+    else the id after the colon). A tool name is never a label."""
     known: dict[str, str] = {}
 
-    def walk(node, label: str) -> None:
+    def walk(node) -> None:
         if isinstance(node, dict):
-            label = node["label"] if isinstance(node.get("label"), str) else label
             cite = node.get("cite")
             if isinstance(cite, str) and (":" in cite or cite in _BARE_CITES):
-                known.setdefault(cite, label)
+                label = node.get("cite_label")
+                known.setdefault(cite, label if isinstance(label, str) and label
+                                 else _FIXED_LABELS.get(cite) or cite.split(":", 1)[-1])
             for value in node.values():
-                walk(value, label)
+                walk(value)
         elif isinstance(node, list):
             for value in node:
-                walk(value, label)
+                walk(value)
 
     for item in results:
-        walk(item["result"], item["name"])
+        walk(item["result"])
     return known
 
 
@@ -63,33 +76,44 @@ def _earlier_tool_results(db: Session, session: ChatSession) -> list[dict]:
     return [item for calls in rows for item in calls]
 
 
-def _converse(db: Session, owner_id: uuid.UUID, session: ChatSession, msgs: list[Message],
-              provider: LLMProvider) -> tuple[str, list[dict]]:
+def _call_provider(db: Session, provider: LLMProvider, deadline: float, msgs: list[Message], tools: list):
+    """One provider call with no database transaction held open and the turn deadline enforced."""
+    if time.monotonic() >= deadline:
+        raise LLMError("unavailable", "The turn took too long")
+    db.commit()  # nothing is pending before the final write; this only ends the read transaction
+    return provider.chat(SYSTEM_PROMPT, msgs, tools)
+
+
+def _converse(db: Session, owner_id: uuid.UUID, run_id: str, msgs: list[Message], provider: LLMProvider,
+              deadline: float) -> tuple[str, list[dict]]:
     """Run the tool loop; return the final text and the {name, args, result} of every tool call."""
     records: list[dict] = []
     for _ in range(MAX_ROUNDS):
-        response = provider.chat(SYSTEM_PROMPT, msgs, TOOL_SPECS)
+        response = _call_provider(db, provider, deadline, msgs, TOOL_SPECS)
         if not response.tool_calls:
             return response.text, records
         calls = response.tool_calls[:MAX_CALLS_PER_ROUND]
         msgs.append(Message("assistant", response.text, tool_calls=calls))
         for call in calls:
-            result = run_tool(db, owner_id, str(session.run_id), call.name, call.args)
+            result = run_tool(db, owner_id, run_id, call.name, call.args)
             records.append({"name": call.name, "args": call.args, "result": result})
             msgs.append(Message("tool", json.dumps(result), tool_call_id=call.id, name=call.name))
-    return provider.chat(SYSTEM_PROMPT, msgs, []).text, records
+    return _call_provider(db, provider, deadline, msgs, []).text, records
 
 
 def answer(db: Session, owner_id: uuid.UUID, session: ChatSession, content: str, provider: LLMProvider) -> ChatMessage:
     check_rate(owner_id)
+    deadline = time.monotonic() + _turn_budget()
     msgs = _history(db, session)
     msgs.append(Message("user", content))
+    run_id = str(session.run_id)
     try:
-        final, records = _converse(db, owner_id, session, msgs, provider)
+        final, records = _converse(db, owner_id, run_id, msgs, provider, deadline)
         if not final.strip():
             raise LLMError("bad_response", "Empty answer")
     except LLMError as exc:
         db.rollback()
+        log_provider_failure(provider.name, exc)
         code, message, status = _ERRORS[exc.kind]
         raise AppError(code, message, status) from None
     results = _earlier_tool_results(db, session) + records

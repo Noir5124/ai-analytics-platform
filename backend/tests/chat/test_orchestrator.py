@@ -144,3 +144,49 @@ def test_numbers_from_earlier_turn_tools_still_verify(db, chat):
     msg = orchestrator.answer(db, owner, session, "q2", second)
     assert msg.verification["unverified"] == []
     assert [c["id"] for c in msg.citations] == [kpi["cite"]]
+
+
+def test_provider_failure_is_logged_without_key_or_content(db, chat, caplog):
+    owner, session = chat
+    secret = "AIzaSyFAKEKEYFAKEKEYFAKEKEY123456"
+
+    class Boom(ScriptedProvider):
+        name = "gemini"
+
+        def chat(self, system, messages, tools):
+            raise LLMError("bad_response", f"rejected (400): bad schema {secret}?key={secret}")
+
+    with caplog.at_level("WARNING", logger="app.chat.orchestrator"), pytest.raises(AppError):
+        orchestrator.answer(db, owner, session, "private question text", Boom())
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "gemini" in logged and "bad_response" in logged and "bad schema" in logged
+    assert secret not in logged and "private question text" not in logged
+
+
+def test_no_transaction_is_open_during_provider_calls(db, chat):
+    owner, session = chat
+    states = []
+
+    class Watch(ScriptedProvider):
+        def chat(self, system, messages, tools):
+            states.append(db.in_transaction())
+            return super().chat(system, messages, tools)
+
+    orchestrator.answer(db, owner, session, "q", Watch([tool(), text("Done.")]))
+    assert states == [False, False]
+
+
+def test_turn_deadline_becomes_llm_unavailable_and_stores_nothing(db, chat, monkeypatch):
+    owner, session = chat
+    monkeypatch.setattr(orchestrator, "_turn_budget", lambda: 0.0)
+    provider = ScriptedProvider([text("never")])
+    with pytest.raises(AppError) as exc:
+        orchestrator.answer(db, owner, session, "q", provider)
+    assert exc.value.code == "llm_unavailable" and provider.calls == []
+    assert db.scalar(select(func.count()).select_from(ChatMessage)) == 0
+
+
+def test_turn_budget_is_three_times_the_timeout(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(orchestrator, "get_settings", lambda: SimpleNamespace(LLM_TIMEOUT_S=20))
+    assert orchestrator._turn_budget() == 60

@@ -32,7 +32,11 @@ export default function RunPage() {
       { replace: true },
     );
   }, [setParams]);
-  const openTab = (tab: string) => setParams({ tab }, { replace: true });
+  const openTab = (tab: string) => {
+    // below md the drawer covers the whole screen, so close it first to reveal the tab
+    if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches) setChatOpen(false);
+    setParams({ tab }, { replace: true });
+  };
 
   if (isError && !run) {
     return (

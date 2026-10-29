@@ -17,6 +17,14 @@ def _parse_content(content: str):
         return content
 
 
+def _declaration(tool: ToolSpec) -> dict:
+    """Gemini rejects OBJECT schemas without properties, so a tool with no arguments declares no parameters."""
+    decl = {"name": tool.name, "description": tool.description}
+    if tool.parameters.get("properties"):
+        decl["parameters"] = tool.parameters
+    return decl
+
+
 class GeminiProvider:
     name = "gemini"
 
@@ -56,7 +64,7 @@ class GeminiProvider:
         }
         if tools:
             body["tools"] = [
-                {"functionDeclarations": [{"name": t.name, "description": t.description, "parameters": t.parameters} for t in tools]}
+                {"functionDeclarations": [_declaration(t) for t in tools]}
             ]
         data = post_json(
             _URL.format(model=self.model), {"x-goog-api-key": self._key}, body, self._timeout, self._transport

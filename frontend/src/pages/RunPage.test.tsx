@@ -12,7 +12,13 @@ vi.mock("../lib/runs", async (orig) => ({
   useRunResults: () => ({ data: state.results, isError: false }),
 }));
 vi.mock("../components/chat/ChatDrawer", () => ({
-  ChatDrawer: ({ open }: { open: boolean }) => (open ? <div>chat-drawer</div> : null),
+  ChatDrawer: ({ open, onCite }: { open: boolean; onCite: (tab: string) => void }) =>
+    open ? (
+      <div>
+        chat-drawer
+        <button onClick={() => onCite("kpis")}>cite-kpis</button>
+      </div>
+    ) : null,
 }));
 vi.mock("../components/results/ResultsTabs", () => ({ ResultsTabs: () => <div>results-tabs</div> }));
 
@@ -107,5 +113,17 @@ describe("RunPage", () => {
     renderPage("/runs/r1?chat=1");
     expect(screen.queryByRole("button", { name: /Ask the assistant/ })).not.toBeInTheDocument();
     expect(screen.queryByText("chat-drawer")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])("a citation on a small screen (%s) closes the drawer: %s", (small, stays) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: small }));
+    state.results = { cleaning: {} };
+    renderPage("/runs/r1?chat=1");
+    fireEvent.click(screen.getByRole("button", { name: "cite-kpis" }));
+    expect(screen.queryByText("chat-drawer") !== null).toBe(stays);
+    vi.unstubAllGlobals();
   });
 });

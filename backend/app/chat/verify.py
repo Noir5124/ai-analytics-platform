@@ -23,8 +23,13 @@ class FoundNumber:
     scale: float
 
 
+_DATE_OR_SPAN = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])|(?<![\d.-])\d+-(?:day|week|month|year|hour|minute)s?(?![A-Za-z])", re.IGNORECASE)
+
+
 def _scan(text: str, skip_trivial: bool) -> list[FoundNumber]:
     text = re.sub(CITE_RE, lambda m: " " * len(m.group(0)), text)  # numbers in cite markers are ids, not claims
+    if skip_trivial:  # ISO dates and "30-day" style spans are labels, not claims
+        text = _DATE_OR_SPAN.sub(lambda m: " " * len(m.group(0)), text)
     found = []
     for m in _NUMBER.finditer(text):
         digits = m.group("num")

@@ -58,7 +58,7 @@ def test_full_round_trip(client, app, setup):
     reply = r.json()
     assert set(reply) == {"id", "role", "content", "citations", "unverified", "created_at"}
     assert reply["role"] == "assistant" and reply["content"] == "The dataset is described."
-    assert reply["citations"] == [{"id": "run", "label": "get_run_overview", "tab": "overview"}]
+    assert reply["citations"] == [{"id": "run", "label": "Run overview", "tab": "overview"}]
     assert reply["unverified"] == []
     msgs = client.get(f"/api/chat/sessions/{session['id']}/messages", headers=h).json()
     assert [m["role"] for m in msgs] == ["user", "assistant"] and msgs[0]["content"] == "Tell me"

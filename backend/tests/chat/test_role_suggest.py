@@ -179,3 +179,25 @@ def test_never_applies_overrides(client, app, db):
     assert db.scalar(select(DatasetProfile.role_overrides)) == before
     after = client.get(f"/api/datasets/{ds}", headers=h).json()["profile"]["columns"]
     assert after == cols
+
+
+def test_columns_explicitly_set_to_no_role_are_not_sent(client, app):
+    h, ds, cols = _setup(client)
+    num = [n for n, c in cols.items() if c["role"] is None and c["type"] == "numeric"]
+    assert len(num) >= 2
+    r = client.patch(f"/api/datasets/{ds}/roles", json={"overrides": {num[0]: None}}, headers=h)
+    assert r.status_code == 200, r.text
+    p = ScriptedProvider([_reply({"suggestions": []})])
+    _use(app, p)
+    assert _post(client, h, ds).status_code == 200
+    sent = {c["name"] for c in json.loads(p.calls[0][1][0].content)["columns"]}
+    assert num[0] not in sent and num[1] in sent
+
+
+def test_reason_is_cut_to_15_words(client, app):
+    h, ds, cols = _setup(client)
+    num = next(n for n, c in cols.items() if c["role"] is None and c["type"] == "numeric")
+    long = " ".join(f"w{i}" for i in range(40))
+    _use(app, ScriptedProvider([_reply({"suggestions": [{"column": num, "role": "weight", "reason": long}]})]))
+    reason = _post(client, h, ds).json()["suggestions"][0]["reason"]
+    assert reason == " ".join(f"w{i}" for i in range(15))
