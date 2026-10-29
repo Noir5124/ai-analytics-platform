@@ -12,13 +12,28 @@ def _problem(s: Settings) -> str | None:
     p = s.LLM_PROVIDER
     if p == "gemini":
         return None if s.GEMINI_API_KEY else "GEMINI_API_KEY is not set"
+    if p == "claude":
+        return None if s.ANTHROPIC_API_KEY else "ANTHROPIC_API_KEY is not set"
+    if p == "openai":
+        if not s.OPENAI_API_KEY:
+            return "OPENAI_API_KEY is not set"
+        return None if s.OPENAI_MODEL else "OPENAI_MODEL is not set"
+    if p == "ollama":
+        if not s.OLLAMA_BASE_URL:
+            return "OLLAMA_BASE_URL is not set"
+        return None if s.OLLAMA_MODEL else "OLLAMA_MODEL is not set"
     if p == "none":
         return "No assistant provider is selected (LLM_PROVIDER=none)"
     return f"Unknown provider {p}"
 
 
 def _model(s: Settings) -> str | None:
-    return {"gemini": s.GEMINI_MODEL}.get(s.LLM_PROVIDER)
+    return {
+        "gemini": s.GEMINI_MODEL,
+        "claude": s.ANTHROPIC_MODEL,
+        "openai": s.OPENAI_MODEL,
+        "ollama": s.OLLAMA_MODEL,
+    }.get(s.LLM_PROVIDER)
 
 
 def provider_status(settings: Settings | None = None) -> dict:
@@ -40,4 +55,16 @@ def get_provider(
         from app.chat.providers.gemini import GeminiProvider
 
         return GeminiProvider(s.GEMINI_API_KEY, s.GEMINI_MODEL, s.LLM_TIMEOUT_S, transport)
+    if s.LLM_PROVIDER == "claude":
+        from app.chat.providers.claude import ClaudeProvider
+
+        return ClaudeProvider(s.ANTHROPIC_API_KEY, s.ANTHROPIC_MODEL, s.LLM_TIMEOUT_S, transport)
+    if s.LLM_PROVIDER == "openai":
+        from app.chat.providers.openai import OpenAIProvider
+
+        return OpenAIProvider(s.OPENAI_API_KEY, s.OPENAI_MODEL, s.LLM_TIMEOUT_S, transport)
+    if s.LLM_PROVIDER == "ollama":
+        from app.chat.providers.ollama import OllamaProvider
+
+        return OllamaProvider(s.OLLAMA_BASE_URL, s.OLLAMA_MODEL, s.LLM_TIMEOUT_S, transport)
     return None
