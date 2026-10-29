@@ -212,7 +212,7 @@ describe("how it was checked", () => {
     });
 
     it("names the next-best model that was not chosen with its error", () => {
-      expect(nextBestText(skewedBoard())).toBe("Random forest wasn't chosen: its error on unseen rows was higher (11,540).");
+      expect(nextBestText(skewedBoard())).toBe("Random forest wasn't chosen: its error on unseen rows was higher (11,540 vs 10,000).");
     });
 
     it("never shows two different errors as the same number", () => {
@@ -225,7 +225,7 @@ describe("how it was checked", () => {
         ],
       });
       p.best_model = "random_forest";
-      expect(nextBestText(p)).toBe("Gradient boosting wasn't chosen: its error on unseen rows was higher (0.0835).");
+      expect(nextBestText(p)).toBe("Gradient boosting wasn't chosen: its error on unseen rows was higher (0.0835 vs 0.0812).");
     });
 
     it("does not call a tied model 'not chosen'", () => {
@@ -247,7 +247,7 @@ describe("how it was checked", () => {
         ],
       });
       expect(tieText(p)).toBe("Gradient boosting scored 0.01 higher on R², but that's within the normal swing between test rounds (±0.05), so the simpler Linear model is used.");
-      expect(nextBestText(p)).toBe("Random forest wasn't chosen: its R² on unseen rows was lower (0.40).");
+      expect(nextBestText(p)).toBe("Random forest wasn't chosen: its R² on unseen rows was lower (0.40 vs 0.61).");
       expect(nextBestText(good())).toBeNull();
     });
   });

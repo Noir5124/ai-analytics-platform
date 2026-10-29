@@ -252,10 +252,10 @@ export function nextBestText(p: PredictionPayload): string | null {
   if (!next || !stat || !useStat) return null;
   const error = metric === "mae";
   if (error ? stat.mean <= useStat.mean : stat.mean >= useStat.mean) return null;
-  const [shown] = distinctPair(stat.mean, useStat.mean, (v) => formatMetric(metric, v));
+  const [shown, inUse] = distinctPair(stat.mean, useStat.mean, (v) => formatMetric(metric, v));
   return error
-    ? `${modelLabel(next.model)} wasn't chosen: its error on unseen rows was higher (${shown}).`
-    : `${modelLabel(next.model)} wasn't chosen: its ${metricName(metric)} on unseen rows was lower (${shown}).`;
+    ? `${modelLabel(next.model)} wasn't chosen: its error on unseen rows was higher (${shown} vs ${inUse}).`
+    : `${modelLabel(next.model)} wasn't chosen: its ${metricName(metric)} on unseen rows was lower (${shown} vs ${inUse}).`;
 }
 
 export function engineNote(p: PredictionPayload): string | null {
