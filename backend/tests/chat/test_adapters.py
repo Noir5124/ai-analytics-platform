@@ -212,3 +212,91 @@ def test_factory_reports_missing_pieces():
     assert get_provider(s) is None and provider_status(s)["reason"] == "OPENAI_MODEL is not set"
     s = Settings(**BASE, LLM_PROVIDER="openai", OPENAI_MODEL="gpt-x")
     assert get_provider(s) is None and provider_status(s)["reason"] == "OPENAI_API_KEY is not set"
+
+
+TOOL_HISTORY = [
+    Message("user", "q"),
+    Message("assistant", "", [ToolCall("t1", "get_kpis", {"n": 1})]),
+    Message("tool", '{"a": 1}', tool_call_id="t1", name="get_kpis"),
+]
+
+
+@pytest.mark.parametrize("name", PROVIDERS)
+def test_tool_history_without_tools_is_acceptable(name):
+    """The forced final call has tools == [] but the history holds tool turns."""
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return text_response(name, "final")
+
+    r = build(name, handler).chat("S", TOOL_HISTORY, [])
+    assert r.text == "final"
+    body = seen["body"]
+    assert "tools" not in body
+    text = json.dumps(body["messages"])
+    assert "get_kpis" in text and '{\\"a\\": 1}' in text  # the evidence is still in the history
+    if name == "claude":
+        # Anthropic rejects tool_use/tool_result blocks when no tools are defined: history must be plain text.
+        assert "tool_use" not in text and "tool_result" not in text
+        assert all(isinstance(m["content"], (str, list)) for m in body["messages"])
+        roles = [m["role"] for m in body["messages"]]
+        assert roles == ["user", "assistant", "user"]
+
+
+def test_claude_flattened_history_is_text_blocks_only():
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return text_response("claude", "x")
+
+    build("claude", handler).chat("S", TOOL_HISTORY, [])
+    for m in seen["body"]["messages"]:
+        if isinstance(m["content"], list):
+            assert all(b["type"] == "text" for b in m["content"])
+
+
+def test_claude_with_tools_keeps_native_blocks():
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return text_response("claude", "x")
+
+    build("claude", handler).chat("S", TOOL_HISTORY, [TOOL])
+    assert "tool_use" in json.dumps(seen["body"]["messages"])
+
+
+@pytest.mark.parametrize("name", PROVIDERS)
+def test_decoding_error_is_bad_response(name):
+    def handler(req):
+        raise httpx.DecodingError("bad gzip", request=req)
+
+    with pytest.raises(LLMError) as e:
+        build(name, handler).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "bad_response"
+
+
+@pytest.mark.parametrize("name", PROVIDERS)
+def test_non_json_200_is_bad_response(name):
+    with pytest.raises(LLMError) as e:
+        build(name, lambda req: httpx.Response(200, content=b"<html>")).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "bad_response"
+
+
+def test_malformed_ollama_url_is_unavailable():
+    p = OllamaProvider("http://[bad", "m", 5, httpx.MockTransport(lambda req: httpx.Response(200, json={})))
+    with pytest.raises(LLMError) as e:
+        p.chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "unavailable"
+
+
+@pytest.mark.parametrize("name", PROVIDERS)
+def test_unmapped_4xx_is_bad_response_with_safe_detail(name):
+    body = {"error": {"message": f"model not found {KEY} see https://x.test/v1?key={KEY}"}}
+    with pytest.raises(LLMError) as e:
+        build(name, lambda req: httpx.Response(404, json=body)).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "bad_response"
+    assert "404" in e.value.message and "model not found" in e.value.message
+    assert KEY not in e.value.message and "key=" not in e.value.message

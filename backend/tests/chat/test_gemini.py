@@ -139,3 +139,37 @@ def test_error_message_never_contains_key(status):
     with pytest.raises(LLMError) as e:
         provider(lambda req: httpx.Response(status, json=body)).chat("S", [Message("user", "q")], [])
     assert KEY not in e.value.message and KEY not in str(e.value) and "key=" not in e.value.message
+
+
+def test_gemini_tool_history_without_tools_has_no_function_parts():
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return ok([{"text": "final"}])
+
+    messages = [
+        Message("user", "q"),
+        Message("assistant", "", [ToolCall("call_0", "get_kpis", {"a": 1})]),
+        Message("tool", '{"x": 1}', tool_call_id="call_0", name="get_kpis"),
+    ]
+    provider(handler).chat("S", messages, [])
+    text = json.dumps(seen["body"])
+    assert "tools" not in seen["body"] and "functionCall" not in text and "functionResponse" not in text
+    assert "get_kpis" in text and '{\\"x\\": 1}' in text
+
+
+def test_invalid_key_400_is_auth_and_never_echoed():
+    body = {"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": f"API key not valid {KEY}",
+                      "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID"}]}}
+    with pytest.raises(LLMError) as e:
+        provider(lambda req: httpx.Response(400, json=body)).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "auth"
+    assert KEY not in e.value.message
+
+
+def test_other_400_is_not_auth():
+    body = {"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "bad schema"}}
+    with pytest.raises(LLMError) as e:
+        provider(lambda req: httpx.Response(400, json=body)).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "bad_response"
