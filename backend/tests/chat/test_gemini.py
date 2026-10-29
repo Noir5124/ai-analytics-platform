@@ -1,0 +1,141 @@
+import json
+
+import httpx
+import pytest
+
+from app.chat.llm import LLMError, Message, ToolCall, ToolSpec
+from app.chat.providers.gemini import GeminiProvider
+
+KEY = "AIzaSyFAKEKEYFAKEKEYFAKEKEY123456"
+TOOL = ToolSpec("get_kpis", "List KPIs", {"type": "object", "properties": {}})
+
+
+def provider(handler) -> GeminiProvider:
+    return GeminiProvider(KEY, "gemini-2.5-flash", 5, httpx.MockTransport(handler))
+
+
+def ok(parts, finish="STOP"):
+    return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}, "finishReason": finish}]})
+
+
+def test_request_shape():
+    seen = {}
+
+    def handler(req: httpx.Request):
+        seen["req"] = req
+        seen["body"] = json.loads(req.content)
+        return ok([{"text": "hi"}])
+
+    messages = [
+        Message("user", "q"),
+        Message("assistant", "thinking", [ToolCall("call_0", "get_kpis", {"a": 1})]),
+        Message("tool", '{"x": 1}', tool_call_id="call_0", name="get_kpis"),
+    ]
+    provider(handler).chat("SYS", messages, [TOOL])
+    req, body = seen["req"], seen["body"]
+    assert str(req.url) == "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    assert req.headers["x-goog-api-key"] == KEY
+    assert "key=" not in str(req.url) and KEY not in str(req.url)
+    assert body["systemInstruction"] == {"parts": [{"text": "SYS"}]}
+    assert body["generationConfig"] == {"temperature": 0.2}
+    assert [c["role"] for c in body["contents"]] == ["user", "model", "user"]
+    assert body["contents"][1]["parts"] == [{"text": "thinking"}, {"functionCall": {"name": "get_kpis", "args": {"a": 1}}}]
+    assert body["tools"] == [
+        {"functionDeclarations": [{"name": "get_kpis", "description": "List KPIs", "parameters": TOOL.parameters}]}
+    ]
+
+
+def test_no_tools_omits_tools_key():
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return ok([{"text": "hi"}])
+
+    provider(handler).chat("S", [Message("user", "q")], [])
+    assert "tools" not in seen["body"]
+
+
+def test_parses_text_and_function_calls():
+    r = provider(
+        lambda req: ok(
+            [
+                {"text": "Look"},
+                {"text": "ing"},
+                {"functionCall": {"name": "a", "args": {"x": 1}}},
+                {"functionCall": {"name": "b", "args": {}}},
+            ]
+        )
+    ).chat("S", [Message("user", "q")], [TOOL])
+    assert r.text == "Looking"
+    assert [(c.id, c.name, c.args) for c in r.tool_calls] == [("call_0", "a", {"x": 1}), ("call_1", "b", {})]
+
+
+def test_tool_result_round_trip():
+    seen = {}
+
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        return ok([{"text": "done"}])
+
+    messages = [
+        Message("user", "q"),
+        Message("tool", '{"value": 4.5}', tool_call_id="call_0", name="get_kpis"),
+        Message("tool", '{"value": 7}', tool_call_id="call_1", name="get_charts"),
+    ]
+    provider(handler).chat("S", messages, [])
+    last = seen["body"]["contents"][-1]
+    assert last["role"] == "user"
+    assert last["parts"] == [
+        {"functionResponse": {"name": "get_kpis", "response": {"result": {"value": 4.5}}}},
+        {"functionResponse": {"name": "get_charts", "response": {"result": {"value": 7}}}},
+    ]
+
+
+@pytest.mark.parametrize("status,kind", [(401, "auth"), (403, "auth"), (429, "rate_limited"), (503, "unavailable")])
+def test_status_mapping(status, kind):
+    with pytest.raises(LLMError) as e:
+        provider(lambda req: httpx.Response(status, json={"error": "x"})).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == kind
+
+
+def test_timeout_is_unavailable():
+    def handler(req):
+        raise httpx.ReadTimeout("slow", request=req)
+
+    with pytest.raises(LLMError) as e:
+        provider(handler).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "unavailable"
+
+
+def test_connection_error_is_unavailable():
+    def handler(req):
+        raise httpx.ConnectError("down", request=req)
+
+    with pytest.raises(LLMError) as e:
+        provider(handler).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "unavailable"
+
+
+@pytest.mark.parametrize(
+    "resp",
+    [
+        httpx.Response(200, json={"candidates": []}),
+        httpx.Response(200, json={}),
+        httpx.Response(200, json={"candidates": [{"finishReason": "SAFETY"}]}),
+        httpx.Response(200, json={"candidates": [{"content": {"parts": []}, "finishReason": "RECITATION"}]}),
+        httpx.Response(200, content=b"not json"),
+    ],
+)
+def test_blocked_or_empty_is_bad_response(resp):
+    with pytest.raises(LLMError) as e:
+        provider(lambda req: resp).chat("S", [Message("user", "q")], [])
+    assert e.value.kind == "bad_response"
+
+
+@pytest.mark.parametrize("status", [400, 401, 429, 500])
+def test_error_message_never_contains_key(status):
+    body = {"error": {"message": f"API key {KEY} invalid for https://x.test/v1?key={KEY}"}}
+    with pytest.raises(LLMError) as e:
+        provider(lambda req: httpx.Response(status, json=body)).chat("S", [Message("user", "q")], [])
+    assert KEY not in e.value.message and KEY not in str(e.value) and "key=" not in e.value.message
