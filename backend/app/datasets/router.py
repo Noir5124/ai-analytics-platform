@@ -4,11 +4,14 @@ from starlette.concurrency import run_in_threadpool
 
 from app.auth.deps import get_current_user
 from app.auth.models import User
+from app.chat.providers import get_provider
+from app.chat.ratelimit import check_rate
+from app.chat.role_suggest import suggest_roles
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.errors import AppError
 from app.datasets import service
-from app.datasets.schemas import DatasetOut, ForecastMetricsOut, PreviewOut, RolesIn, TargetOut
+from app.datasets.schemas import DatasetOut, ForecastMetricsOut, PreviewOut, RolesIn, RoleSuggestionOut, TargetOut
 from app.niches.registry import validate_niches
 
 router = APIRouter(prefix="/api/datasets", tags=["datasets"])
@@ -87,6 +90,26 @@ def update_roles(
     dataset_id: str, body: RolesIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
     return service.update_roles(db, user.id, service.parse_dataset_id(dataset_id), body.overrides)
+
+
+def get_suggest_provider():
+    """The configured LLM provider, or None. A dependency so tests can swap it."""
+    return get_provider()
+
+
+@router.post("/{dataset_id}/roles/suggest", response_model=RoleSuggestionOut)
+def suggest_dataset_roles(
+    dataset_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    provider=Depends(get_suggest_provider),
+):
+    ds_id = service.parse_dataset_id(dataset_id)
+    service.get_owned(db, user.id, ds_id)  # 404 before anything else
+    if provider is None:
+        raise AppError("assistant_not_configured", "The AI assistant is not configured.", 503)
+    check_rate(user.id)
+    return suggest_roles(db, user.id, ds_id, provider)
 
 
 @router.delete("/{dataset_id}", status_code=204)
