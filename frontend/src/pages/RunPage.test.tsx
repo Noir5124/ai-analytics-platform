@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunOut } from "../lib/runs";
@@ -10,6 +10,15 @@ vi.mock("../lib/runs", async (orig) => ({
   ...(await orig<typeof import("../lib/runs")>()),
   useRun: () => ({ data: state.run, isError: state.isError ?? false }),
   useRunResults: () => ({ data: state.results, isError: false }),
+}));
+vi.mock("../components/chat/ChatDrawer", () => ({
+  ChatDrawer: ({ open, onCite }: { open: boolean; onCite: (tab: string) => void }) =>
+    open ? (
+      <div>
+        chat-drawer
+        <button onClick={() => onCite("kpis")}>cite-kpis</button>
+      </div>
+    ) : null,
 }));
 vi.mock("../components/results/ResultsTabs", () => ({ ResultsTabs: () => <div>results-tabs</div> }));
 
@@ -32,9 +41,9 @@ const base: RunOut = {
   ],
 };
 
-function renderPage() {
+function renderPage(path = "/runs/r1") {
   return render(
-    <MemoryRouter initialEntries={["/runs/r1"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         <Route path="/runs/:id" element={<RunPage />} />
       </Routes>
@@ -86,5 +95,35 @@ describe("RunPage", () => {
     renderPage();
     expect(screen.getByText("results-tabs")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("opens the assistant from the header button and from ?chat=1", () => {
+    state.results = { cleaning: {} };
+    const { unmount } = renderPage();
+    expect(screen.queryByText("chat-drawer")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Ask the assistant/ }));
+    expect(screen.getByText("chat-drawer")).toBeInTheDocument();
+    unmount();
+    renderPage("/runs/r1?chat=1");
+    expect(screen.getByText("chat-drawer")).toBeInTheDocument();
+  });
+
+  it("offers no assistant while the run is unfinished", () => {
+    state.run = { ...base, status: "running" };
+    renderPage("/runs/r1?chat=1");
+    expect(screen.queryByRole("button", { name: /Ask the assistant/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("chat-drawer")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])("a citation on a small screen (%s) closes the drawer: %s", (small, stays) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: small }));
+    state.results = { cleaning: {} };
+    renderPage("/runs/r1?chat=1");
+    fireEvent.click(screen.getByRole("button", { name: "cite-kpis" }));
+    expect(screen.queryByText("chat-drawer") !== null).toBe(stays);
+    vi.unstubAllGlobals();
   });
 });

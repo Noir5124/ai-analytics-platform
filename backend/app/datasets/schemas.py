@@ -31,6 +31,17 @@ class RolesIn(BaseModel):
     overrides: dict[str, str | None]
 
 
+class RoleSuggestionItem(BaseModel):
+    column: str
+    role: str
+    reason: str
+
+
+class RoleSuggestionOut(BaseModel):
+    suggestions: list[RoleSuggestionItem]
+    provider: str
+
+
 class TargetOut(BaseModel):
     column: str
     task: str  # regression | classification

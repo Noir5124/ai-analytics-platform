@@ -21,6 +21,25 @@ class Settings(BaseSettings):
     # Only enable behind a trusted reverse proxy (dev: the Vite proxy); otherwise clients can spoof their IP.
     TRUST_PROXY_HEADERS: bool = False
     RUN_WORKERS: int = Field(default=2, ge=1)
+    # Assistant (LLM) provider: gemini | claude | openai | ollama | none
+    LLM_PROVIDER: str = "none"
+    LLM_TIMEOUT_S: int = Field(default=60, ge=1)
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash"
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = ""
+    OLLAMA_BASE_URL: str = "http://host.docker.internal:11434"
+    OLLAMA_MODEL: str = "llama3.1"
+
+    @field_validator("LLM_PROVIDER")
+    @classmethod
+    def _check_llm_provider(cls, value: str) -> str:
+        value = (value or "none").strip().lower()
+        if value not in {"gemini", "claude", "openai", "ollama", "none"}:
+            raise ValueError("LLM_PROVIDER must be one of gemini, claude, openai, ollama, none")
+        return value
 
     @field_validator("JWT_SECRET")
     @classmethod
