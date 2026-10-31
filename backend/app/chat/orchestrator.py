@@ -9,7 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.chat.citations import parse_citations
-from app.chat.llm import LLMError, LLMProvider, Message, log_provider_failure
+from app.chat.llm import (FINAL_ANSWER_LINE, LLMError, LLMProvider, Message, log_provider_failure,
+                          strip_tool_echo, turn_deadline)
 from app.chat.models import ChatMessage, ChatSession
 from app.chat.prompt import SYSTEM_PROMPT
 from app.chat.ratelimit import check_rate
@@ -19,7 +20,7 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 
 HISTORY_LIMIT = 20
-MAX_ROUNDS = 5
+MAX_ROUNDS = 3
 MAX_CALLS_PER_ROUND = 4
 TURN_BUDGET_FACTOR = 3  # a whole turn may take at most this many provider timeouts
 _BARE_CITES = {"run", "quality", "forecast", "whatif"}  # a bare "kpi"/"chart"/"model" is not citable on its own
@@ -81,7 +82,8 @@ def _call_provider(db: Session, provider: LLMProvider, deadline: float, msgs: li
     if time.monotonic() >= deadline:
         raise LLMError("unavailable", "The turn took too long")
     db.commit()  # nothing is pending before the final write; this only ends the read transaction
-    return provider.chat(SYSTEM_PROMPT, msgs, tools)
+    system = SYSTEM_PROMPT if tools else SYSTEM_PROMPT + "\n" + FINAL_ANSWER_LINE
+    return provider.chat(system, msgs, tools)
 
 
 def _converse(db: Session, owner_id: uuid.UUID, run_id: str, msgs: list[Message], provider: LLMProvider,
@@ -107,15 +109,19 @@ def answer(db: Session, owner_id: uuid.UUID, session: ChatSession, content: str,
     msgs = _history(db, session)
     msgs.append(Message("user", content))
     run_id = str(session.run_id)
+    token = turn_deadline.set(deadline)
     try:
         final, records = _converse(db, owner_id, run_id, msgs, provider, deadline)
-        if not final.strip():
+        final = strip_tool_echo(final)
+        if not final:
             raise LLMError("bad_response", "Empty answer")
     except LLMError as exc:
         db.rollback()
         log_provider_failure(provider.name, exc)
         code, message, status = _ERRORS[exc.kind]
         raise AppError(code, message, status) from None
+    finally:
+        turn_deadline.reset(token)
     results = _earlier_tool_results(db, session) + records
     text, citations = parse_citations(final, _known_cites(results))
     verification = verify(text, [r["result"] for r in results])

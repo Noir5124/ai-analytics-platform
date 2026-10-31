@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 from app.auth.models import User
 from app.chat import orchestrator, ratelimit, sessions
-from app.chat.llm import LLMError, LLMResponse, ToolCall
+from app.chat.llm import FINAL_ANSWER_LINE, LLMError, LLMResponse, ToolCall
 from app.chat.models import ChatMessage
 from app.chat.prompt import SYSTEM_PROMPT
 from app.chat.tools import TOOL_SPECS, run_tool
@@ -60,15 +60,15 @@ def test_tool_loop_then_answer_with_citation_and_verification(db, chat):
     assert db.scalar(select(func.count()).select_from(ChatMessage)) == 2
 
 
-def test_stops_after_five_rounds_and_forces_answer(db, chat):
+def test_stops_after_three_rounds_and_forces_answer(db, chat):
     owner, session = chat
-    provider = ScriptedProvider([tool(i=i) for i in range(5)] + [text("Done.")])
+    provider = ScriptedProvider([tool(i=i) for i in range(3)] + [text("Done.")])
     msg = orchestrator.answer(db, owner, session, "q", provider)
-    assert len(provider.calls) == 6
-    assert all(c[2] == TOOL_SPECS for c in provider.calls[:5])
-    assert provider.calls[5][2] == []
+    assert len(provider.calls) == 4
+    assert all(c[2] == TOOL_SPECS for c in provider.calls[:3])
+    assert provider.calls[3][2] == []
     assert msg.content == "Done."
-    assert len(msg.tool_calls) == 5
+    assert len(msg.tool_calls) == 3
 
 
 def test_only_first_four_calls_per_round_run(db, chat):
@@ -190,3 +190,27 @@ def test_turn_budget_is_three_times_the_timeout(monkeypatch):
     from types import SimpleNamespace
     monkeypatch.setattr(orchestrator, "get_settings", lambda: SimpleNamespace(LLM_TIMEOUT_S=20))
     assert orchestrator._turn_budget() == 60
+
+
+def test_forced_final_call_adds_plain_answer_line(db, chat):
+    owner, session = chat
+    provider = ScriptedProvider([tool(i=i) for i in range(3)] + [text("Done.")])
+    orchestrator.answer(db, owner, session, "q", provider)
+    assert provider.calls[3][0] == SYSTEM_PROMPT + "\n" + FINAL_ANSWER_LINE
+    assert all(c[0] == SYSTEM_PROMPT for c in provider.calls[:3])
+
+
+def test_tool_echo_lines_are_stripped_from_the_reply(db, chat):
+    owner, session = chat
+    provider = ScriptedProvider([text("[Called tool get_drivers with arguments {}]\nSales are steady.")])
+    msg = orchestrator.answer(db, owner, session, "q", provider)
+    assert msg.content == "Sales are steady."
+
+
+def test_reply_that_is_only_tool_echo_is_a_bad_response(db, chat):
+    owner, session = chat
+    provider = ScriptedProvider([text("[Called tool get_drivers with arguments {}]\n[Result of tool x]: {}")])
+    with pytest.raises(AppError) as err:
+        orchestrator.answer(db, owner, session, "q", provider)
+    assert err.value.status_code == 502 and err.value.code == "llm_bad_response"
+    assert db.scalar(select(func.count()).select_from(ChatMessage)) == 0

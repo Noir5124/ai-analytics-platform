@@ -236,12 +236,14 @@ def test_tool_history_without_tools_is_acceptable(name):
     assert "tools" not in body
     text = json.dumps(body["messages"])
     assert "get_kpis" in text and '{\\"a\\": 1}' in text  # the evidence is still in the history
+    if name in ("claude", "gemini"):  # flattened providers: tool data only, no call transcript to imitate
+        assert "get_kpis returned" in text and "Called tool" not in text
     if name == "claude":
         # Anthropic rejects tool_use/tool_result blocks when no tools are defined: history must be plain text.
         assert "tool_use" not in text and "tool_result" not in text
         assert all(isinstance(m["content"], (str, list)) for m in body["messages"])
         roles = [m["role"] for m in body["messages"]]
-        assert roles == ["user", "assistant", "user"]
+        assert roles == ["user"]
 
 
 def test_claude_flattened_history_is_text_blocks_only():

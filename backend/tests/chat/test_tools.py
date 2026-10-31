@@ -203,7 +203,9 @@ def test_suggest_changes_without_a_model_is_an_error_dict(db, real):
 
 def test_unknown_tool_and_bad_args(db, real):
     owner, rid = real
-    assert call(db, owner, rid, "drop_tables")["error"] == "unknown_tool"
+    unknown = call(db, owner, rid, "drop_tables")
+    assert unknown["error"] == "unknown_tool"
+    assert "Available tools: get_run_overview, get_kpis," in unknown["message"]
     for name, args in (("get_trend", {}), ("get_trend", {"metric": 5}), ("get_segment_breakdown", {"dimension": None}),
                        ("run_whatif", {"inputs": "lots"}), ("run_whatif", {}), ("suggest_changes", {"goal": [1]})):
         out = call(db, owner, rid, name, args)

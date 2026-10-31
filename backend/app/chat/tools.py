@@ -29,7 +29,7 @@ _TOOLS: dict[str, tuple[str, dict, Callable[[impl.ToolContext, dict], dict]]] = 
         "Dataset name, niches, row and column counts, features run, which result modules exist, and warnings.",
         _NO_ARGS, impl.get_run_overview),
     "get_kpis": (
-        "All KPIs with value, unit, status, change versus the previous period and the last few points.",
+        "KPI values and whether each is improving or worsening vs the previous period: value, unit, status, change and the last few points. Use this for questions about which KPI is getting better or worse.",
         _NO_ARGS, impl.get_kpis),
     "get_quality_report": (
         "Data quality scores before and after cleaning, the top issues and what cleaning changed.",
@@ -44,7 +44,7 @@ _TOOLS: dict[str, tuple[str, dict, Callable[[impl.ToolContext, dict], dict]]] = 
         _object({"metric": {"type": "string", "description": "KPI id or label, or a trend metric name"}}, ["metric"]),
         impl.get_trend),
     "get_model_summary": (
-        "The prediction model: target, accuracy against a simple guess, reliability flags, top drivers and range.",
+        "What drives / influences the predicted target (input importance) and how accurate the prediction is: target, accuracy against a simple guess, reliability flags, top drivers and range.",
         _NO_ARGS, impl.get_model_summary),
     "get_forecast": (
         "The forecast: chosen model, future periods with 80% and 95% bands, and the holdout error.",
@@ -99,7 +99,7 @@ def run_tool(db: Session, owner_id: uuid.UUID, run_id: str, name: str, args: dic
     {"error": code, "message": ...} so the model can recover."""
     entry = _TOOLS.get(name) if isinstance(name, str) else None
     if entry is None:
-        return _finish({"error": "unknown_tool", "message": f"There is no tool called {name}.",
+        return _finish({"error": "unknown_tool", "message": f"There is no tool called {name}. Available tools: {', '.join(_TOOLS)}.",
                         "available_tools": list(_TOOLS)})
     _desc, schema, handler = entry
     problem = _check_args(schema, {} if args is None else args)
