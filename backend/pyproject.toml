@@ -45,5 +45,5 @@ include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: long-running performance checks", "tuned: runs the real per-model settings search"]
+markers = ["slow: long-running performance checks", "tuned: runs the real per-model settings search", "ground_truth: insight accuracy on synthetic data with known truth"]
 filterwarnings = ["ignore:Using .httpx. with"]
