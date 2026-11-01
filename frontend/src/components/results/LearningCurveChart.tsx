@@ -2,10 +2,11 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import type { ChartSpec } from "../../lib/charts";
 import { formatAxis } from "../../lib/format";
 import { chartColor } from "../../lib/results";
-import { ChartTooltip, gridStroke, tick } from "../charts/shared";
+import { ChartTooltip, gridStroke, tick, useChartTheme } from "../charts/shared";
 
 /** Score on the rows the model learned from (dashed, muted) against unseen rows (solid) as the training set grows. */
 export function LearningCurveChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const primary = chartColor("primary");
   const muted = chartColor("muted");
   return (

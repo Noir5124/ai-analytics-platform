@@ -2,9 +2,10 @@ import { Bar, BarChart as RBarChart, CartesianGrid, ResponsiveContainer, Tooltip
 import { seriesColor, truncate } from "../../lib/charts";
 import type { ChartSpec } from "../../lib/charts";
 import { chartColor } from "../../lib/results";
-import { ChartTooltip, Legend, gridStroke, tick } from "./shared";
+import { ChartTooltip, Legend, gridStroke, tick, useChartTheme } from "./shared";
 
 export function StackedBarChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const rows = spec.data;
   const longest = Math.max(0, ...rows.map((r) => String(r.label ?? "").length));
   const labelWidth = Math.min(150, Math.max(64, longest * 6.4));

@@ -15,9 +15,9 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null);
 
 const toneClass: Record<ToastTone, string> = {
-  neutral: "border-line bg-surface text-ink",
-  success: "border-success bg-surface text-success",
-  danger: "border-danger bg-surface text-danger",
+  neutral: "border-line text-ink",
+  success: "border-success text-success",
+  danger: "border-danger text-danger",
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -37,7 +37,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2" role="status" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className={`rounded-xl border px-4 py-3 text-sm shadow-md ${toneClass[t.tone]}`}>
+          <div key={t.id} className={`rounded-xl border bg-surface/95 px-4 py-3 text-sm shadow-pop ${toneClass[t.tone]}`}>
             {t.message}
           </div>
         ))}

@@ -2,9 +2,10 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { seriesColor } from "../../lib/charts";
 import type { ChartSpec } from "../../lib/charts";
 import { formatValue, formatValueCompact } from "../../lib/format";
-import { ChartTooltip } from "./shared";
+import { ChartTooltip, useChartTheme } from "./shared";
 
 export function DonutChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const key = spec.series[0]?.key ?? "value";
   const rows = spec.data.map((r) => ({ label: String(r.label ?? ""), value: Number(r[key] ?? 0) }));
   const total = rows.reduce((sum, r) => sum + r.value, 0);

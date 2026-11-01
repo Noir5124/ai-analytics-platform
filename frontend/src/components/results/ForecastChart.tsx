@@ -3,7 +3,7 @@ import { chartColor } from "../../lib/results";
 import { formatWhole } from "../../lib/format";
 import { periodLabelLong, periodName } from "../../lib/kpis";
 import type { ChartSpec } from "../../lib/charts";
-import { axisFormatter, gridStroke, tick } from "../charts/shared";
+import { axisFormatter, gridStroke, tick, useChartTheme } from "../charts/shared";
 
 type Row = Record<string, unknown>;
 
@@ -64,6 +64,7 @@ function ForecastTooltip({ active, payload, label, unit, bands, start, labels }:
 
 /** History as a solid line, the forecast dashed, and the 80% and 95% ranges as shaded bands that widen with time. */
 export function ForecastChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const xKey = spec.x ?? "x";
   const { bands, start } = forecastParts(spec);
   const primary = chartColor("primary");

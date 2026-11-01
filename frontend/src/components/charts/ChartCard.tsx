@@ -1,36 +1,27 @@
 import { Download, MoreHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ChartSpec } from "../../lib/charts";
 import { insightFor } from "../../lib/insights";
+import { Badge } from "../ui/Badge";
+import { Card } from "../ui/Card";
+import type { CardAccent } from "../ui/Card";
+import { Menu } from "../ui/Menu";
 import { downloadCsv, downloadPng } from "./exportChart";
+import { useChartTheme } from "./shared";
+
+const ACCENTS = ["money", "operations", "quality", "people", "marketing", "other"];
 
 const UNIT_LABEL: Record<string, string> = {
   currency: "Currency", percent: "Percent", count: "Count", hours: "Hours", days: "Days", km: "km", kg: "kg", score: "Score", ratio: "Ratio",
 };
 
 export function ChartCard({ spec, children }: { spec: ChartSpec; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const body = useRef<HTMLDivElement>(null);
-  const root = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  useChartTheme();
 
   const png = async () => {
-    setOpen(false);
     const svg = body.current?.querySelector<SVGSVGElement>("svg.recharts-surface, svg[role='img']");
     if (!svg) return setFailed(true);
     try {
@@ -43,38 +34,22 @@ export function ChartCard({ spec, children }: { spec: ChartSpec; children: React
 
   const unit = spec.unit ? UNIT_LABEL[spec.unit] : undefined;
   const insight = spec.insight ?? insightFor(spec);
+  const accent: CardAccent = ACCENTS.includes(spec.accent ?? "") ? (spec.accent as CardAccent) : "primary";
   const canPng = spec.type !== "lollipop"; // drawn in HTML, not SVG
+  const items = [
+    ...(canPng ? [{ id: "png", label: "Download PNG", icon: Download, onSelect: png }] : []),
+    { id: "csv", label: "Download CSV", icon: Download, onSelect: () => downloadCsv(spec) },
+  ];
   return (
-    <section ref={root} aria-label={spec.title} className="min-w-0 rounded-xl border border-line bg-surface p-5 shadow-sm">
+    <Card role="region" aria-label={spec.title} accent={accent} padding="md" className="min-w-0">
       <header className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-ink" title={spec.title}>{spec.title}</h3>
+          <h3 className="truncate text-base font-semibold text-ink" title={spec.title}>{spec.title}</h3>
           {spec.subtitle && <p className="mt-0.5 text-xs text-ink-2">{spec.subtitle}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {unit && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-primary">{unit}</span>}
-          <div className="relative">
-            <button
-              type="button"
-              aria-label={`Options for ${spec.title}`}
-              aria-haspopup="menu"
-              aria-expanded={open}
-              onClick={() => setOpen((o) => !o)}
-              className="rounded-lg p-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-            </button>
-            {open && (
-              <div role="menu" className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-line bg-surface py-1 text-sm shadow-lg">
-                {canPng && <button role="menuitem" type="button" onClick={png} className="flex w-full items-center gap-2 px-3 py-2 text-left text-ink hover:bg-surface-2">
-                  <Download className="h-4 w-4 text-ink-2" aria-hidden="true" /> Download PNG
-                </button>}
-                <button role="menuitem" type="button" onClick={() => { setOpen(false); downloadCsv(spec); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-ink hover:bg-surface-2">
-                  <Download className="h-4 w-4 text-ink-2" aria-hidden="true" /> Download CSV
-                </button>
-              </div>
-            )}
-          </div>
+          {unit && <Badge tone="primary">{unit}</Badge>}
+          <Menu label={`Options for ${spec.title}`} trigger={<MoreHorizontal className="m-1.5 h-4 w-4" aria-hidden="true" />} items={items} />
         </div>
       </header>
       {insight && (
@@ -83,8 +58,8 @@ export function ChartCard({ spec, children }: { spec: ChartSpec; children: React
           {insight}
         </p>
       )}
-      <div ref={body}>{children}</div>
+      <div ref={body} className="solid-inset rounded-lg p-3">{children}</div>
       {failed && <p role="status" className="mt-2 text-xs text-danger">Couldn&apos;t export this chart as an image. Try the CSV instead.</p>}
-    </section>
+    </Card>
   );
 }

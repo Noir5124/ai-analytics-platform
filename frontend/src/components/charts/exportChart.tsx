@@ -39,7 +39,25 @@ export function downloadCsv(spec: ChartSpec) {
 
 const TITLE_H = 36;
 
-/** Serialises the chart's SVG, draws it on a white canvas under its title, and downloads the PNG. */
+/** The resolved `surface` colour (a plain rgb() string), so exports have the same background as the card plot. */
+export function surfaceColor(): string {
+  if (typeof document === "undefined") return "#ffffff";
+  const ch = getComputedStyle(document.documentElement).getPropertyValue("--c-surface").trim();
+  return ch ? `rgb(${ch})` : "#ffffff";
+}
+
+/** Inserts a background rect behind everything in the (cloned) chart SVG. */
+export function withBackground(svg: SVGSVGElement, fill: string, width: number, height: number): void {
+  const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  rect.setAttribute("x", "0");
+  rect.setAttribute("y", "0");
+  rect.setAttribute("width", String(width));
+  rect.setAttribute("height", String(height));
+  rect.setAttribute("fill", fill);
+  svg.insertBefore(rect, svg.firstChild);
+}
+
+/** Serialises the chart's SVG, draws it on a surface-coloured canvas under its title, and downloads the PNG. */
 export async function downloadPng(svg: SVGSVGElement, spec: ChartSpec, scale = 2): Promise<void> {
   const box = svg.getBoundingClientRect();
   const vb = svg.viewBox?.baseVal;
@@ -49,6 +67,7 @@ export async function downloadPng(svg: SVGSVGElement, spec: ChartSpec, scale = 2
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   clone.setAttribute("width", String(width));
   clone.setAttribute("height", String(height));
+  withBackground(clone, surfaceColor(), width, height);
   const xml = new XMLSerializer().serializeToString(clone);
   const url = URL.createObjectURL(new Blob([xml], { type: "image/svg+xml;charset=utf-8" }));
   try {
@@ -64,7 +83,7 @@ export async function downloadPng(svg: SVGSVGElement, spec: ChartSpec, scale = 2
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas not supported");
     ctx.scale(scale, scale);
-    ctx.fillStyle = getComputedStyle(document.body).backgroundColor || "transparent";
+    ctx.fillStyle = surfaceColor();
     ctx.fillRect(0, 0, width, height + TITLE_H);
     ctx.fillStyle = themeVar("chart-ink");
     ctx.font = "600 14px Inter, system-ui, sans-serif";

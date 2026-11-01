@@ -29,3 +29,16 @@ describe("specToCsv", () => {
     expect(specToCsv(spec([{ label: "=1+1", value: 2 }]))).toContain("'=1+1");
   });
 });
+
+describe("withBackground", () => {
+  it("adds a background rect filled with the given colour as the first child", async () => {
+    const { withBackground } = await import("./exportChart");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "g"));
+    withBackground(svg, "rgb(21 21 31)", 100, 50);
+    const first = svg.firstElementChild as SVGRectElement;
+    expect(first.tagName).toBe("rect");
+    expect(first.getAttribute("fill")).toBe("rgb(21 21 31)");
+    expect(svg.outerHTML).toContain("<rect");
+  });
+});

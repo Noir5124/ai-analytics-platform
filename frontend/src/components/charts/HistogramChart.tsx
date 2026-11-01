@@ -3,9 +3,10 @@ import { seriesColor } from "../../lib/charts";
 import type { ChartSpec } from "../../lib/charts";
 import { formatAxis } from "../../lib/format";
 import { chartColor } from "../../lib/results";
-import { ChartTooltip, gridStroke, tick } from "./shared";
+import { ChartTooltip, gridStroke, tick, useChartTheme } from "./shared";
 
 export function HistogramChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const unit = spec.unit;
   const key = spec.series[0]?.key ?? "count";
   const rows = spec.data.map((r, i) => ({

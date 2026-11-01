@@ -2,7 +2,7 @@ import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChar
 import { seriesColor } from "../../lib/charts";
 import type { ChartSpec } from "../../lib/charts";
 import { formatAxis, formatValue } from "../../lib/format";
-import { ChartTooltip, gridStroke, tick } from "./shared";
+import { ChartTooltip, gridStroke, tick, useChartTheme } from "./shared";
 
 interface LinearFit {
   slope: number;
@@ -12,6 +12,7 @@ interface LinearFit {
 }
 
 export function ScatterChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const xs = spec.data.map((p) => Number(p.x));
   const fit = (spec.annotations ?? []).find((a) => a.type === "linear_fit") as unknown as LinearFit | undefined;
   const x0 = Math.min(...xs);

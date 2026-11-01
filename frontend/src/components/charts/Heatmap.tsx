@@ -1,3 +1,4 @@
+import { useChartTheme } from "./shared";
 import { themeVar, truncate } from "../../lib/charts";
 import type { ChartSpec } from "../../lib/charts";
 import { chartColor } from "../../lib/results";
@@ -8,6 +9,7 @@ const TOP = 8;
 const BOTTOM = 96;
 
 export function Heatmap({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const cells = spec.data as unknown as { x: string; y: string; value: number }[];
   const xs = [...new Set(cells.map((c) => c.x))];
   const ys = [...new Set(cells.map((c) => c.y))];

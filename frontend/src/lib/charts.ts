@@ -65,7 +65,7 @@ export function accentColor(name: string | undefined): string {
   return v || seriesColor(0);
 }
 
-export function themeVar(name: "chart-text" | "chart-ink" | "chart-on-fill"): string {
+export function themeVar(name: "chart-text" | "chart-muted" | "chart-ink" | "chart-on-fill"): string {
   if (typeof document === "undefined") return "currentColor";
   return getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim() || "currentColor";
 }

@@ -2,11 +2,12 @@ import { Bar, BarChart as RBarChart, Cell, LabelList, ReferenceLine, ResponsiveC
 import { accentColor, seriesColor, truncate } from "../../lib/charts";
 import type { ChartSpec } from "../../lib/charts";
 import { chartColor } from "../../lib/results";
-import { ChartTooltip, axisFormatter, tick } from "./shared";
+import { ChartTooltip, axisFormatter, tick, useChartTheme } from "./shared";
 
 const OTHER = "Other";
 
 export function BarChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const unit = spec.unit;
   const horizontal = spec.type === "hbar";
   const key = spec.series[0]?.key ?? "value";

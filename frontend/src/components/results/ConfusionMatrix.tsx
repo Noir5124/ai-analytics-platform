@@ -1,3 +1,4 @@
+import { useChartTheme } from "../charts/shared";
 import { themeVar, truncate } from "../../lib/charts";
 import { chartColor } from "../../lib/results";
 
@@ -15,6 +16,7 @@ interface Props {
 /** Counts of unseen rows per (actual, predicted) pair. Shading is each cell's share of its actual class, so the
  *  diagonal shows how often each class is recognised regardless of how common it is. */
 export function ConfusionMatrix({ title, labels, counts }: Props) {
+  useChartTheme();
   const names = labels.map(String);
   const width = LEFT + names.length * CELL + 8;
   const height = TOP + names.length * CELL + BOTTOM;

@@ -1,3 +1,4 @@
+import { useChartTheme } from "./shared";
 import type { ChartSpec } from "../../lib/charts";
 import { formatValue } from "../../lib/format";
 
@@ -12,6 +13,7 @@ const ACCENT_TEXT: Record<string, string> = {
 /** Dot-and-stem chart for averages and rates, with an optional dashed reference line. Drawn in HTML so it stays crisp and
  *  responsive; the top value is full colour, the rest lighter. */
 export function LollipopChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const key = spec.series[0]?.key ?? "value";
   const rows = spec.data
     .map((r) => ({ label: String(r.label ?? ""), value: Number(r[key]) }))

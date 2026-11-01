@@ -1,9 +1,10 @@
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { seriesColor } from "../../lib/charts";
 import type { ChartSpec } from "../../lib/charts";
-import { ChartTooltip, Legend, axisFormatter, gridStroke, tick } from "./shared";
+import { ChartTooltip, Legend, axisFormatter, gridStroke, tick, useChartTheme } from "./shared";
 
 export function LineAreaChart({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const unit = spec.unit;
   const xKey = spec.x ?? "x";
   const multi = spec.series.length > 1;

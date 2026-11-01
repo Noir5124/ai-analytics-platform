@@ -60,7 +60,7 @@ export function ConfirmDialog({
             if (!busy) onCancel();
           }
         }}
-        className="w-full max-w-md space-y-4 rounded-xl border border-line bg-surface p-6 shadow-lg focus:outline-none"
+        className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface/95 p-6 shadow-pop focus:outline-none"
       >
         <h2 id={titleId} className="text-base font-semibold text-ink">
           {title}
@@ -75,7 +75,7 @@ export function ConfirmDialog({
           <Button variant="secondary" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
-          <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} disabled={busy || confirmDisabled}>
+          <Button variant={danger ? "danger-solid" : "primary"} onClick={onConfirm} disabled={busy || confirmDisabled}>
             {busy ? "Working…" : confirmLabel}
           </Button>
         </div>

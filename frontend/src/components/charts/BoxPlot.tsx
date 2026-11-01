@@ -1,3 +1,4 @@
+import { useChartTheme } from "./shared";
 import { themeVar } from "../../lib/charts";
 import type { ChartSpec } from "../../lib/charts";
 import { formatAxis, formatValue } from "../../lib/format";
@@ -8,6 +9,7 @@ const H = 80;
 const PAD = 28;
 
 export function BoxPlot({ spec }: { spec: ChartSpec }) {
+  useChartTheme();
   const d = spec.data[0] as Record<string, number> | undefined;
   if (!d) return null;
   const { min, q1, median, q3, max } = d;
