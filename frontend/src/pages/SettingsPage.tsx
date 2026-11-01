@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
@@ -6,14 +6,18 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { Input } from "../components/ui/Input";
+import { PageHeader } from "../components/ui/PageHeader";
+import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { useToast } from "../components/ui/Toast";
 import { ApiError } from "../lib/api";
 import { deleteAccount, deleteAllDatasets } from "../lib/datasets";
+import { useTheme } from "../theme/ThemeProvider";
 
 export default function SettingsPage() {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { choice, setChoice } = useTheme();
   const [dialog, setDialog] = useState<"data" | "account" | null>(null);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,12 +67,29 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-xl font-semibold text-ink">Settings &amp; Privacy</h1>
+      <PageHeader title="Settings and privacy" description="Appearance, how your data is handled, and account removal." />
+
+      <Card className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold text-ink">Appearance</h2>
+          <p className="text-[13px] text-ink-2">System follows your device setting.</p>
+        </div>
+        <SegmentedControl
+          label="Theme"
+          value={choice}
+          onChange={setChoice}
+          options={[
+            { value: "system", label: "System", icon: Monitor },
+            { value: "light", label: "Light", icon: Sun },
+            { value: "dark", label: "Dark", icon: Moon },
+          ]}
+        />
+      </Card>
 
       <Card className="flex gap-3">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-ink">How we handle your data</h2>
+          <h2 className="text-base font-semibold text-ink">How we handle your data</h2>
           <p className="text-sm text-ink-2">
             Uploaded files are encrypted at rest and only you can access them. The AI assistant never sees your raw
             rows; it only receives aggregated, computed results.
@@ -76,8 +97,10 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      <hr className="border-line" />
+
       <Card className="space-y-4">
-        <h2 className="text-sm font-semibold text-danger">Danger zone</h2>
+        <h2 className="text-base font-semibold text-danger">Danger zone</h2>
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="text-sm font-medium text-ink">Delete all my data</p>

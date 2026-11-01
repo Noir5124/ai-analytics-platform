@@ -101,7 +101,8 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
 
   await page.getByRole("link", { name: "Datasets" }).click();
   await expect(page).toHaveURL(/\/datasets$/);
-  await page.getByRole("button", { name: /^Delete delivery_logistics/ }).click();
+  await page.getByRole("button", { name: /^More actions for delivery_logistics/ }).click();
+  await page.getByRole("menuitem", { name: /Delete dataset/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No datasets yet")).toBeVisible();
 
@@ -174,7 +175,8 @@ test("predict revenue -> forecast -> what-if -> save a scenario", async ({ page 
   await expect(page.getByRole("list", { name: "Saved scenarios" })).toContainText("Maxed out");
 
   await page.getByRole("link", { name: "Datasets" }).click();
-  await page.getByRole("button", { name: /^Delete sales_retail/ }).click();
+  await page.getByRole("button", { name: /^More actions for sales_retail/ }).click();
+  await page.getByRole("menuitem", { name: /Delete dataset/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No datasets yet")).toBeVisible();
 });

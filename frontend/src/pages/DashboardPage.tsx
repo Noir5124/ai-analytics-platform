@@ -1,4 +1,5 @@
 import { ArrowRight, LayoutDashboard } from "lucide-react";
+import { PageHeader } from "../components/ui/PageHeader";
 import { Link, useNavigate } from "react-router-dom";
 import { Overview } from "../components/results/Overview";
 import { Button } from "../components/ui/Button";
@@ -35,17 +36,17 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-ink">Latest analysis</h1>
-          <p className="text-sm text-ink-2">
-            {latest.dataset_name} · {latest.niches.map(nicheLabel).join(" + ")}
-          </p>
-        </div>
-        <Link to={`/runs/${latest.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-ink">
-          View full run <ArrowRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      </header>
+      <PageHeader
+        title="Latest analysis"
+        description={`${latest.dataset_name} · ${latest.niches.map(nicheLabel).join(" + ")}`}
+        actions={
+          <Link to={`/runs/${latest.id}`}>
+            <Button variant="secondary">
+              Open full run <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </Link>
+        }
+      />
       {results.data ? (
         <Overview
           quality={getQuality(results.data)}

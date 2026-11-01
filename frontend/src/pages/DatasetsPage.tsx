@@ -1,8 +1,11 @@
-import { Database, Trash2 } from "lucide-react";
+import { Database, MoreHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Menu } from "../components/ui/Menu";
+import { PageHeader } from "../components/ui/PageHeader";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -40,12 +43,15 @@ export default function DatasetsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-ink">Datasets</h1>
-        <Link to="/new">
-          <Button>New analysis</Button>
-        </Link>
-      </header>
+      <PageHeader
+        title="Datasets"
+        description="Files you have uploaded. Open one to review its columns and run analyses."
+        actions={
+          <Link to="/new">
+            <Button>New analysis</Button>
+          </Link>
+        }
+      />
 
       {error ? (
         <p role="alert" className="text-sm text-danger">
@@ -69,23 +75,34 @@ export default function DatasetsPage() {
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-          <table className="min-w-full text-left text-sm">
-            <thead className="bg-surface-2 text-xs text-ink">
+        <Card padding="sm">
+        <div className="solid-inset overflow-x-auto rounded-xl border border-line">
+          <table className="min-w-full text-left text-[13px]">
+            <thead className="bg-surface-2 text-xs text-ink-3">
               <tr>
-                <th className="px-4 py-2 font-semibold">Name</th>
-                <th className="px-4 py-2 font-semibold">Niches</th>
-                <th className="px-4 py-2 font-semibold">Rows × cols</th>
-                <th className="px-4 py-2 font-semibold">Size</th>
-                <th className="px-4 py-2 font-semibold">Uploaded</th>
-                <th className="px-4 py-2 text-right font-semibold">Actions</th>
+                <th className="px-4 py-2 font-medium">Name</th>
+                <th className="px-4 py-2 font-medium">Niches</th>
+                <th className="px-4 py-2 font-medium">Rows × cols</th>
+                <th className="px-4 py-2 font-medium">Size</th>
+                <th className="px-4 py-2 font-medium">Uploaded</th>
+                <th className="px-4 py-2 text-right font-medium">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {datasets.map((d) => (
-                <tr key={d.id} className="border-t border-line hover:bg-surface-2/50">
-                  <td className="px-4 py-3 font-medium text-ink">{d.original_name}</td>
-                  <td className="px-4 py-3">
+                <tr key={d.id} className="h-11 border-t border-line hover:bg-surface-2">
+                  <td className="px-4 py-2 font-medium">
+                    <Link
+                      to={`/datasets/${d.id}/roles`}
+                      aria-label={`Open ${d.original_name}`}
+                      className="rounded text-ink hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      {d.original_name}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-2">
                     <div className="flex flex-wrap gap-1">
                       {d.niches.map((n, i) => (
                         <Badge key={n} tone={i === 0 ? "primary" : "neutral"}>
@@ -94,21 +111,18 @@ export default function DatasetsPage() {
                       ))}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-ink-2">
+                  <td className="whitespace-nowrap px-4 py-2 text-ink-2">
                     {d.row_count.toLocaleString()} × {d.col_count}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-ink-2">{formatBytes(d.size_bytes)}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-ink-2">{relativeTime(d.created_at)}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-1">
-                      <Link to={`/datasets/${d.id}/roles`} aria-label={`Open ${d.original_name}`}>
-                        <Button variant="ghost" tabIndex={-1}>
-                          Open
-                        </Button>
-                      </Link>
-                      <Button variant="ghost" aria-label={`Delete ${d.original_name}`} onClick={() => setTarget(d)}>
-                        <Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />
-                      </Button>
+                  <td className="whitespace-nowrap px-4 py-2 text-ink-2">{formatBytes(d.size_bytes)}</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-ink-2">{relativeTime(d.created_at)}</td>
+                  <td className="px-4 py-2">
+                    <div className="flex justify-end">
+                      <Menu
+                        label={`More actions for ${d.original_name}`}
+                        trigger={<MoreHorizontal className="m-2 h-4 w-4" aria-hidden="true" />}
+                        items={[{ id: "delete", label: "Delete dataset...", icon: Trash2, tone: "danger", onSelect: () => setTarget(d) }]}
+                      />
                     </div>
                   </td>
                 </tr>
@@ -116,6 +130,7 @@ export default function DatasetsPage() {
             </tbody>
           </table>
         </div>
+        </Card>
       )}
 
       <ConfirmDialog
