@@ -36,7 +36,7 @@ export function ScenarioCompare({ config, baselineOutput, scenarios }: Props) {
             <tr
               key={`${r.group}-${r.label}`}
               data-group={r.group}
-              className={`border-b border-line/70 last:border-0 ${r.group === "output" ? "bg-primary-soft/60 font-semibold text-ink" : "text-ink"} ${
+              className={`border-b border-line last:border-0 ${r.group === "output" ? "bg-primary-soft/60 font-semibold text-ink" : "text-ink"} ${
                 r.group === "output" && rows[i - 1]?.group === "input" ? "border-t-2 border-t-frost" : ""
               }`}
             >

@@ -57,6 +57,16 @@ beforeEach(() => {
   api.listScenarios.mockResolvedValue([]);
 });
 
+describe("WhatIfTab outcome panel layout", () => {
+  it("keeps the outcome card sticky below the top bar", async () => {
+    renderTab(modelResults);
+    const value = await screen.findByTestId("outcome-value");
+    const panel = value.closest(".card");
+    expect(panel?.className).toContain("lg:sticky");
+    expect(panel?.className).toContain("lg:top-[4.5rem]");
+  });
+});
+
 describe("WhatIfTab model mode", () => {
   it("asks for the baseline first, then re-scores after the 250 ms pause when a slider moves", async () => {
     renderTab(modelResults);

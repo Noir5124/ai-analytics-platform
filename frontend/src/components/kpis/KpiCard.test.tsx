@@ -19,6 +19,15 @@ const renderCard = (kpi: Kpi) =>
     </MemoryRouter>,
   );
 
+describe("KpiCard accent", () => {
+  it("takes its category colour through Card accent, with no hover lift", () => {
+    renderCard({ ...base, id: "revenue", unit: "currency" });
+    const card = screen.getByRole("article", { name: "Late rate" });
+    expect(card).toHaveAttribute("data-accent", card.getAttribute("data-category"));
+    expect(card.className).not.toContain("card-lift");
+  });
+});
+
 describe("KpiCard", () => {
   it("shows the formatted value and a coloured delta", () => {
     renderCard({ ...base, unit: "currency" });

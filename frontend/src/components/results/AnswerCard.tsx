@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { CircleAlert, CircleCheck, CircleX, Info } from "lucide-react";
 import {
   answerSentence, answerTitle, MAX_DOTS, rangeWarning, reliability, timeAssumption, validationSentence, verdict,
@@ -8,9 +9,9 @@ import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 
 const STYLE: Record<Verdict, { icon: typeof CircleCheck; tone: string; edge: string }> = {
-  yes: { icon: CircleCheck, tone: "text-success", edge: "border-l-success" },
-  caution: { icon: CircleAlert, tone: "text-warning", edge: "border-l-warning" },
-  no: { icon: CircleX, tone: "text-danger", edge: "border-l-danger" },
+  yes: { icon: CircleCheck, tone: "text-success", edge: "rgb(var(--c-success))" },
+  caution: { icon: CircleAlert, tone: "text-warning", edge: "rgb(var(--c-warning))" },
+  no: { icon: CircleX, tone: "text-danger", edge: "rgb(var(--c-danger))" },
 };
 
 const REASON_TONE = { danger: "font-medium text-danger", warning: "font-medium text-warning", neutral: "text-ink-2" } as const;
@@ -35,7 +36,7 @@ export function AnswerCard({ prediction }: { prediction: PredictionPayload }) {
   const assumption = timeAssumption(prediction);
   const rangeNote = rangeWarning(prediction);
   return (
-    <Card className={`space-y-4 border-l-4 ${edge}`} data-testid="answer-card" data-verdict={v}>
+    <Card className="space-y-4" style={{ "--card-edge": edge } as CSSProperties} data-testid="answer-card" data-verdict={v}>
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-3">
           <Icon className={`mt-0.5 h-7 w-7 shrink-0 ${tone}`} aria-hidden="true" />

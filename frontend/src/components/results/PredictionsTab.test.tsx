@@ -406,6 +406,14 @@ describe("PredictionsTab business-first answer", () => {
     expect(within(list).getByText(/weight is the next biggest \(30%\)/)).toBeInTheDocument();
   });
 
+  it("renders the verdict sentence as plain text, not inside a badge or banner", () => {
+    renderTab(answered());
+    const sentence = screen.getByTestId("answer-sentence");
+    expect(sentence.tagName).toBe("P");
+    expect(sentence.closest("[role=alert]")).toBeNull();
+    expect(sentence.parentElement).toBe(screen.getByTestId("answer-card"));
+  });
+
   it("shows no uppercase verdict tag", () => {
     renderTab(answered({ fit_summary: { fit: "good", train: 0.7, gap: 0.02, gap_reliable: true, unstable: true } }));
     expect(screen.queryByText(/use with caution/i)).not.toBeInTheDocument();

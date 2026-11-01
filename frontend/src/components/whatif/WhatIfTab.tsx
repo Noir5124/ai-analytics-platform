@@ -105,8 +105,8 @@ function Simulator({ runId, config, results }: { runId: string; config: WhatIfCo
               <SuggestionCards runId={runId} config={config} inputs={inputs} classes={classes} onApply={applyChanges} />
             </Card>
           )}
-          <details data-testid="fine-tune" className="group rounded-xl border border-line bg-surface shadow-sm">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-surface-2/40 [&::-webkit-details-marker]:hidden">
+          <details data-testid="fine-tune" className="group card rounded-xl">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
               <span>
                 <span className="block text-base font-semibold text-ink">Fine-tune inputs</span>
                 <span className="block text-xs text-ink-2">

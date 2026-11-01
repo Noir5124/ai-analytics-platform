@@ -7,29 +7,30 @@ import { deltaTone, isAvailable, needsRoleReview, periodName } from "../../lib/k
 import type { DeltaTone, Kpi } from "../../lib/kpis";
 import { CATEGORY_LABEL, kpiCategory, trendColour } from "../../lib/kpiVisual";
 import type { KpiCategory } from "../../lib/kpiVisual";
+import { Card } from "../ui/Card";
 import { Sparkline } from "./Sparkline";
 
 export type KpiCardVariant = "standard" | "hero" | "compact";
 
 // literal class names so Tailwind can see them
-const CATEGORY_STYLE: Record<KpiCategory, { Icon: LucideIcon; chip: string; bar: string }> = {
-  money: { Icon: Wallet, chip: "bg-cat-money/10 text-cat-money", bar: "bg-cat-money" },
-  operations: { Icon: Truck, chip: "bg-cat-operations/10 text-cat-operations", bar: "bg-cat-operations" },
-  quality: { Icon: ShieldCheck, chip: "bg-cat-quality/10 text-cat-quality", bar: "bg-cat-quality" },
-  people: { Icon: Users, chip: "bg-cat-people/10 text-cat-people", bar: "bg-cat-people" },
-  marketing: { Icon: Megaphone, chip: "bg-cat-marketing/10 text-cat-marketing", bar: "bg-cat-marketing" },
-  other: { Icon: Layers, chip: "bg-cat-other/10 text-cat-other", bar: "bg-cat-other" },
+const CATEGORY_STYLE: Record<KpiCategory, { Icon: LucideIcon; chip: string }> = {
+  money: { Icon: Wallet, chip: "bg-cat-money/10 text-cat-money" },
+  operations: { Icon: Truck, chip: "bg-cat-operations/10 text-cat-operations" },
+  quality: { Icon: ShieldCheck, chip: "bg-cat-quality/10 text-cat-quality" },
+  people: { Icon: Users, chip: "bg-cat-people/10 text-cat-people" },
+  marketing: { Icon: Megaphone, chip: "bg-cat-marketing/10 text-cat-marketing" },
+  other: { Icon: Layers, chip: "bg-cat-other/10 text-cat-other" },
 };
 
 const TONE_CLASS: Record<DeltaTone, string> = {
-  good: "bg-success/15 text-success",
-  bad: "bg-danger/15 text-danger",
+  good: "bg-success-soft text-success",
+  bad: "bg-danger-soft text-danger",
   neutral: "bg-surface-2 text-ink-2",
 };
 
 function Delta({ kpi }: { kpi: Kpi }) {
   if (kpi.skipped_last_period) {
-    return <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-2">latest period has too little data</span>;
+    return <span className="rounded-md bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-2">latest period has too little data</span>;
   }
   if (kpi.delta === undefined) return null;
   const tone = deltaTone(kpi.direction, kpi.delta);
@@ -47,7 +48,7 @@ function Delta({ kpi }: { kpi: Kpi }) {
       <span
         data-testid="kpi-delta"
         data-tone={tone}
-        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${TONE_CLASS[tone]}`}
+        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ${TONE_CLASS[tone]}`}
       >
         <span aria-hidden="true">{arrow}</span>
         {amount}
@@ -77,7 +78,7 @@ function HowCalculated({ kpi }: { kpi: Kpi }) {
         <Info className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
       {open && (
-        <span id={id} role="tooltip" className="absolute right-0 top-full z-20 mt-1 w-64 space-y-1.5 rounded-xl border border-line bg-surface p-3 text-left text-xs font-normal shadow-lg">
+        <span id={id} role="tooltip" className="absolute right-0 top-full z-20 mt-1 w-64 space-y-1.5 rounded-xl border border-line bg-surface p-3 text-left text-xs font-normal shadow-pop">
           <span className="block font-semibold text-ink">How it&apos;s calculated</span>
           <span className="block text-ink-2">{kpi.description}</span>
           <code className="block break-words rounded bg-surface-2 px-1.5 py-1 text-ink">{kpi.formula}</code>
@@ -105,7 +106,7 @@ function HowCalculated({ kpi }: { kpi: Kpi }) {
 export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; datasetId?: string; variant?: KpiCardVariant }) {
   if (!isAvailable(kpi)) {
     return (
-      <article aria-label={kpi.label} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface-2/40 p-5">
+      <article aria-label={kpi.label} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface-2 p-5">
         <h3 className="text-xs font-medium text-ink-2">{kpi.label}</h3>
         <p className="text-sm font-medium text-ink-2">Not available</p>
         <p className="text-xs text-ink-2">{kpi.reason ?? "Not enough information to calculate this."}</p>
@@ -120,16 +121,18 @@ export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; da
   const spark = kpi.sparkline && kpi.sparkline.length >= 2 ? kpi.sparkline : null;
   const target = kpi.target_status;
   const category = kpiCategory(kpi);
-  const { Icon, chip, bar } = CATEGORY_STYLE[category];
+  const { Icon, chip } = CATEGORY_STYLE[category];
   const hero = variant === "hero";
   return (
-    <article
+    <Card
+      role="article"
+      accent={category}
       aria-label={kpi.label}
       data-category={category}
       data-variant={variant}
-      className={`relative flex min-w-0 flex-col rounded-xl border border-line bg-surface shadow-sm ${hero ? "gap-3 p-6" : "gap-2 p-5"}`}
+      padding={hero ? "none" : "md"}
+      className={`relative flex min-w-0 flex-col ${hero ? "gap-3 p-6" : "gap-2"}`}
     >
-      <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 rounded-t-xl ${bar}`} />
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span data-testid="kpi-icon" title={CATEGORY_LABEL[category]} className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${chip}`}>
@@ -178,6 +181,6 @@ export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; da
           />
         </div>
       )}
-    </article>
+    </Card>
   );
 }

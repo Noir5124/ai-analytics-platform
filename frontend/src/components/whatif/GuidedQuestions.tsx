@@ -31,7 +31,7 @@ export function GuidedQuestions({ config, inputs, onApply }: Props) {
                   aria-pressed={active}
                   title={p.description}
                   onClick={() => onApply(q.driver.name, active ? (config.baseline_inputs[q.driver.name] ?? p.value) : p.value)}
-                  className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     active ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-primary hover:bg-surface-2"
                   }`}
                 >

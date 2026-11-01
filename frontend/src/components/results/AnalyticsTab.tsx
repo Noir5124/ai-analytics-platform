@@ -98,7 +98,7 @@ export function AnalyticsTab({ results }: { results: Record<string, unknown> }) 
             key={s.id}
             type="button"
             onClick={() => scrollTo(`analytics-${s.id}`)}
-            className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="rounded-lg border border-line-strong bg-surface px-3 py-1 text-[13px] font-medium text-primary transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {s.label}
           </button>

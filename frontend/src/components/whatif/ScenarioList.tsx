@@ -40,7 +40,7 @@ export function ScenarioList({ scenarios, selected, onToggle, onDelete, onSave, 
             maxLength={MAX_SCENARIO_NAME}
             onChange={(e) => setName(e.target.value)}
             placeholder="Name this scenario, e.g. Higher price"
-            className="block w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+            className="block w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
         <Button type="submit" variant="secondary" disabled={saving || !canSave || name.trim() === ""}>

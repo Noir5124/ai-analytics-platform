@@ -104,7 +104,7 @@ function FormulaKpis({ result, directions }: { result: SimulateResult; direction
       {kpis.map((k) => {
         const d = k.delta ?? 0;
         return (
-          <li key={k.id} className="rounded-xl border border-line bg-surface-2/40 p-3">
+          <li key={k.id} className="rounded-xl bg-surface-2 p-3">
             <p className="text-xs font-medium text-ink-2">{k.label}</p>
             <p className="text-2xl font-semibold tabular-nums text-ink">{formatValue(k.value, k.unit)}</p>
             <Delta delta={d} unit={k.unit} tone={deltaTone(directions[k.id] ?? "neutral", d)} from={k.baseline_value} to={k.value} />
@@ -157,7 +157,7 @@ export function OutcomePanel({ config, result, loading, error, directions, timeV
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+        <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {error}
         </p>
       )}

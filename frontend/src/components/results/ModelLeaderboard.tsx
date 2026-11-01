@@ -82,12 +82,12 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
   // two models whose scores would print the same get enough digits to tell them apart
   const fmt = (k: string) => distinctFormatter(rows.flatMap((r) => (r.metrics[k] ? [r.metrics[k].mean] : [])), (v) => formatMetric(k, v));
   return (
-    <div className="overflow-x-auto">
+    <div className="solid-inset overflow-x-auto rounded-xl border border-line p-2">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Models compared on unseen data (mean and spread across 5 test rounds)</caption>
         <thead>
-          <tr className="border-b border-line text-xs text-ink-2">
-            <th scope="col" className="py-2 pr-4 font-semibold">Model</th>
+          <tr className="border-b border-line text-xs text-ink-3">
+            <th scope="col" className="py-2 pl-2 pr-4 font-semibold">Model</th>
             {primary && <MetricHead k={primary} ranked />}
             <th scope="col" className="px-3 py-2 text-right font-semibold" title={TRAIN_SCORE_HELP}>
               {trainScoreHeader(prediction)}
@@ -106,7 +106,7 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
               <tr
                 key={r.model}
                 data-testid={`model-row-${r.model}`}
-                className={`border-b border-line/70 last:border-0 ${baseline ? "text-ink-2" : "text-ink"} ${best ? "bg-primary-soft" : ""}`}
+                className={`border-b border-line last:border-0 ${baseline ? "text-ink-2" : "text-ink"} ${best ? "bg-primary-soft" : ""}`}
               >
                 <th scope="row" className="py-2.5 pr-4 font-medium">
                   <span className="flex flex-wrap items-center gap-2">

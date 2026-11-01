@@ -21,7 +21,7 @@ const keyOf = (inputs: Inputs) => JSON.stringify(Object.entries(inputs).sort());
 
 const errorText = (err: unknown): string => (err instanceof ApiError && err.status < 500 ? err.message : "Couldn't look for suggestions. Please try again.");
 
-const FIELD = "rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary";
+const FIELD = "rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary";
 
 /** "How could we reach this goal?": asks the model for the smallest input changes that get there, up to three options. */
 export function SuggestionCards({ runId, config, inputs, classes, onApply }: Props) {
@@ -98,7 +98,7 @@ export function SuggestionCards({ runId, config, inputs, classes, onApply }: Pro
       </form>
 
       {ask.isError && (
-        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+        <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           {errorText(ask.error)}
         </p>
       )}

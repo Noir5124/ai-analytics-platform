@@ -24,7 +24,7 @@ function MetricTiles({ prediction }: { prediction: PredictionPayload }) {
   return (
     <dl className={`grid gap-3 ${keys.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
       {keys.map((k) => (
-        <div key={k} className="rounded-xl border border-line bg-surface-2/40 p-3" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
+        <div key={k} className="rounded-xl bg-surface-2 p-3" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
           <dt className="text-xs font-semibold text-ink">{metricName(k)}</dt>
           <dd className="mt-0.5 text-lg font-semibold tabular-nums text-ink">{formatStat(k, best.metrics[k])}</dd>
           {base?.metrics[k] && <dd className="text-xs text-ink-2">Simple guess: {formatMetric(k, base.metrics[k].mean)}</dd>}
@@ -189,8 +189,8 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
   const nextBest = nextBestText(prediction);
   const rangeCheck = rangeCheckText(prediction);
   return (
-    <details data-testid="how-we-know" data-charts={open ? "mounted" : "closed"} onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-xl border border-line bg-surface shadow-sm">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-surface-2/40 [&::-webkit-details-marker]:hidden">
+    <details data-testid="how-we-know" data-charts={open ? "mounted" : "closed"} onToggle={(e) => setOpen(e.currentTarget.open)} className="group card rounded-xl">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
         <span>
           <span className="block text-base font-semibold text-ink">How we know this</span>
           <span className="block text-xs text-ink-2">Scores on unseen rows, every model we tried, and the checks behind the answer</span>
