@@ -114,6 +114,45 @@ describe("ChatDrawer", () => {
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Why?");
   });
 
+  it("renders markdown replies with citation and Unverified chips", async () => {
+    api.listMessages.mockResolvedValue([
+      reply({
+        content: "**Revenue** rose:\n* up 12%\n* `EMEA` led",
+        citations: [{ id: "kpi:rev", label: "Total revenue", tab: "kpis" }],
+        unverified: ["12%"],
+      }),
+    ]);
+    renderDrawer();
+    expect((await screen.findByText("Revenue")).tagName).toBe("STRONG");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("EMEA").tagName).toBe("CODE");
+    expect(screen.getByRole("button", { name: "Total revenue" })).toBeInTheDocument();
+    expect(screen.getByText("Unverified")).toBeInTheDocument();
+  });
+
+  it("shows links and raw HTML in replies as text", async () => {
+    api.listMessages.mockResolvedValue([reply({ content: "[x](javascript:alert(1)) <script>alert(1)</script>" })]);
+    renderDrawer();
+    expect(await screen.findByText(/\[x\]\(javascript:alert\(1\)\)/)).toBeInTheDocument();
+    expect(document.body.querySelector("a, script")).toBeNull();
+  });
+
+  it("closes on Escape and restores focus to the opener", async () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    const onClose = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ChatDrawer runId="r1" open results={{}} onClose={onClose} onCite={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("textbox", { name: "Message" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+    opener.remove();
+  });
+
   it("renders assistant text without HTML injection", async () => {
     api.listMessages.mockResolvedValue([reply({ content: "<img src=x onerror=alert(1)>\nsecond line" })]);
     renderDrawer();
