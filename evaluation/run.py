@@ -1,4 +1,4 @@
-"""CLI: python -m evaluation.run --datasets all|k1,k2 --tag NAME [--jobs 2] [--max-rows 15000] [--no-references]
+"""CLI: python -m evaluation.run --datasets all|k1,k2 --tag NAME [--jobs 3] [--max-rows 12500] [--no-references]
 [--autogluon] [--out docs/evaluation/runs]
 
 One child process per dataset (at most --jobs at a time). A dataset that runs past the timeout is killed and recorded
@@ -75,8 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m evaluation.run")
     p.add_argument("--datasets", default="all", help="all or a comma-separated list of dataset keys")
     p.add_argument("--tag", required=True)
-    p.add_argument("--jobs", type=int, default=2)
-    p.add_argument("--max-rows", type=int, default=15_000)
+    p.add_argument("--jobs", type=int, default=3)
+    p.add_argument("--max-rows", type=int, default=12_500, help="total rows per dataset; 80%% train the app (10,000 by default)")
     p.add_argument("--no-references", action="store_true")
     p.add_argument("--autogluon", action="store_true")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)

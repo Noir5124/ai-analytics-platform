@@ -31,8 +31,8 @@ Extra packages for a throwaway run: `pip install --target evaluation/.deps -r ev
 
 | Command | What it does |
 |---|---|
-| `python -m evaluation.run --datasets all\|k1,k2 --tag NAME` | one child process per dataset (`--jobs`, default 2), 360 s timeout each; writes `<out>/NAME.json` and `NAME.md` (`--out`, default `docs/evaluation/runs`) |
-| `--max-rows N` | lower the per-dataset row cap (default 15,000) |
+| `python -m evaluation.run --datasets all\|k1,k2 --tag NAME` | one child process per dataset (`--jobs`, default 3), 360 s timeout each; writes `<out>/NAME.json` and `NAME.md` (`--out`, default `docs/evaluation/runs`) |
+| `--max-rows N` | per-dataset row cap (default 12,500: 10,000 training rows) |
 | `--no-references` / `--autogluon` | skip / add the reference models |
 | `python -m evaluation.compare BEFORE.json AFTER.json` | acceptance verdict (exit code 0 accepted, 1 rejected) |
 

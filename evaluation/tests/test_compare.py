@@ -4,10 +4,10 @@ import copy
 from evaluation.compare import compare, render
 
 
-def rec(key, cv=0.5, outer=0.5, std=0.01, cov=0.9, seconds=30.0, weak=False, suspicious=False, status="ok"):
+def rec(key, cv=0.5, outer=0.5, std=0.01, cov=0.9, seconds=30.0, weak=False, suspicious=False, status="ok", n_test=3000):
     return {"key": key, "status": status, "gain": cv, "score_std": std, "seconds": seconds, "weak_model": weak,
             "suspiciously_good": suspicious, "task": "regression",
-            "outer": {"gain": outer, "coverage": cov}}
+            "outer": {"gain": outer, "coverage": cov, "n_test": n_test}}
 
 
 def base(n=6):
@@ -64,11 +64,26 @@ def test_coverage_below_085_rejects():
     assert not v.accepted and any("coverage" in r for r in v.reasons)
 
 
-def test_coverage_dropping_more_than_three_points_rejects():
+def test_coverage_check_is_binomial_in_the_number_of_test_rows():
+    from evaluation.compare import coverage_tolerance
+
+    assert coverage_tolerance(3000) < 0.022 and coverage_tolerance(200) > 0.05
     before = base()
     after = bumped(before, outer=0.05, cv=0.05)
-    after[1]["outer"]["coverage"] = 0.86
+    after[1]["outer"]["coverage"] = 0.93  # 3 points off with 3,000 test rows is more than chance
+    v = compare(before, after)
+    assert not v.accepted and any("d1" in r and "binomial" in r for r in v.reasons)
+    after[1]["outer"]["n_test"] = 200  # but with 200 rows it is ordinary noise
+    assert compare(before, after).accepted
+    after[1]["outer"]["coverage"] = 0.97  # a bigger miss is rejected whatever n is
     assert not compare(before, after).accepted
+
+
+def test_coverage_inside_the_binomial_interval_is_accepted_even_if_it_fell():
+    before = base()
+    after = bumped(before, outer=0.05, cv=0.05)
+    after[2]["outer"]["coverage"] = 0.885  # fell 1.5 points, still within tolerance for 3,000 rows
+    assert compare(before, after).accepted
 
 
 def test_new_weak_to_not_weak_flip_without_gain_rejects():

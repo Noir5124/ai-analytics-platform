@@ -19,7 +19,7 @@ class DatasetSpec:
     loader: Callable[[Path], pd.DataFrame]   # cache dir -> RAW frame (no cleaning), target column present
     time_column: str | None = None        # date column, used for the harness's outer split (time) when set
     group_column: str | None = None       # repeated entity column, used for the outer split (entity) when set
-    max_rows: int = 15_000
+    max_rows: int = 12_500   # total rows; 80% (10,000) go to the app, 20% to the outer test
     traits: tuple[str, ...] = ()          # subset of: numeric, categorical_heavy, date, entities, leak_trap, messy, imbalanced, skewed, small
     why: str = ""                         # one sentence for docs/evaluation/datasets.md
     expect: dict = field(default_factory=dict)   # e.g. {"leak_trap": "total_amount", "kind": "detectable"}

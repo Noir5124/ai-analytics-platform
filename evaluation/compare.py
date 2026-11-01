@@ -3,6 +3,7 @@
 A change is accepted only if every rule holds; the verdict names each rule that failed. Thresholds are constants so
 the rule never depends on a judgement call made after seeing the numbers."""
 import json
+import math
 import statistics
 import sys
 from dataclasses import dataclass, field
@@ -10,8 +11,9 @@ from dataclasses import dataclass, field
 OUTER_NOISE = 0.02
 CV_NOISE_FLOOR = 0.01
 LOSS_LIMIT = 0.03
-COVERAGE_BAND = (0.85, 0.95)
-COVERAGE_DROP = 0.03
+COVERAGE_TARGET = 0.90
+COVERAGE_SLACK = 0.01
+COVERAGE_Z = 1.96
 TOTAL_TIME_RATIO = 1.25
 DATASET_TIME_RATIO = 1.5
 FAST_DATASET_SECONDS = 20.0
@@ -25,6 +27,12 @@ class Verdict:
     medians: dict = field(default_factory=dict)
 
 
+def coverage_tolerance(n_test: int) -> float:
+    """How far a measured coverage may sit from the 90% target before it is more than chance: the 95% binomial
+    interval for n test rows, plus one point of slack."""
+    return COVERAGE_Z * math.sqrt(COVERAGE_TARGET * (1 - COVERAGE_TARGET) / n_test) + COVERAGE_SLACK
+
+
 def _outer(rec: dict, name: str):
     return (rec.get("outer") or {}).get(name)
 
@@ -36,7 +44,7 @@ def _median(values: list[float]) -> float | None:
 def _row(key: str, b: dict, a: dict) -> dict:
     row = {"key": key, "status": a.get("status"), "seconds_before": b.get("seconds"), "seconds_after": a.get("seconds"),
            "flags_before": _flags(b), "flags_after": _flags(a), "coverage_before": _outer(b, "coverage"),
-           "coverage_after": _outer(a, "coverage"), "cv_delta": None, "outer_delta": None, "cv_noise": None}
+           "coverage_after": _outer(a, "coverage"), "n_test_after": _outer(a, "n_test"), "cv_delta": None, "outer_delta": None, "cv_noise": None}
     if a.get("status") == "ok" and b.get("status") == "ok":
         row["cv_before"], row["cv_after"] = b.get("gain"), a.get("gain")
         row["outer_before"], row["outer_after"] = _outer(b, "gain"), _outer(a, "gain")
@@ -90,12 +98,12 @@ def compare(before: list[dict], after: list[dict], allowed_losses: set[str] | fr
             reasons.append(f"{r['key']}: outer gain worsened by {-r['outer_delta']:.3f} (limit {limit})")
     # (d) honesty invariants
     for r in ok:
-        cov, cov_before = r["coverage_after"], r["coverage_before"]
-        if cov is not None:
-            if not COVERAGE_BAND[0] <= cov <= COVERAGE_BAND[1]:
-                reasons.append(f"{r['key']}: outer coverage {cov:.3f} is outside {COVERAGE_BAND}")
-            elif cov_before is not None and cov_before - cov > COVERAGE_DROP:
-                reasons.append(f"{r['key']}: outer coverage fell from {cov_before:.3f} to {cov:.3f}")
+        cov, n_test = r["coverage_after"], r["n_test_after"]
+        if cov is not None and n_test:
+            tolerance = coverage_tolerance(n_test)
+            if abs(cov - COVERAGE_TARGET) > tolerance:
+                reasons.append(f"{r['key']}: outer coverage {cov:.3f} is further than {tolerance:.3f} from "
+                               f"{COVERAGE_TARGET} (95% binomial interval for {n_test} test rows)")
         b, a = old[r["key"]], new[r["key"]]
         if b.get("weak_model") and not a.get("weak_model") and not (r["outer_delta"] or 0) > OUTER_NOISE:
             reasons.append(f"{r['key']}: weak model flag flipped to false without an outer gain beyond noise")
