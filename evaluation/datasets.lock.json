@@ -1,0 +1,82 @@
+{
+  "adult": {
+    "sha256": "8f970e20c9991979ec0a9ccb65ce97543d678709a2c6f8ef23f7fb32f40adddc",
+    "rows": 48842,
+    "cols": 15
+  },
+  "bank_marketing": {
+    "sha256": "b44507c26634736d4a0619ec2d7c4b6ff56a2c63cbeb5176d3134e7b25e416f0",
+    "rows": 45211,
+    "cols": 17
+  },
+  "bike_sharing": {
+    "sha256": "1985afd33710b71ec4170b06a3604b3cea1e15dd9e584c54f448f5374dcf8717",
+    "rows": 17379,
+    "cols": 14
+  },
+  "breast_cancer": {
+    "sha256": "75a1d74a59df9cb0a78ecc0a36085bf8a85239557f178d3b8d758e88b26416e1",
+    "rows": 569,
+    "cols": 31
+  },
+  "california_housing": {
+    "sha256": "94ef369b909f5c725340b512b7c9a05c1550a554b6592d29303990e3ba521a1f",
+    "rows": 20640,
+    "cols": 9
+  },
+  "credit_default": {
+    "sha256": "952104664a60b6bb1a5bfc27de44de12c13d55cd9e43ce81d8ea0616bf884be8",
+    "rows": 30000,
+    "cols": 24
+  },
+  "diamonds": {
+    "sha256": "0e7164799468299f8dc09b006cf396c43717c3dc71f947f0a32cc6e199895b46",
+    "rows": 53940,
+    "cols": 10
+  },
+  "german_credit": {
+    "sha256": "38b6dbf6fb4b0311a3ffc005730f42623128591fb36473ab3c22d270c0467632",
+    "rows": 1000,
+    "cols": 21
+  },
+  "hospital_readmission": {
+    "sha256": "20bfd9b858e021c14a7d4209e19b76ceddb05f774daa2407c873e6a930306055",
+    "rows": 101766,
+    "cols": 50
+  },
+  "house_sales": {
+    "sha256": "cdd42f37e721b848481cf06a01711351b23fa006c90b7002ee15e4c3642db530",
+    "rows": 21613,
+    "cols": 20
+  },
+  "hr_attrition": {
+    "sha256": "d11789e1db393cd1d985ca41a0e73a1d405543fb2c0d540a3b4f7d723bca92f7",
+    "rows": 1470,
+    "cols": 35
+  },
+  "nyc_taxi": {
+    "sha256": "a30944a397933eacc710eb9d6f0ba455d2bfe3d67724983a19dd6910305402f9",
+    "rows": 581835,
+    "cols": 15
+  },
+  "online_retail": {
+    "sha256": "c35975c40d0e1e105090fbb11188a409393055f873841bd012915475fc84e69f",
+    "rows": 541909,
+    "cols": 8
+  },
+  "supply_chain_cost": {
+    "sha256": "d9ff486a37badefae4b09665db1ff073083b69c8608279b7baf0ffee2fb01378",
+    "rows": 5040,
+    "cols": 35
+  },
+  "supply_chain_late": {
+    "sha256": "d9ff486a37badefae4b09665db1ff073083b69c8608279b7baf0ffee2fb01378",
+    "rows": 5040,
+    "cols": 35
+  },
+  "telco_churn": {
+    "sha256": "b79281acebf7351c501cfa05ba3e13780d5b7eb7e37219290b63989bca1c74aa",
+    "rows": 7043,
+    "cols": 20
+  }
+}
