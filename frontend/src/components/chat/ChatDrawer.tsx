@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ApiError } from "../../lib/api";
 import { createSession, getChatStatus, listMessages, listSessions, newestSession, sendMessage } from "../../lib/chat";
@@ -129,7 +130,8 @@ export function ChatDrawer({ runId, open, results, onClose, onCite }: Props) {
   const starters = chatStarters(results);
   const loading = status.isLoading || (configured && session.isLoading);
 
-  return (
+  // Portalled to <body> so no transformed or blurred ancestor can offset the fixed panel.
+  return createPortal(
     <>
       <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-30 bg-ink/40 md:hidden" />
       <aside
@@ -225,6 +227,7 @@ export function ChatDrawer({ runId, open, results, onClose, onCite }: Props) {
           </>
         )}
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }
