@@ -43,10 +43,10 @@ export default function RegisterPage() {
         <div className="space-y-2">
           <Input label="Password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           <PasswordStrength password={password} />
-          <p className="text-xs text-ink-2">At least 10 characters, mixing at least two of: lowercase, , digits, symbols.</p>
+          <p className="text-xs text-ink-3">At least 10 characters, mixing at least two of: lowercase, uppercase, digits, symbols.</p>
         </div>
         {error && (
-          <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+          <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">
             {error}
           </p>
         )}
