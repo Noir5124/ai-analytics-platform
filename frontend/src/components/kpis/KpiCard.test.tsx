@@ -32,8 +32,8 @@ describe("KpiCard", () => {
     ["higher_is_better", -5, "bad", "text-danger"],
     ["lower_is_better", 5, "bad", "text-danger"],
     ["lower_is_better", -5, "good", "text-success"],
-    ["neutral", 5, "neutral", "text-muted-700"],
-    ["neutral", -5, "neutral", "text-muted-700"],
+    ["neutral", 5, "neutral", "text-ink-2"],
+    ["neutral", -5, "neutral", "text-ink-2"],
   ] as const)("%s with delta %s is %s", (direction, delta, tone, cls) => {
     renderCard({ ...base, unit: "currency", direction, delta, delta_pct: delta * 10 });
     const chip = screen.getByTestId("kpi-delta");
@@ -60,7 +60,7 @@ describe("KpiCard", () => {
     expect(screen.getByTestId("spark-solid").getAttribute("points")).toBe("3.0,37.0 60.0,20.0");
     const tail = screen.getByTestId("spark-partial");
     expect(tail.getAttribute("stroke-dasharray")).toBe("3 3");
-    expect(tail.getAttribute("class")).toContain("stroke-muted");
+    expect(tail.getAttribute("class")).toContain("stroke-ink-3");
     rerender(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <KpiCard kpi={{ ...base, last_point_partial: false }} />

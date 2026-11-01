@@ -82,7 +82,7 @@ export function Sparkline({ values, label, periods, unit, colour = "primary", si
       onFocus={() => setActive((a) => a ?? last)}
       onBlur={() => setActive(null)}
       onKeyDown={key}
-      className={`relative w-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${HEIGHT[size]} ${TEXT[colour]}`}
+      className={`relative w-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${HEIGHT[size]} ${TEXT[colour]}`}
     >
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" className="h-full w-full overflow-visible">
         <defs>
@@ -93,7 +93,7 @@ export function Sparkline({ values, label, periods, unit, colour = "primary", si
         </defs>
         <polygon data-testid="spark-area" points={`${PAD},${H} ${toPoints(pts)} ${W - PAD},${H}`} fill={`url(#${gradientId})`} />
         {solid.length >= 2 && <polyline data-testid="spark-solid" points={toPoints(solid)} className="stroke-current" {...stroke} />}
-        {tail.length === 2 && <polyline data-testid="spark-partial" points={toPoints(tail)} className="stroke-muted" strokeDasharray="3 3" {...stroke} />}
+        {tail.length === 2 && <polyline data-testid="spark-partial" points={toPoints(tail)} className="stroke-ink-3" strokeDasharray="3 3" {...stroke} />}
       </svg>
       {[minIdx, maxIdx].map((i, n) =>
         i >= 0 ? (
@@ -102,7 +102,7 @@ export function Sparkline({ values, label, periods, unit, colour = "primary", si
             data-testid={n === 0 ? "spark-min" : "spark-max"}
             aria-hidden="true"
             title={`${n === 0 ? "Lowest" : "Highest"}: ${formatValueCompact(values[i], unit)}`}
-            className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-current"
+            className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-surface bg-current"
             style={{ left: pct(i), top: top(i) }}
           />
         ) : null,
@@ -110,11 +110,11 @@ export function Sparkline({ values, label, periods, unit, colour = "primary", si
       {active !== null && (
         <>
           <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-current opacity-30" style={{ left: pct(active) }} />
-          <span aria-hidden="true" className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-current shadow" style={{ left: pct(active), top: top(active) }} />
+          <span aria-hidden="true" className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-current shadow" style={{ left: pct(active), top: top(active) }} />
           <span
             data-testid="spark-tip"
             role="status"
-            className="pointer-events-none absolute -top-8 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg border border-frost bg-white px-2 py-1 text-xs font-medium tabular-nums text-primary-900 shadow-md"
+            className="pointer-events-none absolute -top-8 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg border border-line bg-surface px-2 py-1 text-xs font-medium tabular-nums text-ink shadow-md"
             style={{ left: `clamp(3rem, ${pct(active)}, calc(100% - 3rem))` }}
           >
             {tipText}

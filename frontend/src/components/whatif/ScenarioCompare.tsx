@@ -20,12 +20,12 @@ export function ScenarioCompare({ config, baselineOutput, scenarios }: Props) {
           Comparison of baseline and {Math.min(scenarios.length, MAX_COMPARE)} scenarios
         </caption>
         <thead>
-          <tr className="border-b border-frost text-xs text-muted-700">
-            <th scope="col" className="py-2 pr-4 font-semibold uppercase tracking-wide">
+          <tr className="border-b border-line text-xs text-ink-2">
+            <th scope="col" className="py-2 pr-4 font-semibold">
               &nbsp;
             </th>
             {cols.map((c) => (
-              <th key={c.key} scope="col" className="max-w-[10rem] truncate px-3 py-2 text-right font-semibold text-primary-900" title={c.title}>
+              <th key={c.key} scope="col" className="max-w-[10rem] truncate px-3 py-2 text-right font-semibold text-ink" title={c.title}>
                 {c.title}
               </th>
             ))}
@@ -36,7 +36,7 @@ export function ScenarioCompare({ config, baselineOutput, scenarios }: Props) {
             <tr
               key={`${r.group}-${r.label}`}
               data-group={r.group}
-              className={`border-b border-frost/70 last:border-0 ${r.group === "output" ? "bg-primary-50/60 font-semibold text-primary-900" : "text-primary-900"} ${
+              className={`border-b border-line/70 last:border-0 ${r.group === "output" ? "bg-primary-soft/60 font-semibold text-ink" : "text-ink"} ${
                 r.group === "output" && rows[i - 1]?.group === "input" ? "border-t-2 border-t-frost" : ""
               }`}
             >

@@ -21,7 +21,7 @@ const keyOf = (inputs: Inputs) => JSON.stringify(Object.entries(inputs).sort());
 
 const errorText = (err: unknown): string => (err instanceof ApiError && err.status < 500 ? err.message : "Couldn't look for suggestions. Please try again.");
 
-const FIELD = "rounded-xl border border-frost-dark bg-white px-3 py-2 text-sm text-primary-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-200";
+const FIELD = "rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary";
 
 /** "How could we reach this goal?": asks the model for the smallest input changes that get there, up to three options. */
 export function SuggestionCards({ runId, config, inputs, classes, onApply }: Props) {
@@ -53,8 +53,8 @@ export function SuggestionCards({ runId, config, inputs, classes, onApply }: Pro
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-base font-semibold text-primary-900">How could we reach this goal?</h2>
-        <p className="text-xs text-muted-700">Pick an outcome and we search your inputs for the smallest changes that get there.</p>
+        <h2 className="text-base font-semibold text-ink">How could we reach this goal?</h2>
+        <p className="text-xs text-ink-2">Pick an outcome and we search your inputs for the smallest changes that get there.</p>
       </div>
       <form
         className="flex flex-wrap items-end gap-3"
@@ -64,7 +64,7 @@ export function SuggestionCards({ runId, config, inputs, classes, onApply }: Pro
         }}
       >
         {classification ? (
-          <label className="space-y-1 text-sm font-medium text-primary-900">
+          <label className="space-y-1 text-sm font-medium text-ink">
             <span className="block">I want {config.target} to be</span>
             <select value={chosenClass} onChange={(e) => setTargetClass(e.target.value)} className={FIELD}>
               {classes.map((c) => (
@@ -76,14 +76,14 @@ export function SuggestionCards({ runId, config, inputs, classes, onApply }: Pro
           </label>
         ) : (
           <>
-            <label className="space-y-1 text-sm font-medium text-primary-900">
+            <label className="space-y-1 text-sm font-medium text-ink">
               <span className="block">I want {config.target} to</span>
               <select value={direction} onChange={(e) => setDirection(e.target.value as "up" | "down")} className={FIELD}>
                 <option value="up">go up by</option>
                 <option value="down">go down by</option>
               </select>
             </label>
-            <label className="space-y-1 text-sm font-medium text-primary-900">
+            <label className="space-y-1 text-sm font-medium text-ink">
               <span className="block">Percent</span>
               <input
                 type="number" min={1} max={MAX_GOAL_PCT} step={1} value={pct} onChange={(e) => setPct(e.target.value)}
@@ -105,29 +105,29 @@ export function SuggestionCards({ runId, config, inputs, classes, onApply }: Pro
 
       {result && found && (
         <div data-testid="suggestions" className="space-y-3">
-          <p className="text-sm font-medium text-primary-900">Goal: {goalText(found.goal, config.target ?? "value")}</p>
+          <p className="text-sm font-medium text-ink">Goal: {goalText(found.goal, config.target ?? "value")}</p>
           {stale && <p className="text-xs font-medium text-warning">Your inputs changed since these were found. Press Find ways again for fresh options.</p>}
           {result.already_achieved || result.suggestions.length === 0 ? (
-            <p data-testid="no-suggestions" className="rounded-xl border border-frost bg-frost-light/40 px-3 py-2 text-sm text-primary-900">
+            <p data-testid="no-suggestions" className="rounded-xl border border-line bg-surface-2/40 px-3 py-2 text-sm text-ink">
               {noSuggestionText(result)}
             </p>
           ) : (
             <ol className="space-y-3">
               {result.suggestions.map((s, i) => (
-                <li key={s.changes.map((c) => c.driver).join("|")} data-testid="suggestion" className="space-y-2 rounded-xl border border-frost bg-white p-4 shadow-sm">
+                <li key={s.changes.map((c) => c.driver).join("|")} data-testid="suggestion" className="space-y-2 rounded-xl border border-line bg-surface p-4 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-primary-900">Option {i + 1}</span>
+                    <span className="text-sm font-semibold text-ink">Option {i + 1}</span>
                     <Badge tone={s.achieved ? "success" : "warning"}>{s.achieved ? "Reaches the goal" : "Closest we found, does not reach it"}</Badge>
                   </div>
                   <ul aria-label={`Changes for option ${i + 1}`} className="space-y-1">
                     {s.changes.map((c) => (
-                      <li key={c.driver} className="flex items-start gap-2 text-sm text-primary-900">
-                        <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
+                      <li key={c.driver} className="flex items-start gap-2 text-sm text-ink">
+                        <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                         {changeText(config, c)}
                       </li>
                     ))}
                   </ul>
-                  <p className="text-sm text-muted-700">{estimateText(config, found.goal, s.output)}</p>
+                  <p className="text-sm text-ink-2">{estimateText(config, found.goal, s.output)}</p>
                   {s.warnings.map((w) => {
                     const text = warningText(w);
                     return (
@@ -152,7 +152,7 @@ export function SuggestionCards({ runId, config, inputs, classes, onApply }: Pro
               ))}
             </ol>
           )}
-          <p data-testid="suggestion-note" className="text-xs text-muted-700">
+          <p data-testid="suggestion-note" className="text-xs text-ink-2">
             {result.note || SUGGESTION_NOTE_FALLBACK}
           </p>
         </div>

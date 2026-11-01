@@ -39,8 +39,8 @@ function formatDelta(d: number): string {
 
 type Trend = "up" | "down" | "same";
 
-const LINE_CLASS: Record<Trend, string> = { up: "bg-success", down: "bg-danger", same: "bg-muted" };
-const TEXT_CLASS: Record<Trend, string> = { up: "text-success", down: "text-danger", same: "text-muted-700" };
+const LINE_CLASS: Record<Trend, string> = { up: "bg-success", down: "bg-danger", same: "bg-ink-3" };
+const TEXT_CLASS: Record<Trend, string> = { up: "text-success", down: "text-danger", same: "text-ink-2" };
 const DOT_CLASS: Record<Trend, string> = { up: "fill-success", down: "fill-danger", same: "fill-primary" };
 
 function Dot({ x, filled, title, tone }: { x: number; filled: boolean; title: string; tone: string }) {
@@ -54,7 +54,7 @@ function Dot({ x, filled, title, tone }: { x: number; filled: boolean; title: st
       {filled ? (
         <circle cx="8" cy="8" r="6" className={tone} stroke="white" strokeWidth="2" />
       ) : (
-        <circle cx="8" cy="8" r="5" className="fill-white stroke-muted-600" strokeWidth="2" />
+        <circle cx="8" cy="8" r="5" className="fill-surface stroke-ink-3" strokeWidth="2" />
       )}
     </svg>
   );
@@ -68,7 +68,7 @@ export function QualityDimensions({ before, after }: Props) {
   const rows = DIMENSIONS.map((d) => ({ d, b: before.dimensions[d], a: afterDims[d] }));
   const all = rows.flatMap((r) => [r.b, r.a]).filter((v): v is number => typeof v === "number");
   if (all.length === 0) {
-    return <p className="text-sm text-muted-700">Not enough data to score any quality dimension.</p>;
+    return <p className="text-sm text-ink-2">Not enough data to score any quality dimension.</p>;
   }
   const domain = scoreDomain(all);
   const [lo, hi] = domain;
@@ -77,8 +77,8 @@ export function QualityDimensions({ before, after }: Props) {
 
   return (
     <div className="space-y-3">
-      {!after && <p className="text-xs text-muted-700">Cleaning failed — showing original data only</p>}
-      <div className={`${GRID} text-[11px] text-muted-700`} aria-hidden="true">
+      {!after && <p className="text-xs text-ink-2">Cleaning failed — showing original data only</p>}
+      <div className={`${GRID} text-[11px] text-ink-2`} aria-hidden="true">
         <span />
         <div className="relative mx-2 h-4">
           {ticks.map((t) => (
@@ -91,7 +91,7 @@ export function QualityDimensions({ before, after }: Props) {
       </div>
       <ul
         aria-label={after ? "Quality score by dimension, before and after cleaning" : "Quality score by dimension, before cleaning"}
-        className="divide-y divide-frost/70"
+        className="divide-y divide-line/70"
       >
         {rows.map(({ d, b, a }) => {
           const label = DIMENSION_LABEL[d];
@@ -119,18 +119,18 @@ export function QualityDimensions({ before, after }: Props) {
           const to = joined ? Math.max(pos(b), pos(a)) : 0;
           const showBefore = hasB && !(hasA && trend === "same");
           return (
-            <li key={d} aria-label={aria} className={`${GRID} rounded-lg px-1 py-3 transition-colors hover:bg-frost/30`}>
+            <li key={d} aria-label={aria} className={`${GRID} rounded-lg px-1 py-3 transition-colors hover:bg-surface-3/30`}>
               <div className="min-w-0">
-                <div className="text-sm font-medium text-primary-900">{label}</div>
-                <div className="hidden truncate text-xs text-muted-700 sm:block">{CAPTION[d]}</div>
+                <div className="text-sm font-medium text-ink">{label}</div>
+                <div className="hidden truncate text-xs text-ink-2 sm:block">{CAPTION[d]}</div>
               </div>
               <div className="relative mx-2 h-6">
-                <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-frost" />
+                <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-surface-3" />
                 {ticks.map((t) => (
-                  <div key={t} className="absolute inset-y-0 w-px bg-frost/60" style={{ left: `${pos(t)}%` }} />
+                  <div key={t} className="absolute inset-y-0 w-px bg-surface-3/60" style={{ left: `${pos(t)}%` }} />
                 ))}
                 {!hasB && !hasA && (
-                  <span className="absolute inset-0 flex items-center justify-center text-xs text-muted-700">No score</span>
+                  <span className="absolute inset-0 flex items-center justify-center text-xs text-ink-2">No score</span>
                 )}
                 {joined && (
                   <div
@@ -144,16 +144,16 @@ export function QualityDimensions({ before, after }: Props) {
               </div>
               <div className="text-right text-xs">
                 <span className={`font-semibold ${TEXT_CLASS[trend]}`}>{change}</span>
-                {hasA && <span className="ml-1.5 tabular-nums text-muted-700">{f1(a)}</span>}
+                {hasA && <span className="ml-1.5 tabular-nums text-ink-2">{f1(a)}</span>}
               </div>
             </li>
           );
         })}
       </ul>
-      <div className="flex items-center gap-4 pt-1 text-xs text-muted-700">
+      <div className="flex items-center gap-4 pt-1 text-xs text-ink-2">
         <span className="inline-flex items-center gap-1.5">
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden="true">
-            <circle cx="8" cy="8" r="5" className="fill-white stroke-muted-600" strokeWidth="2" />
+            <circle cx="8" cy="8" r="5" className="fill-surface stroke-ink-3" strokeWidth="2" />
           </svg>
           Before
         </span>

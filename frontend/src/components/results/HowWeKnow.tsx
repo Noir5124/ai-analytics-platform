@@ -24,11 +24,11 @@ function MetricTiles({ prediction }: { prediction: PredictionPayload }) {
   return (
     <dl className={`grid gap-3 ${keys.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
       {keys.map((k) => (
-        <div key={k} className="rounded-xl border border-frost bg-frost-light/40 p-3" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
-          <dt className="text-xs font-semibold text-primary-800">{metricName(k)}</dt>
-          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-primary-900">{formatStat(k, best.metrics[k])}</dd>
-          {base?.metrics[k] && <dd className="text-xs text-muted-700">Simple guess: {formatMetric(k, base.metrics[k].mean)}</dd>}
-          <dd className="mt-1 text-xs text-muted-700">{METRIC_HELP[k]}</dd>
+        <div key={k} className="rounded-xl border border-line bg-surface-2/40 p-3" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
+          <dt className="text-xs font-semibold text-ink">{metricName(k)}</dt>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-ink">{formatStat(k, best.metrics[k])}</dd>
+          {base?.metrics[k] && <dd className="text-xs text-ink-2">Simple guess: {formatMetric(k, base.metrics[k].mean)}</dd>}
+          <dd className="mt-1 text-xs text-ink-2">{METRIC_HELP[k]}</dd>
         </div>
       ))}
     </dl>
@@ -52,7 +52,7 @@ function Notes({ prediction }: { prediction: PredictionPayload }) {
   lines.push(...extra);
   lines.push("Every score above is measured on rows the model did not see while learning, repeated over 5 rounds.");
   return (
-    <ul className="space-y-1 text-xs text-muted-700">
+    <ul className="space-y-1 text-xs text-ink-2">
       {lines.map((l) => (
         <li key={l}>{l}</li>
       ))}
@@ -80,7 +80,7 @@ function PredictionCharts({ prediction }: { prediction: PredictionPayload }) {
     cards.push({
       key: spec.id,
       node: (
-        <ErrorBoundary fallback={<p className="text-sm text-muted-700">This chart couldn&apos;t be displayed.</p>}>
+        <ErrorBoundary fallback={<p className="text-sm text-ink-2">This chart couldn&apos;t be displayed.</p>}>
           <ChartCard spec={spec}>
             <ConfusionMatrix title={spec.title} labels={confusion.labels} counts={confusion.counts} />
           </ChartCard>
@@ -94,7 +94,7 @@ function PredictionCharts({ prediction }: { prediction: PredictionPayload }) {
     cards.push({
       key: spec.id,
       node: (
-        <ErrorBoundary fallback={<p className="text-sm text-muted-700">This chart couldn&apos;t be displayed.</p>}>
+        <ErrorBoundary fallback={<p className="text-sm text-ink-2">This chart couldn&apos;t be displayed.</p>}>
           <ChartCard spec={spec}>
             <LearningCurveChart spec={spec} />
           </ChartCard>
@@ -113,7 +113,7 @@ function PredictionCharts({ prediction }: { prediction: PredictionPayload }) {
           </div>
         ))}
       </div>
-      {skipped && <p className="text-xs text-muted-700">Learning curve: {skipped}</p>}
+      {skipped && <p className="text-xs text-ink-2">Learning curve: {skipped}</p>}
     </div>
   );
 }
@@ -123,8 +123,8 @@ const isCleaningAdded = (column: string): boolean => column.startsWith("is_outli
 function ExcludedRow({ column, reason }: { column: string; reason: string }) {
   return (
     <li className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
-      <span className="font-medium text-primary-900">{column}</span>
-      <span className="text-right text-xs text-muted-700">{reason}</span>
+      <span className="font-medium text-ink">{column}</span>
+      <span className="text-right text-xs text-ink-2">{reason}</span>
     </li>
   );
 }
@@ -135,9 +135,9 @@ function NotUsed({ prediction }: { prediction: PredictionPayload }) {
   const rest = prediction.excluded_features.filter((f) => !isCleaningAdded(f.column));
   return (
     <Card>
-      <h3 className="text-sm font-semibold text-primary-900">Not used as inputs</h3>
-      <p className="mb-3 mt-0.5 text-xs text-muted-700">These columns were kept out so the model is not given the answer or noise.</p>
-      <ul aria-label="Columns not used" className="divide-y divide-frost/70">
+      <h3 className="text-sm font-semibold text-ink">Not used as inputs</h3>
+      <p className="mb-3 mt-0.5 text-xs text-ink-2">These columns were kept out so the model is not given the answer or noise.</p>
+      <ul aria-label="Columns not used" className="divide-y divide-line/70">
         {rest.map((f) => (
           <ExcludedRow key={f.column} column={f.column} reason={f.reason} />
         ))}
@@ -145,10 +145,10 @@ function NotUsed({ prediction }: { prediction: PredictionPayload }) {
           <li className="py-1.5 text-sm">
             <details>
               <summary className="flex cursor-pointer items-baseline justify-between gap-4">
-                <span className="font-medium text-primary-900">Added by cleaning ({added.length})</span>
-                <span className="text-right text-xs text-muted-700">Outlier and missing-value flags</span>
+                <span className="font-medium text-ink">Added by cleaning ({added.length})</span>
+                <span className="text-right text-xs text-ink-2">Outlier and missing-value flags</span>
               </summary>
-              <ul aria-label="Columns added by cleaning" className="mt-1 divide-y divide-frost/70 border-t border-frost/70 pl-3">
+              <ul aria-label="Columns added by cleaning" className="mt-1 divide-y divide-line/70 border-t border-line/70 pl-3">
                 {added.map((f) => (
                   <ExcludedRow key={f.column} column={f.column} reason={f.reason} />
                 ))}
@@ -167,7 +167,7 @@ function EngineNotes({ prediction }: { prediction: PredictionPayload }) {
   const engine = engineNote(prediction);
   if (skipped.length === 0 && !engine) return null;
   return (
-    <ul aria-label="Models not run" className="space-y-1 text-xs text-muted-700">
+    <ul aria-label="Models not run" className="space-y-1 text-xs text-ink-2">
       {skipped.map((s) => (
         <li key={s.model} data-testid={`skipped-${s.model}`}>
           {skippedText(s)}
@@ -189,20 +189,20 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
   const nextBest = nextBestText(prediction);
   const rangeCheck = rangeCheckText(prediction);
   return (
-    <details data-testid="how-we-know" data-charts={open ? "mounted" : "closed"} onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-xl border border-frost bg-white shadow-sm">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-frost-light/40 [&::-webkit-details-marker]:hidden">
+    <details data-testid="how-we-know" data-charts={open ? "mounted" : "closed"} onToggle={(e) => setOpen(e.currentTarget.open)} className="group rounded-xl border border-line bg-surface shadow-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-surface-2/40 [&::-webkit-details-marker]:hidden">
         <span>
-          <span className="block text-base font-semibold text-primary-900">How we know this</span>
-          <span className="block text-xs text-muted-700">Scores on unseen rows, every model we tried, and the checks behind the answer</span>
+          <span className="block text-base font-semibold text-ink">How we know this</span>
+          <span className="block text-xs text-ink-2">Scores on unseen rows, every model we tried, and the checks behind the answer</span>
         </span>
-        <ChevronDown className="h-5 w-5 shrink-0 text-primary-600 transition-transform group-open:rotate-180" aria-hidden="true" />
+        <ChevronDown className="h-5 w-5 shrink-0 text-primary transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
-      <div className="space-y-5 border-t border-frost px-6 py-5">
-        <p data-testid="model-headline" className="text-lg font-semibold text-primary-900">
+      <div className="space-y-5 border-t border-line px-6 py-5">
+        <p data-testid="model-headline" className="text-lg font-semibold text-ink">
           {headline(prediction)}
         </p>
         {r2Note && (
-          <p data-testid="r2-note" className="text-sm text-muted-700">
+          <p data-testid="r2-note" className="text-sm text-ink-2">
             {r2Note}
           </p>
         )}
@@ -210,7 +210,7 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
         {insights.length > 0 && (
           <ul className="space-y-1.5">
             {insights.map((line) => (
-              <li key={line} className="flex items-start gap-2 text-sm font-medium text-primary-800">
+              <li key={line} className="flex items-start gap-2 text-sm font-medium text-ink">
                 <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
                 {line}
               </li>
@@ -219,17 +219,17 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
         )}
 
         <section aria-labelledby="leaderboard-title" className="space-y-2">
-          <h3 id="leaderboard-title" className="text-sm font-semibold text-primary-900">
+          <h3 id="leaderboard-title" className="text-sm font-semibold text-ink">
             Models compared
           </h3>
           <ModelLeaderboard prediction={prediction} />
           {tie && (
-            <p data-testid="tie-note" className="text-xs text-muted-700">
+            <p data-testid="tie-note" className="text-xs text-ink-2">
               {tie}
             </p>
           )}
           {nextBest && (
-            <p data-testid="next-best-note" className="text-xs text-muted-700">
+            <p data-testid="next-best-note" className="text-xs text-ink-2">
               {nextBest}
             </p>
           )}
@@ -237,7 +237,7 @@ export function HowWeKnow({ prediction }: { prediction: PredictionPayload }) {
         </section>
 
         {rangeCheck && (
-          <p data-testid="range-check" className="text-sm text-muted-700">
+          <p data-testid="range-check" className="text-sm text-ink-2">
             {rangeCheck}
           </p>
         )}

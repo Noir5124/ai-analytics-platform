@@ -56,13 +56,13 @@ export function FileDropzone({ onFile, disabled = false }: FileDropzoneProps) {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
-          dragging ? "border-primary bg-primary-50" : "border-frost-dark bg-frost-light/40 hover:bg-frost-light"
+        className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-12 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          dragging ? "border-primary bg-primary-soft" : "border-line-strong bg-surface-2/40 hover:bg-surface-2"
         } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
       >
-        <UploadCloud className="h-8 w-8 text-primary-400" aria-hidden="true" />
-        <p className="text-sm font-medium text-primary-900">Drag a file here, or click to browse</p>
-        <p className="text-xs text-muted-700">CSV or Excel (.xlsx, .xls), up to 50 MB</p>
+        <UploadCloud className="h-8 w-8 text-ink-3" aria-hidden="true" />
+        <p className="text-sm font-medium text-ink">Drag a file here, or click to browse</p>
+        <p className="text-xs text-ink-2">CSV or Excel (.xlsx, .xls), up to 50 MB</p>
         <input
           ref={inputRef}
           type="file"

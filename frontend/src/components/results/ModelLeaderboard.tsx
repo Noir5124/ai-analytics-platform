@@ -8,7 +8,7 @@ function MetricHead({ k, ranked = false }: { k: string; ranked?: boolean }) {
   return (
     <th scope="col" className="px-3 py-2 text-right font-semibold" title={`${metricName(k)}: ${METRIC_HELP[k] ?? ""}`}>
       {metricName(k)}
-      {ranked && <span className="ml-1 text-[10px] font-medium normal-case text-primary-600">(ranked by)</span>}
+      {ranked && <span className="ml-1 text-[10px] font-medium text-primary">(ranked by)</span>}
     </th>
   );
 }
@@ -55,7 +55,7 @@ function ModelChips({ row, prediction }: { row: LeaderboardRow; prediction: Pred
 
 function FitCell({ row }: { row: LeaderboardRow }) {
   const info = fitInfo(row);
-  if (!info && !row.unstable) return <span className="text-muted-700">—</span>;
+  if (!info && !row.unstable) return <span className="text-ink-2">—</span>;
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {info && (
@@ -86,7 +86,7 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Models compared on unseen data (mean and spread across 5 test rounds)</caption>
         <thead>
-          <tr className="border-b border-frost text-xs uppercase tracking-wide text-muted-700">
+          <tr className="border-b border-line text-xs text-ink-2">
             <th scope="col" className="py-2 pr-4 font-semibold">Model</th>
             {primary && <MetricHead k={primary} ranked />}
             <th scope="col" className="px-3 py-2 text-right font-semibold" title={TRAIN_SCORE_HELP}>
@@ -106,7 +106,7 @@ export function ModelLeaderboard({ prediction }: { prediction: PredictionPayload
               <tr
                 key={r.model}
                 data-testid={`model-row-${r.model}`}
-                className={`border-b border-frost/70 last:border-0 ${baseline ? "text-muted-700" : "text-primary-900"} ${best ? "bg-primary-50" : ""}`}
+                className={`border-b border-line/70 last:border-0 ${baseline ? "text-ink-2" : "text-ink"} ${best ? "bg-primary-soft" : ""}`}
               >
                 <th scope="row" className="py-2.5 pr-4 font-medium">
                   <span className="flex flex-wrap items-center gap-2">

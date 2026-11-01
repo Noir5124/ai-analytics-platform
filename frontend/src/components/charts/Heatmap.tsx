@@ -47,7 +47,7 @@ export function Heatmap({ spec }: { spec: ChartSpec }) {
           );
         })}
       </svg>
-      <p className="mt-1 text-center text-xs text-muted-700">Darker means a stronger relationship; red cells move in opposite directions.</p>
+      <p className="mt-1 text-center text-xs text-ink-2">Darker means a stronger relationship; red cells move in opposite directions.</p>
     </div>
   );
 }

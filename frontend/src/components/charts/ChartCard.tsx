@@ -45,14 +45,14 @@ export function ChartCard({ spec, children }: { spec: ChartSpec; children: React
   const insight = spec.insight ?? insightFor(spec);
   const canPng = spec.type !== "lollipop"; // drawn in HTML, not SVG
   return (
-    <section ref={root} aria-label={spec.title} className="min-w-0 rounded-xl border border-frost bg-white p-5 shadow-sm">
+    <section ref={root} aria-label={spec.title} className="min-w-0 rounded-xl border border-line bg-surface p-5 shadow-sm">
       <header className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-primary-900" title={spec.title}>{spec.title}</h3>
-          {spec.subtitle && <p className="mt-0.5 text-xs text-muted-700">{spec.subtitle}</p>}
+          <h3 className="truncate text-sm font-semibold text-ink" title={spec.title}>{spec.title}</h3>
+          {spec.subtitle && <p className="mt-0.5 text-xs text-ink-2">{spec.subtitle}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {unit && <span className="rounded-full bg-frost-light px-2 py-0.5 text-xs font-medium text-primary-700">{unit}</span>}
+          {unit && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-primary">{unit}</span>}
           <div className="relative">
             <button
               type="button"
@@ -60,17 +60,17 @@ export function ChartCard({ spec, children }: { spec: ChartSpec; children: React
               aria-haspopup="menu"
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
-              className="rounded-lg p-1.5 text-muted-700 hover:bg-frost-light hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+              className="rounded-lg p-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             </button>
             {open && (
-              <div role="menu" className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-frost bg-white py-1 text-sm shadow-lg">
-                {canPng && <button role="menuitem" type="button" onClick={png} className="flex w-full items-center gap-2 px-3 py-2 text-left text-primary-900 hover:bg-frost-light">
-                  <Download className="h-4 w-4 text-muted-700" aria-hidden="true" /> Download PNG
+              <div role="menu" className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-line bg-surface py-1 text-sm shadow-lg">
+                {canPng && <button role="menuitem" type="button" onClick={png} className="flex w-full items-center gap-2 px-3 py-2 text-left text-ink hover:bg-surface-2">
+                  <Download className="h-4 w-4 text-ink-2" aria-hidden="true" /> Download PNG
                 </button>}
-                <button role="menuitem" type="button" onClick={() => { setOpen(false); downloadCsv(spec); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-primary-900 hover:bg-frost-light">
-                  <Download className="h-4 w-4 text-muted-700" aria-hidden="true" /> Download CSV
+                <button role="menuitem" type="button" onClick={() => { setOpen(false); downloadCsv(spec); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-ink hover:bg-surface-2">
+                  <Download className="h-4 w-4 text-ink-2" aria-hidden="true" /> Download CSV
                 </button>
               </div>
             )}
@@ -78,7 +78,7 @@ export function ChartCard({ spec, children }: { spec: ChartSpec; children: React
         </div>
       </header>
       {insight && (
-        <p data-testid="chart-insight" className="mb-3 flex items-start gap-2 text-sm font-medium text-primary-800">
+        <p data-testid="chart-insight" className="mb-3 flex items-start gap-2 text-sm font-medium text-ink">
           <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
           {insight}
         </p>

@@ -15,12 +15,12 @@ export function GuidedQuestions({ config, inputs, onApply }: Props) {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-base font-semibold text-primary-900">Try a quick what-if</h2>
-        <p className="text-xs text-muted-700">One click moves that input; everything else stays as it is. Click again to undo.</p>
+        <h2 className="text-base font-semibold text-ink">Try a quick what-if</h2>
+        <p className="text-xs text-ink-2">One click moves that input; everything else stays as it is. Click again to undo.</p>
       </div>
       {questions.map((q) => (
         <div key={q.driver.name} role="group" aria-label={q.prompt} className="space-y-2">
-          <p className="text-sm font-medium text-primary-900">{q.prompt}</p>
+          <p className="text-sm font-medium text-ink">{q.prompt}</p>
           <div className="flex flex-wrap gap-2">
             {q.presets.map((p) => {
               const active = String(inputOf(config, inputs, q.driver.name)) === String(p.value);
@@ -31,8 +31,8 @@ export function GuidedQuestions({ config, inputs, onApply }: Props) {
                   aria-pressed={active}
                   title={p.description}
                   onClick={() => onApply(q.driver.name, active ? (config.baseline_inputs[q.driver.name] ?? p.value) : p.value)}
-                  className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
-                    active ? "border-primary bg-primary text-white" : "border-frost bg-white text-primary-700 hover:bg-frost-light"
+                  className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    active ? "border-primary bg-primary text-on-primary" : "border-line bg-surface text-primary hover:bg-surface-2"
                   }`}
                 >
                   {p.label}

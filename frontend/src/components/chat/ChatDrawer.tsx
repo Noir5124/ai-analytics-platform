@@ -98,18 +98,18 @@ export function ChatDrawer({ runId, open, results, onClose, onCite }: Props) {
     <aside
       role="dialog"
       aria-label="Assistant"
-      className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-frost-dark bg-white shadow-xl md:w-[420px]"
+      className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-line-strong bg-surface shadow-xl md:w-[420px]"
     >
-      <header className="flex items-start justify-between gap-3 border-b border-frost px-4 py-3">
+      <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
         <div>
-          <h2 className="text-sm font-semibold text-primary-900">Assistant</h2>
-          <p className="text-xs text-muted-700">{SUBTITLE}</p>
+          <h2 className="text-sm font-semibold text-ink">Assistant</h2>
+          <p className="text-xs text-ink-2">{SUBTITLE}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close assistant"
-          className="rounded-xl p-1.5 text-primary-700 transition-colors hover:bg-frost-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+          className="rounded-xl p-1.5 text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -118,7 +118,7 @@ export function ChatDrawer({ runId, open, results, onClose, onCite }: Props) {
       {status.data && !configured ? (
         <SetupNotice reason={status.data.reason} />
       ) : status.isError || session.isError ? (
-        <p className="p-4 text-sm text-muted-700">The assistant couldn&apos;t be loaded. Close and reopen it to try again.</p>
+        <p className="p-4 text-sm text-ink-2">The assistant couldn&apos;t be loaded. Close and reopen it to try again.</p>
       ) : loading ? (
         <div className="space-y-3 p-4">
           <Skeleton className="h-10 w-3/4" />
@@ -129,14 +129,14 @@ export function ChatDrawer({ runId, open, results, onClose, onCite }: Props) {
           <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
             {messages.length === 0 && pending === null && (
               <div className="space-y-2">
-                <p className="text-sm text-muted-700">Ask about this run. For example:</p>
+                <p className="text-sm text-ink-2">Ask about this run. For example:</p>
                 <div className="flex flex-wrap gap-2">
                   {starters.map((q) => (
                     <button
                       key={q}
                       type="button"
                       onClick={() => void send(q)}
-                      className="rounded-full border border-frost-dark bg-white px-3 py-1.5 text-left text-sm text-primary-700 transition-colors hover:bg-frost-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+                      className="rounded-full border border-line-strong bg-surface px-3 py-1.5 text-left text-sm text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       {q}
                     </button>
@@ -157,7 +157,7 @@ export function ChatDrawer({ runId, open, results, onClose, onCite }: Props) {
               </>
             )}
           </div>
-          <div className="space-y-2 border-t border-frost px-4 py-3">
+          <div className="space-y-2 border-t border-line px-4 py-3">
             <Composer
               value={draft}
               onChange={setDraft}
@@ -166,13 +166,13 @@ export function ChatDrawer({ runId, open, results, onClose, onCite }: Props) {
               blocked={failure?.canRetry === false}
             />
             {failure && (
-              <p role="alert" className="flex items-center justify-between gap-2 text-xs text-muted-700">
+              <p role="alert" className="flex items-center justify-between gap-2 text-xs text-ink-2">
                 <span>{failure.text}</span>
                 {failure.canRetry && (
                   <button
                     type="button"
                     onClick={() => void send(draft)}
-                    className="font-medium text-primary-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+                    className="font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     Retry
                   </button>

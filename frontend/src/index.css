@@ -2,27 +2,67 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  body {
-    @apply bg-white font-sans text-primary-900 antialiased;
-  }
-}
-
-/* Chart colours come from the Tailwind theme so components never carry raw hex. */
+/* Theme tokens. Colours are space-separated RGB channels so Tailwind can add alpha
+   (`rgb(var(--c-surface) / <alpha-value>)`). `:root` is light, `:root.dark` is dark.
+   Components use the semantic Tailwind names, never raw colours and never `dark:` variants. */
 :root {
-  --chart-primary: theme("colors.primary.DEFAULT");
-  --chart-muted: theme("colors.muted.DEFAULT");
-  --chart-success: theme("colors.success");
-  --chart-warning: theme("colors.warning");
-  --chart-danger: theme("colors.danger");
-  --chart-frost: theme("colors.frost.DEFAULT");
+  color-scheme: light;
+  --c-canvas: 250 249 253;
+  --c-surface: 255 255 255;
+  --c-surface-2: 245 244 250;
+  --c-surface-3: 237 236 245;
+  --c-line: 229 227 240;
+  --c-line-strong: 210 207 226;
+  --c-ink: 30 29 43;
+  --c-ink-2: 85 83 106;
+  --c-ink-3: 99 97 123;
+  --c-primary: 74 105 123;
+  --c-primary-hover: 60 88 104;
+  --c-primary-soft: 233 239 242;
+  --c-on-primary: 255 255 255;
+  --c-success: 63 118 80;
+  --c-success-soft: 232 241 235;
+  --c-warning: 130 92 33;
+  --c-warning-soft: 245 237 222;
+  --c-danger: 158 80 80;
+  --c-danger-soft: 245 230 230;
+  --c-cat-money: 92 126 143;
+  --c-cat-operations: 31 143 134;
+  --c-cat-quality: 138 114 186;
+  --c-cat-people: 184 92 128;
+  --c-cat-marketing: 192 138 46;
+  --c-cat-other: 127 147 56;
+
+  --card-alpha: 0.78;
+  --card-edge: rgb(var(--c-primary));
+  --card-rim: transparent;
+  --card-shadow: 0 1px 2px rgb(30 29 43 / 0.05), 0 6px 18px rgb(30 29 43 / 0.07);
+  --card-shadow-hover: 0 2px 4px rgb(30 29 43 / 0.06), 0 12px 28px rgb(30 29 43 / 0.12);
+  --pop-shadow: 0 12px 32px rgb(30 29 43 / 0.14), 0 2px 6px rgb(30 29 43 / 0.08);
+
+  --grid-major: #d7d5e8;
+  --grid-minor: #f0eef8;
+  --glow-slate: 92 126 143;
+  --glow-slate-a: 0.28;
+  --glow-violet: 124 108 196;
+  --glow-violet-a: 0.26;
+
+  --chart-primary: rgb(var(--c-primary));
+  --chart-muted: rgb(var(--c-ink-3));
+  --chart-success: rgb(var(--c-success));
+  --chart-warning: rgb(var(--c-warning));
+  --chart-danger: rgb(var(--c-danger));
+  --chart-frost: rgb(var(--c-line));
+  --chart-text: rgb(var(--c-ink-2));
+  --chart-ink: rgb(var(--c-ink));
+  --chart-on-fill: rgb(var(--c-on-primary)); /* text on the darkest fills */
   /* KPI category accents */
-  --cat-money: theme("colors.cat.money");
-  --cat-operations: theme("colors.cat.operations");
-  --cat-quality: theme("colors.cat.quality");
-  --cat-people: theme("colors.cat.people");
-  --cat-marketing: theme("colors.cat.marketing");
-  --cat-other: theme("colors.cat.other");
+  --cat-money: rgb(var(--c-cat-money));
+  --cat-operations: rgb(var(--c-cat-operations));
+  --cat-quality: rgb(var(--c-cat-quality));
+  --cat-people: rgb(var(--c-cat-people));
+  --cat-marketing: rgb(var(--c-cat-marketing));
+  --cat-other: rgb(var(--c-cat-other));
   /* categorical series order for multi-series charts and donuts (fixed order, never cycled by rank) */
   --chart-s1: var(--cat-money);
   --chart-s2: var(--cat-marketing);
@@ -30,7 +70,111 @@
   --chart-s4: var(--cat-quality);
   --chart-s5: var(--cat-other);
   --chart-s6: var(--cat-people);
-  --chart-text: theme("colors.muted.700");
-  --chart-ink: theme("colors.primary.900");
-  --chart-on-fill: theme("colors.white"); /* text on the darkest fills */
+}
+
+:root.dark {
+  color-scheme: dark;
+  --c-canvas: 14 14 23;
+  --c-surface: 21 21 31;
+  --c-surface-2: 27 27 39;
+  --c-surface-3: 35 35 51;
+  --c-line: 37 35 58;
+  --c-line-strong: 52 50 77;
+  --c-ink: 236 234 244;
+  --c-ink-2: 190 187 209;
+  --c-ink-3: 164 161 188;
+  --c-primary: 127 163 181;
+  --c-primary-hover: 147 180 196;
+  --c-primary-soft: 30 42 49;
+  --c-on-primary: 14 14 23;
+  --c-success: 127 176 140;
+  --c-success-soft: 28 42 33;
+  --c-warning: 210 174 114;
+  --c-warning-soft: 44 37 24;
+  --c-danger: 213 140 140;
+  --c-danger-soft: 46 28 30;
+  --c-cat-money: 127 163 181;
+  --c-cat-operations: 58 156 148;
+  --c-cat-quality: 154 131 194;
+  --c-cat-people: 193 112 143;
+  --c-cat-marketing: 200 152 71;
+  --c-cat-other: 143 160 79;
+
+  --card-alpha: 0.62;
+  --card-rim: rgb(255 255 255 / 0.06);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px rgb(0 0 0 / 0.38);
+  --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 36px rgb(0 0 0 / 0.5);
+  --pop-shadow: 0 16px 40px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.4);
+
+  --grid-major: #28263e;
+  --grid-minor: #171626;
+  --glow-slate-a: 0.38;
+  --glow-violet-a: 0.34;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+}
+
+/* B2 background: a fixed, static blueprint grid with a top glow. Never animated. */
+.app-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: rgb(var(--c-canvas));
+  background-image:
+    radial-gradient(ellipse 55% 42% at 28% -6%, rgb(var(--glow-slate) / var(--glow-slate-a)), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 74% -8%, rgb(var(--glow-violet) / var(--glow-violet-a)), transparent 70%);
+}
+.app-canvas::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+  background-size:
+    48px 48px,
+    48px 48px,
+    12px 12px,
+    12px 12px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+}
+
+@layer components {
+  /* Translucent raised card: blur, soft shadow and a 2px category top edge. */
+  .card {
+    background-color: rgb(var(--c-surface) / var(--card-alpha));
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgb(var(--c-line));
+    border-top: 2px solid var(--card-edge);
+    box-shadow: var(--card-shadow), inset 0 1px 0 var(--card-rim);
+  }
+  .card-lift {
+    transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card-lift:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--card-shadow-hover), inset 0 1px 0 var(--card-rim);
+    }
+  }
+  /* Crisp opaque area inside a card (tables, chart plots, inputs). */
+  .solid-inset {
+    background-color: rgb(var(--c-surface));
+  }
+  .focus-ring {
+    outline: none;
+  }
+  .focus-ring:focus-visible {
+    box-shadow: 0 0 0 2px rgb(var(--c-canvas)), 0 0 0 4px rgb(var(--c-primary));
+  }
 }

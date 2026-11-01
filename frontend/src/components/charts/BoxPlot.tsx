@@ -35,13 +35,13 @@ export function BoxPlot({ spec }: { spec: ChartSpec }) {
       <dl className="mt-2 grid grid-cols-5 gap-2 text-center text-xs">
         {stats.map(([label, v]) => (
           <div key={label}>
-            <dt className="text-muted-700">{label}</dt>
-            <dd className="font-medium tabular-nums text-primary-900">{formatValue(v, spec.unit)}</dd>
+            <dt className="text-ink-2">{label}</dt>
+            <dd className="font-medium tabular-nums text-ink">{formatValue(v, spec.unit)}</dd>
           </div>
         ))}
       </dl>
       {Number(d.outliers) > 0 && (
-        <p className="mt-2 text-center text-xs text-muted-700">{Number(d.outliers).toLocaleString()} values fall outside the whiskers</p>
+        <p className="mt-2 text-center text-xs text-ink-2">{Number(d.outliers).toLocaleString()} values fall outside the whiskers</p>
       )}
     </div>
   );

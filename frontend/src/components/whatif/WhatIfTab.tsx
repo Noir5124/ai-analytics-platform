@@ -94,7 +94,7 @@ function Simulator({ runId, config, results }: { runId: string; config: WhatIfCo
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-700">{intro(config)}</p>
+      <p className="text-sm text-ink-2">{intro(config)}</p>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <Card>
@@ -105,18 +105,18 @@ function Simulator({ runId, config, results }: { runId: string; config: WhatIfCo
               <SuggestionCards runId={runId} config={config} inputs={inputs} classes={classes} onApply={applyChanges} />
             </Card>
           )}
-          <details data-testid="fine-tune" className="group rounded-xl border border-frost bg-white shadow-sm">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-frost-light/40 [&::-webkit-details-marker]:hidden">
+          <details data-testid="fine-tune" className="group rounded-xl border border-line bg-surface shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-6 py-4 hover:bg-surface-2/40 [&::-webkit-details-marker]:hidden">
               <span>
-                <span className="block text-base font-semibold text-primary-900">Fine-tune inputs</span>
-                <span className="block text-xs text-muted-700">
+                <span className="block text-base font-semibold text-ink">Fine-tune inputs</span>
+                <span className="block text-xs text-ink-2">
                   {changed === 0 ? "Set any input exactly with its slider" : `${changed} input${changed === 1 ? "" : "s"} changed from usual`}
                 </span>
               </span>
-              <ChevronDown className="h-5 w-5 shrink-0 text-primary-600 transition-transform group-open:rotate-180" aria-hidden="true" />
+              <ChevronDown className="h-5 w-5 shrink-0 text-primary transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
-            <div className="space-y-5 border-t border-frost px-6 py-5">
-              {config.drivers_from_importance === false && <p className="text-xs text-muted-700">{NO_DRIVERS_NOTE}</p>}
+            <div className="space-y-5 border-t border-line px-6 py-5">
+              {config.drivers_from_importance === false && <p className="text-xs text-ink-2">{NO_DRIVERS_NOTE}</p>}
               {config.drivers.map((d) => (
                 <DriverControl key={d.name} driver={d} value={inputOf(config, inputs, d.name)} onChange={(v) => change(d.name, v)} />
               ))}
@@ -125,7 +125,7 @@ function Simulator({ runId, config, results }: { runId: string; config: WhatIfCo
         </div>
         <Card className="h-fit space-y-4 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto">
           <header className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-primary-900">Estimated outcome</h2>
+            <h2 className="text-base font-semibold text-ink">Estimated outcome</h2>
             <Button variant="ghost" onClick={() => setInputs({})} disabled={changed === 0}>
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               Reset to baseline
@@ -143,7 +143,7 @@ function Simulator({ runId, config, results }: { runId: string; config: WhatIfCo
       </div>
 
       <Card className="space-y-4">
-        <h2 className="text-base font-semibold text-primary-900">Scenarios</h2>
+        <h2 className="text-base font-semibold text-ink">Scenarios</h2>
         <ScenarioList
           scenarios={list}
           selected={selected}

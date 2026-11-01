@@ -28,20 +28,20 @@ export function FeatureChecklist({ features, selected, onChange, renderOptions }
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-primary-900">Choose analyses</h2>
+        <h2 className="text-sm font-semibold text-ink">Choose analyses</h2>
         <Button variant="ghost" onClick={() => onChange(selectable)} disabled={selectable.length === 0}>
           Select all available
         </Button>
       </div>
 
-      <label className="flex items-start gap-3 rounded-xl border border-frost bg-frost-light/60 p-4">
+      <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2/60 p-4">
         <input type="checkbox" checked disabled readOnly aria-describedby="cleaning-note" className="mt-1 h-4 w-4 accent-primary" />
         <span className="flex-1">
-          <span className="flex items-center gap-2 text-sm font-medium text-primary-900">
+          <span className="flex items-center gap-2 text-sm font-medium text-ink">
             Cleaning &amp; preprocessing
-            <Lock className="h-3.5 w-3.5 text-muted-600" aria-hidden="true" />
+            <Lock className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
           </span>
-          <span id="cleaning-note" className="block text-xs text-muted-700">
+          <span id="cleaning-note" className="block text-xs text-ink-2">
             Always runs first
           </span>
         </span>
@@ -53,7 +53,7 @@ export function FeatureChecklist({ features, selected, onChange, renderOptions }
         if (items.length === 0) return null;
         return (
           <fieldset key={group.id}>
-            <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-700">{group.label}</legend>
+            <legend className="mb-2 text-xs font-semibold text-ink-2">{group.label}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {items.map((f) => {
                 const enabled = isSelectable(f);
@@ -66,10 +66,10 @@ export function FeatureChecklist({ features, selected, onChange, renderOptions }
                     key={f.id}
                     className={`rounded-xl border p-4 transition-colors ${options ? "sm:col-span-2" : ""} ${
                       !enabled
-                        ? "border-frost bg-muted-100/50 opacity-75"
+                        ? "border-line bg-surface-2/50 opacity-75"
                         : checked
-                          ? "border-primary bg-primary-50"
-                          : "border-frost bg-white hover:border-primary-300"
+                          ? "border-primary bg-primary-soft"
+                          : "border-line bg-surface hover:border-primary"
                     }`}
                   >
                     <label className={`flex items-start gap-3 ${enabled ? "cursor-pointer" : "cursor-not-allowed"}`}>
@@ -82,19 +82,19 @@ export function FeatureChecklist({ features, selected, onChange, renderOptions }
                         className="mt-1 h-4 w-4 accent-primary"
                       />
                       <span className="flex-1 space-y-0.5">
-                        <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-primary-900">
+                        <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
                           {f.label}
                           {!f.available && <Badge tone="neutral">Coming soon</Badge>}
                         </span>
-                        <span className="block text-xs text-muted-700">{f.description}</span>
+                        <span className="block text-xs text-ink-2">{f.description}</span>
                         {note && (
-                          <span id={noteId} className={`block text-xs ${f.supported ? "text-muted-600" : "font-medium text-warning"}`}>
+                          <span id={noteId} className={`block text-xs ${f.supported ? "text-ink-3" : "font-medium text-warning"}`}>
                             {note}
                           </span>
                         )}
                       </span>
                     </label>
-                    {options && <div className="mt-3 border-t border-primary-100 pt-3 sm:pl-7">{options}</div>}
+                    {options && <div className="mt-3 border-t border-line pt-3 sm:pl-7">{options}</div>}
                   </div>
                 );
               })}

@@ -10,7 +10,7 @@ interface Props {
 
 export function TargetPicker({ targets, value, onChange }: Props) {
   const id = useId();
-  if (targets === null) return <p className="text-xs text-muted-700">Loading columns you can predict…</p>;
+  if (targets === null) return <p className="text-xs text-ink-2">Loading columns you can predict…</p>;
   if (targets.length === 0) return <p className="text-xs font-medium text-warning">No column in this dataset can be predicted.</p>;
   const recommended = targets.filter(isRecommendedTarget);
   const other = targets.filter((t) => !isRecommendedTarget(t));
@@ -22,14 +22,14 @@ export function TargetPicker({ targets, value, onChange }: Props) {
   );
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium text-primary-800">
+      <label htmlFor={id} className="block text-xs font-medium text-ink">
         Column to predict
       </label>
       <select
         id={id}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
-        className="block w-full rounded-xl border border-frost-dark bg-white px-3 py-2 text-sm text-primary-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-200"
+        className="block w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
       >
         <option value="" disabled>
           Choose a column…
@@ -38,8 +38,8 @@ export function TargetPicker({ targets, value, onChange }: Props) {
         {other.length > 0 && <optgroup label="Other">{other.map(option)}</optgroup>}
       </select>
       {current && (
-        <p className="text-xs text-muted-700">
-          <span className="font-medium text-primary-800">{taskLabel(current.task)}.</span> {current.reason}
+        <p className="text-xs text-ink-2">
+          <span className="font-medium text-ink">{taskLabel(current.task)}.</span> {current.reason}
         </p>
       )}
     </div>

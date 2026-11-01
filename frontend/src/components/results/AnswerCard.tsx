@@ -13,13 +13,13 @@ const STYLE: Record<Verdict, { icon: typeof CircleCheck; tone: string; edge: str
   no: { icon: CircleX, tone: "text-danger", edge: "border-l-danger" },
 };
 
-const REASON_TONE = { danger: "font-medium text-danger", warning: "font-medium text-warning", neutral: "text-muted-700" } as const;
+const REASON_TONE = { danger: "font-medium text-danger", warning: "font-medium text-warning", neutral: "text-ink-2" } as const;
 
 function Dots({ dots, label }: { dots: number; label: string }) {
   return (
     <span role="img" aria-label={`Reliability: ${label} (${dots} of ${MAX_DOTS})`} className="inline-flex items-center gap-1">
       {Array.from({ length: MAX_DOTS }, (_, i) => (
-        <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < dots ? "bg-primary" : "bg-frost-dark"}`} />
+        <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < dots ? "bg-primary" : "bg-surface-3"}`} />
       ))}
     </span>
   );
@@ -40,20 +40,20 @@ export function AnswerCard({ prediction }: { prediction: PredictionPayload }) {
         <div className="flex items-center gap-3">
           <Icon className={`mt-0.5 h-7 w-7 shrink-0 ${tone}`} aria-hidden="true" />
           <div className="self-center">
-            <h2 className="text-sm font-semibold text-muted-700">{answerTitle(prediction)}</h2>
+            <h2 className="text-sm font-semibold text-ink-2">{answerTitle(prediction)}</h2>
           </div>
         </div>
         <Badge tone="neutral">Estimate, not a guarantee</Badge>
       </header>
 
-      <p data-testid="answer-sentence" className="text-xl font-semibold leading-snug text-primary-900">
+      <p data-testid="answer-sentence" className="text-xl font-semibold leading-snug text-ink">
         {answerSentence(prediction)}
       </p>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <span className="font-medium text-primary-900">Reliability</span>
+        <span className="font-medium text-ink">Reliability</span>
         <Dots dots={rel.dots} label={rel.label} />
-        <span data-testid="reliability-label" className="font-semibold text-primary-800">
+        <span data-testid="reliability-label" className="font-semibold text-ink">
           {rel.label}
         </span>
         {cautions.length > 0 && (
@@ -68,17 +68,17 @@ export function AnswerCard({ prediction }: { prediction: PredictionPayload }) {
         ))}
       </div>
 
-      <div className="space-y-1.5 text-sm text-muted-700">
+      <div className="space-y-1.5 text-sm text-ink-2">
         {validation && <p data-testid="validation-sentence">{validation}.</p>}
         {assumption && (
-          <p data-testid="time-assumption" className="font-medium text-primary-800">
+          <p data-testid="time-assumption" className="font-medium text-ink">
             {assumption}
           </p>
         )}
         {rangeNote && <p className="font-medium text-warning">{rangeNote}</p>}
         {prediction.model_in_use_note && (
           <p data-testid="model-in-use-note" className="flex items-start gap-1.5">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             {prediction.model_in_use_note}
           </p>
         )}

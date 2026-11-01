@@ -41,7 +41,7 @@ function RoleSelect({
       aria-label={`Role for ${name}`}
       value={col.role ?? ""}
       onChange={(e) => onChange(name, e.target.value === "" ? null : e.target.value)}
-      className="rounded-lg border border-frost-dark bg-white px-2 py-1 text-sm text-primary-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-200"
+      className="rounded-lg border border-line-strong bg-surface px-2 py-1 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
     >
       <option value="">— No role —</option>
       {col.role && !offered && <option value={col.role}>{roleLabel(col.role)}</option>}
@@ -68,9 +68,9 @@ function replacedColumn(name: string, col: ColumnProfile, columns: Record<string
 export function RoleTable({ columns, onChange }: RoleTableProps) {
   const entries = Object.entries(columns);
   return (
-    <div className="overflow-x-auto rounded-xl border border-frost">
+    <div className="overflow-x-auto rounded-xl border border-line">
       <table className="min-w-full text-left text-sm">
-        <thead className="bg-frost-light text-xs uppercase tracking-wide text-primary-800">
+        <thead className="bg-surface-2 text-xs text-ink">
           <tr>
             <th className="px-3 py-2 font-semibold">Column</th>
             <th className="px-3 py-2 font-semibold">Type</th>
@@ -84,18 +84,18 @@ export function RoleTable({ columns, onChange }: RoleTableProps) {
           if (rows.length === 0) return null;
           return (
             <tbody key={section.usage} aria-label={section.title}>
-              <tr className="border-t border-frost bg-frost-light/60">
+              <tr className="border-t border-line bg-surface-2/60">
                 <td colSpan={5} className="px-3 py-2">
-                  <h3 className="text-sm font-semibold text-primary-900">
-                    {section.title} <span className="font-normal text-muted-700">({rows.length})</span>
+                  <h3 className="text-sm font-semibold text-ink">
+                    {section.title} <span className="font-normal text-ink-2">({rows.length})</span>
                   </h3>
-                  <p className="text-xs text-muted-700">{section.description}</p>
+                  <p className="text-xs text-ink-2">{section.description}</p>
                 </td>
               </tr>
               {rows.map(([name, col]) => (
-                <tr key={name} className="border-t border-frost">
-                    <td className="whitespace-nowrap px-3 py-2 font-medium text-primary-900">{name}</td>
-                    <td className="px-3 py-2 text-muted-700">{col.type}</td>
+                <tr key={name} className="border-t border-line">
+                    <td className="whitespace-nowrap px-3 py-2 font-medium text-ink">{name}</td>
+                    <td className="px-3 py-2 text-ink-2">{col.type}</td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         <RoleSelect name={name} col={col} onChange={onChange} />
@@ -108,7 +108,7 @@ export function RoleTable({ columns, onChange }: RoleTableProps) {
                     <td className="px-3 py-2">
                       {col.source === "user" ? <Badge tone="primary">Manual</Badge> : <ConfidenceBadge col={col} />}
                     </td>
-                    <td className="max-w-xs truncate px-3 py-2 text-xs text-muted-700">
+                    <td className="max-w-xs truncate px-3 py-2 text-xs text-ink-2">
                       {col.sample_values.slice(0, 3).join(", ")}
                     </td>
                 </tr>

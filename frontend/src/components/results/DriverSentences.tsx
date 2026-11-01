@@ -8,16 +8,16 @@ export function DriverSentences({ prediction }: { prediction: PredictionPayload 
   if (lines.length === 0) return null;
   return (
     <Card className="space-y-2">
-      <h3 className="text-sm font-semibold text-primary-900">What drives {prediction.target}</h3>
+      <h3 className="text-sm font-semibold text-ink">What drives {prediction.target}</h3>
       <ul aria-label="Main drivers" className="space-y-1.5">
         {lines.map((line) => (
-          <li key={line} className="flex items-start gap-2 text-sm text-primary-900">
+          <li key={line} className="flex items-start gap-2 text-sm text-ink">
             <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
             {line}
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-700">These are patterns in your data, not proven causes.</p>
+      <p className="text-xs text-ink-2">These are patterns in your data, not proven causes.</p>
     </Card>
   );
 }

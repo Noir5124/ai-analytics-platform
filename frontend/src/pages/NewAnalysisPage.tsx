@@ -31,8 +31,8 @@ export default function NewAnalysisPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <header>
-        <h1 className="text-xl font-semibold text-primary-900">New analysis</h1>
-        <p className="text-sm text-muted-700">
+        <h1 className="text-xl font-semibold text-ink">New analysis</h1>
+        <p className="text-sm text-ink-2">
           Step {step} of 2 — {step === 1 ? "choose your niches" : "upload your dataset"}
         </p>
       </header>
@@ -40,8 +40,8 @@ export default function NewAnalysisPage() {
       {step === 1 ? (
         <Card className="space-y-5">
           <div>
-            <h2 className="text-base font-semibold text-primary-900">What kind of data is it?</h2>
-            <p className="text-sm text-muted-700">Pick up to 3 niches — they decide which KPIs and analyses we offer.</p>
+            <h2 className="text-base font-semibold text-ink">What kind of data is it?</h2>
+            <p className="text-sm text-ink-2">Pick up to 3 niches — they decide which KPIs and analyses we offer.</p>
           </div>
           <NicheCards value={niches} onChange={setNiches} />
           <div className="flex justify-end">
@@ -54,8 +54,8 @@ export default function NewAnalysisPage() {
         <Card className="space-y-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold text-primary-900">Upload a file</h2>
-              <p className="text-sm text-muted-700">{niches.length > 1 ? "Niches" : "Niche"}: {niches.map(nicheLabel).join(" + ")}</p>
+              <h2 className="text-base font-semibold text-ink">Upload a file</h2>
+              <p className="text-sm text-ink-2">{niches.length > 1 ? "Niches" : "Niche"}: {niches.map(nicheLabel).join(" + ")}</p>
             </div>
             <Button variant="ghost" disabled={uploading} onClick={() => setStep(1)}>
               Change niches
@@ -70,11 +70,11 @@ export default function NewAnalysisPage() {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={progress}
-                className="h-2 overflow-hidden rounded-full bg-frost"
+                className="h-2 overflow-hidden rounded-full bg-surface-3"
               >
                 <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
               </div>
-              <p className="text-xs text-muted-700">
+              <p className="text-xs text-ink-2">
                 {progress < 100 ? `Uploading… ${progress}%` : "Analysing columns…"}
               </p>
             </div>

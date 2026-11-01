@@ -16,13 +16,13 @@ export function KpisTab({ payload, datasetId }: { payload: KpisPayload; datasetI
     <div className="space-y-8">
       <StageWarnings warnings={payload.warnings} />
       <div className="space-y-1">
-        <p className="text-sm text-muted-700">
+        <p className="text-sm text-ink-2">
           {payload.time_column
             ? `${granularityAdverb(payload.granularity)}, based on ${payload.time_column}. Arrows compare the two latest complete periods.`
             : "No usable date column, so changes over time aren't shown."}
         </p>
         {payload.excluded_dates > 0 && (
-          <p className="text-sm text-muted-700">
+          <p className="text-sm text-ink-2">
             {`${payload.excluded_dates.toLocaleString()} ${payload.excluded_dates === 1 ? "date" : "dates"} outside the valid range ${payload.excluded_dates === 1 ? "was" : "were"} ignored.`}
           </p>
         )}
@@ -30,7 +30,7 @@ export function KpisTab({ payload, datasetId }: { payload: KpisPayload; datasetI
       <KpiGrid kpis={payload.kpis} datasetId={datasetId} />
       {breakdowns.length > 0 && (
         <section aria-labelledby="kpi-breakdowns" className="space-y-3">
-          <h2 id="kpi-breakdowns" className="text-sm font-semibold text-primary-900">Breakdowns</h2>
+          <h2 id="kpi-breakdowns" className="text-sm font-semibold text-ink">Breakdowns</h2>
           <div className="grid gap-4 lg:grid-cols-2">
             {breakdowns.map((spec) => (
               <ChartRenderer key={spec.id} spec={spec} />

@@ -34,13 +34,13 @@ export function Composer({ value, onChange, onSend, disabled = false, blocked = 
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKey}
         placeholder="Ask about this run"
-        className="min-h-[2.75rem] flex-1 resize-none rounded-xl border border-frost-dark bg-white px-3 py-2 text-sm text-primary-900 placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+        className="min-h-[2.75rem] flex-1 resize-none rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       />
       <button
         type="submit"
         aria-label="Send"
         disabled={!canSend}
-        className="rounded-xl bg-primary p-2.5 text-white transition-colors hover:bg-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 disabled:cursor-not-allowed disabled:bg-muted-100 disabled:text-muted"
+        className="rounded-xl bg-primary p-2.5 text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-3"
       >
         <Send className="h-4 w-4" aria-hidden="true" />
       </button>

@@ -65,8 +65,8 @@ export default function RunPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-primary-900">{run.dataset_name}</h1>
-          <p className="text-sm text-muted-700">{run.niches.map(nicheLabel).join(" + ")}</p>
+          <h1 className="text-xl font-semibold text-ink">{run.dataset_name}</h1>
+          <p className="text-sm text-ink-2">{run.niches.map(nicheLabel).join(" + ")}</p>
         </div>
         {isFinished(run.status) && (
           <Button variant="secondary" onClick={() => setChatOpen(true)}>
@@ -99,7 +99,7 @@ export default function RunPage() {
       )}
 
       {run.status === "partial" && (
-        <div role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-primary-900">
+        <div role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-ink">
           <p className="mb-1 flex items-center gap-2 font-medium text-warning">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Some steps didn&apos;t complete
           </p>

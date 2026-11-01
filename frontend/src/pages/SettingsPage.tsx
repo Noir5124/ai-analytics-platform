@@ -63,13 +63,13 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-xl font-semibold text-primary-900">Settings &amp; Privacy</h1>
+      <h1 className="text-xl font-semibold text-ink">Settings &amp; Privacy</h1>
 
       <Card className="flex gap-3">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-primary-900">How we handle your data</h2>
-          <p className="text-sm text-muted-700">
+          <h2 className="text-sm font-semibold text-ink">How we handle your data</h2>
+          <p className="text-sm text-ink-2">
             Uploaded files are encrypted at rest and only you can access them. The AI assistant never sees your raw
             rows; it only receives aggregated, computed results.
           </p>
@@ -80,17 +80,17 @@ export default function SettingsPage() {
         <h2 className="text-sm font-semibold text-danger">Danger zone</h2>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-primary-900">Delete all my data</p>
-            <p className="text-xs text-muted-700">Permanently removes every dataset you have uploaded.</p>
+            <p className="text-sm font-medium text-ink">Delete all my data</p>
+            <p className="text-xs text-ink-2">Permanently removes every dataset you have uploaded.</p>
           </div>
           <Button variant="danger" onClick={() => setDialog("data")}>
             Delete all my data
           </Button>
         </div>
-        <div className="flex items-center justify-between gap-4 border-t border-frost pt-4">
+        <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
           <div>
-            <p className="text-sm font-medium text-primary-900">Delete account</p>
-            <p className="text-xs text-muted-700">Removes your account and all associated data.</p>
+            <p className="text-sm font-medium text-ink">Delete account</p>
+            <p className="text-xs text-ink-2">Removes your account and all associated data.</p>
           </div>
           <Button variant="danger" onClick={() => setDialog("account")}>
             Delete account

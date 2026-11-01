@@ -24,12 +24,12 @@ const CATEGORY_STYLE: Record<KpiCategory, { Icon: LucideIcon; chip: string; bar:
 const TONE_CLASS: Record<DeltaTone, string> = {
   good: "bg-success/15 text-success",
   bad: "bg-danger/15 text-danger",
-  neutral: "bg-muted-100 text-muted-700",
+  neutral: "bg-surface-2 text-ink-2",
 };
 
 function Delta({ kpi }: { kpi: Kpi }) {
   if (kpi.skipped_last_period) {
-    return <span className="rounded-full bg-muted-100 px-2 py-0.5 text-xs font-medium text-muted-700">latest period has too little data</span>;
+    return <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-2">latest period has too little data</span>;
   }
   if (kpi.delta === undefined) return null;
   const tone = deltaTone(kpi.direction, kpi.delta);
@@ -54,7 +54,7 @@ function Delta({ kpi }: { kpi: Kpi }) {
         {earlier && later && <span className="font-normal">{` ${periodName(later)} vs ${periodName(earlier)}`}</span>}
         <span className="sr-only">{kpi.delta > 0 ? " increase" : kpi.delta < 0 ? " decrease" : " no change"}</span>
       </span>
-      {!(earlier && later) && <span className="text-xs text-muted-700">vs previous {kpi.granularity ?? "period"}</span>}
+      {!(earlier && later) && <span className="text-xs text-ink-2">vs previous {kpi.granularity ?? "period"}</span>}
     </span>
   );
 }
@@ -72,29 +72,29 @@ function HowCalculated({ kpi }: { kpi: Kpi }) {
         onClick={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-        className="rounded-full p-1 text-muted-600 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+        className="rounded-full p-1 text-ink-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Info className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
       {open && (
-        <span id={id} role="tooltip" className="absolute right-0 top-full z-20 mt-1 w-64 space-y-1.5 rounded-xl border border-frost bg-white p-3 text-left text-xs font-normal shadow-lg">
-          <span className="block font-semibold text-primary-900">How it&apos;s calculated</span>
-          <span className="block text-muted-700">{kpi.description}</span>
-          <code className="block break-words rounded bg-frost-light px-1.5 py-1 text-primary-800">{kpi.formula}</code>
+        <span id={id} role="tooltip" className="absolute right-0 top-full z-20 mt-1 w-64 space-y-1.5 rounded-xl border border-line bg-surface p-3 text-left text-xs font-normal shadow-lg">
+          <span className="block font-semibold text-ink">How it&apos;s calculated</span>
+          <span className="block text-ink-2">{kpi.description}</span>
+          <code className="block break-words rounded bg-surface-2 px-1.5 py-1 text-ink">{kpi.formula}</code>
           {kpi.columns_used && kpi.columns_used.length > 0 && (
-            <span className="block text-muted-700">Columns: <span className="font-medium text-primary-900">{kpi.columns_used.join(", ")}</span></span>
+            <span className="block text-ink-2">Columns: <span className="font-medium text-ink">{kpi.columns_used.join(", ")}</span></span>
           )}
           {kpi.row_count !== undefined && (
-            <span className="block text-muted-700">Based on <span className="font-medium text-primary-900">{kpi.row_count.toLocaleString()}</span> rows</span>
+            <span className="block text-ink-2">Based on <span className="font-medium text-ink">{kpi.row_count.toLocaleString()}</span> rows</span>
           )}
           {kpi.imputed_values !== undefined && kpi.imputed_values > 0 && (
-            <span className="block text-muted-700">Includes up to <span className="font-medium text-primary-900">{kpi.imputed_values.toLocaleString()}</span> filled-in values</span>
+            <span className="block text-ink-2">Includes up to <span className="font-medium text-ink">{kpi.imputed_values.toLocaleString()}</span> filled-in values</span>
           )}
           {isCompacted(kpi.value, kpi.unit) && (
-            <span className="block text-muted-700">Exact value: <span className="font-medium text-primary-900">{formatValue(kpi.value, kpi.unit)}</span></span>
+            <span className="block text-ink-2">Exact value: <span className="font-medium text-ink">{formatValue(kpi.value, kpi.unit)}</span></span>
           )}
           {kpi.target !== undefined && (
-            <span className="block text-muted-700">Target: <span className="font-medium text-primary-900">{formatValue(kpi.target, kpi.unit)}</span></span>
+            <span className="block text-ink-2">Target: <span className="font-medium text-ink">{formatValue(kpi.target, kpi.unit)}</span></span>
           )}
         </span>
       )}
@@ -105,12 +105,12 @@ function HowCalculated({ kpi }: { kpi: Kpi }) {
 export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; datasetId?: string; variant?: KpiCardVariant }) {
   if (!isAvailable(kpi)) {
     return (
-      <article aria-label={kpi.label} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-dashed border-frost-dark bg-frost-light/40 p-5">
-        <h3 className="text-xs font-medium text-muted-700">{kpi.label}</h3>
-        <p className="text-sm font-medium text-muted-700">Not available</p>
-        <p className="text-xs text-muted-700">{kpi.reason ?? "Not enough information to calculate this."}</p>
+      <article aria-label={kpi.label} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface-2/40 p-5">
+        <h3 className="text-xs font-medium text-ink-2">{kpi.label}</h3>
+        <p className="text-sm font-medium text-ink-2">Not available</p>
+        <p className="text-xs text-ink-2">{kpi.reason ?? "Not enough information to calculate this."}</p>
         {datasetId && needsRoleReview(kpi.reason) && (
-          <Link to={`/datasets/${datasetId}/roles`} className="mt-1 text-xs font-medium text-primary-700 hover:text-primary-900 hover:underline">
+          <Link to={`/datasets/${datasetId}/roles`} className="mt-1 text-xs font-medium text-primary hover:text-ink hover:underline">
             Review roles
           </Link>
         )}
@@ -127,7 +127,7 @@ export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; da
       aria-label={kpi.label}
       data-category={category}
       data-variant={variant}
-      className={`relative flex min-w-0 flex-col rounded-xl border border-frost bg-white shadow-sm ${hero ? "gap-3 p-6" : "gap-2 p-5"}`}
+      className={`relative flex min-w-0 flex-col rounded-xl border border-line bg-surface shadow-sm ${hero ? "gap-3 p-6" : "gap-2 p-5"}`}
     >
       <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 rounded-t-xl ${bar}`} />
       <div className="flex items-start justify-between gap-2">
@@ -136,7 +136,7 @@ export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; da
             <Icon className="h-4 w-4" aria-hidden="true" />
             <span className="sr-only">{CATEGORY_LABEL[category]}</span>
           </span>
-          <h3 className="min-w-0 text-xs font-medium text-muted-700">{kpi.label}</h3>
+          <h3 className="min-w-0 text-xs font-medium text-ink-2">{kpi.label}</h3>
         </div>
         <HowCalculated kpi={kpi} />
       </div>
@@ -144,7 +144,7 @@ export function KpiCard({ kpi, datasetId, variant = "standard" }: { kpi: Kpi; da
         <p
           data-testid="kpi-value"
           title={isCompacted(kpi.value, kpi.unit) ? formatValue(kpi.value, kpi.unit) : undefined}
-          className={`font-semibold tabular-nums text-primary-900 ${hero ? "text-4xl" : "text-2xl"}`}
+          className={`font-semibold tabular-nums text-ink ${hero ? "text-4xl" : "text-2xl"}`}
         >
           {formatValueCompact(kpi.value, kpi.unit)}
         </p>

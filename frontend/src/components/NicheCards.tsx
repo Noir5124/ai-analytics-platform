@@ -55,20 +55,20 @@ export function NicheCards({ value, onChange }: NicheCardsProps) {
               role="checkbox"
               aria-checked={selected}
               onClick={() => toggle(n.id)}
-              className={`relative flex items-start gap-3 rounded-xl border bg-white p-4 text-left transition-colors hover:bg-frost-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
-                selected ? "border-primary ring-2 ring-primary-500" : "border-frost"
+              className={`relative flex items-start gap-3 rounded-xl border bg-surface p-4 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                selected ? "border-primary ring-2 ring-primary" : "border-line"
               }`}
             >
-              <span className="rounded-lg bg-frost-light p-2 text-primary-600">
+              <span className="rounded-lg bg-surface-2 p-2 text-primary">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-primary-900">{n.label}</span>
-                <span className="block text-xs text-muted-700">{n.description}</span>
+                <span className="block text-sm font-semibold text-ink">{n.label}</span>
+                <span className="block text-xs text-ink-2">{n.description}</span>
               </span>
               {selected && (
                 <span className="flex flex-col items-end gap-1">
-                  <Check className="h-4 w-4 text-primary-600" aria-hidden="true" />
+                  <Check className="h-4 w-4 text-primary" aria-hidden="true" />
                   {primary && <Badge tone="primary">Primary</Badge>}
                 </span>
               )}
@@ -76,7 +76,7 @@ export function NicheCards({ value, onChange }: NicheCardsProps) {
           );
         })}
       </div>
-      <p className={`text-xs ${limitHit ? "text-danger" : "text-muted-700"}`} aria-live="polite">
+      <p className={`text-xs ${limitHit ? "text-danger" : "text-ink-2"}`} aria-live="polite">
         {limitHit ? "Pick up to 3 niches" : "Pick 1–3 niches. The first one you choose is the primary niche. Other is used on its own."}
       </p>
     </div>

@@ -31,7 +31,7 @@ export function KpiGrid({ kpis, datasetId }: { kpis: Kpi[]; datasetId?: string }
             type="button"
             aria-expanded={showMissing}
             onClick={() => setShowMissing((s) => !s)}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-700 hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ChevronDown className={`h-4 w-4 transition-transform ${showMissing ? "rotate-180" : ""}`} aria-hidden="true" />
             {missing.length} {missing.length === 1 ? "KPI" : "KPIs"} not available

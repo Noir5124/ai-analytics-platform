@@ -85,7 +85,7 @@ export function ResultsTabs({ results, features, datasetId, runId }: Props) {
 
   return (
     <div className="space-y-6">
-      <div role="tablist" aria-label="Results" className="flex gap-1 border-b border-frost">
+      <div role="tablist" aria-label="Results" className="flex gap-1 border-b border-line">
         {TABS.map((t, i) => {
           const selected = t.id === active;
           return (
@@ -102,8 +102,8 @@ export function ResultsTabs({ results, features, datasetId, runId }: Props) {
               tabIndex={selected || (!activeVisible && i === 0) ? 0 : -1}
               onClick={() => select(t.id)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
-                selected ? "border-primary text-primary-700" : "border-transparent text-muted-700 hover:text-primary-800"
+              className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                selected ? "border-primary text-primary" : "border-transparent text-ink-2 hover:text-ink"
               }`}
             >
               {t.label}
@@ -143,14 +143,14 @@ export function ResultsTabs({ results, features, datasetId, runId }: Props) {
           (quality ? (
             <div className="space-y-6">
               <Card>
-                <h2 className="mb-4 text-sm font-semibold text-primary-900">Quality by dimension</h2>
+                <h2 className="mb-4 text-sm font-semibold text-ink">Quality by dimension</h2>
                 {quality.warnings?.map((w) => (
-                  <p key={w} className="mb-3 text-xs text-muted-700">{w}</p>
+                  <p key={w} className="mb-3 text-xs text-ink-2">{w}</p>
                 ))}
                 <QualityDimensions before={quality.before} after={quality.after} />
               </Card>
               <section className="space-y-2">
-                <h2 className="text-sm font-semibold text-primary-900">
+                <h2 className="text-sm font-semibold text-ink">
                   {quality.after ? "Issues found" : "Issues found in the original data (cleaning failed)"}
                 </h2>
                 <QualityIssuesTable

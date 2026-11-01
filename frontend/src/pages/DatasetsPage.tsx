@@ -41,7 +41,7 @@ export default function DatasetsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-primary-900">Datasets</h1>
+        <h1 className="text-xl font-semibold text-ink">Datasets</h1>
         <Link to="/new">
           <Button>New analysis</Button>
         </Link>
@@ -69,9 +69,9 @@ export default function DatasetsPage() {
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-frost bg-white">
+        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-frost-light text-xs uppercase tracking-wide text-primary-800">
+            <thead className="bg-surface-2 text-xs text-ink">
               <tr>
                 <th className="px-4 py-2 font-semibold">Name</th>
                 <th className="px-4 py-2 font-semibold">Niches</th>
@@ -83,8 +83,8 @@ export default function DatasetsPage() {
             </thead>
             <tbody>
               {datasets.map((d) => (
-                <tr key={d.id} className="border-t border-frost hover:bg-frost-light/50">
-                  <td className="px-4 py-3 font-medium text-primary-900">{d.original_name}</td>
+                <tr key={d.id} className="border-t border-line hover:bg-surface-2/50">
+                  <td className="px-4 py-3 font-medium text-ink">{d.original_name}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {d.niches.map((n, i) => (
@@ -94,11 +94,11 @@ export default function DatasetsPage() {
                       ))}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-700">
+                  <td className="whitespace-nowrap px-4 py-3 text-ink-2">
                     {d.row_count.toLocaleString()} × {d.col_count}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-700">{formatBytes(d.size_bytes)}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-700">{relativeTime(d.created_at)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-ink-2">{formatBytes(d.size_bytes)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-ink-2">{relativeTime(d.created_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1">
                       <Link to={`/datasets/${d.id}/roles`} aria-label={`Open ${d.original_name}`}>

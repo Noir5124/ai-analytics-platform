@@ -47,9 +47,9 @@ export default function LoginPage() {
           {submitting ? "Signing in..." : "Sign in"}
         </Button>
       </form>
-      <p className="text-center text-sm text-muted-700">
+      <p className="text-center text-sm text-ink-2">
         New here?{" "}
-        <Link to="/register" className="font-medium text-primary-700 hover:underline">
+        <Link to="/register" className="font-medium text-primary hover:underline">
           Create an account
         </Link>
       </p>

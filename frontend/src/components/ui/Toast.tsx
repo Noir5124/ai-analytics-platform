@@ -15,9 +15,9 @@ interface ToastApi {
 const ToastContext = createContext<ToastApi | null>(null);
 
 const toneClass: Record<ToastTone, string> = {
-  neutral: "border-frost bg-white text-primary-900",
-  success: "border-success bg-white text-success",
-  danger: "border-danger bg-white text-danger",
+  neutral: "border-line bg-surface text-ink",
+  success: "border-success bg-surface text-success",
+  danger: "border-danger bg-surface text-danger",
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {

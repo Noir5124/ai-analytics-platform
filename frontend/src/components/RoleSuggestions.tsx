@@ -57,14 +57,14 @@ export function RoleSuggestions({ datasetId, onAccept, heldBy }: Props) {
         </p>
       )}
       {rows && rows.length === 0 && (
-        <p className="text-xs text-muted-700">
+        <p className="text-xs text-ink-2">
           No suggestions: the remaining columns don&apos;t match a known role.
         </p>
       )}
       {rows && rows.length > 0 && (
         <ul
           aria-label="Suggested roles"
-          className="divide-y divide-frost rounded-xl border border-frost bg-white"
+          className="divide-y divide-line rounded-xl border border-line bg-surface"
         >
           {rows.map((s) => {
             const holder = heldBy?.(s.column, s.role);
@@ -74,14 +74,14 @@ export function RoleSuggestions({ datasetId, onAccept, heldBy }: Props) {
                 className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
               >
                 <div className="min-w-0">
-                  <p className="text-primary-900">
+                  <p className="text-ink">
                     <span className="font-medium">{s.column}</span>{" "}
-                    <span className="text-muted-700">→</span>{" "}
+                    <span className="text-ink-2">→</span>{" "}
                     {roleLabel(s.role)}
                   </p>
-                  <p className="text-xs text-muted-700">{s.reason}</p>
+                  <p className="text-xs text-ink-2">{s.reason}</p>
                   {holder && (
-                    <p className="text-xs text-muted-700">
+                    <p className="text-xs text-ink-2">
                       {roleLabel(s.role)} is already used by {holder}. Change
                       that column first.
                     </p>

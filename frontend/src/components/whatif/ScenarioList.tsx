@@ -40,25 +40,25 @@ export function ScenarioList({ scenarios, selected, onToggle, onDelete, onSave, 
             maxLength={MAX_SCENARIO_NAME}
             onChange={(e) => setName(e.target.value)}
             placeholder="Name this scenario, e.g. Higher price"
-            className="block w-full rounded-xl border border-frost-dark bg-white px-3 py-2 text-sm text-primary-900 placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary-200"
+            className="block w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
         <Button type="submit" variant="secondary" disabled={saving || !canSave || name.trim() === ""}>
           {saving ? "Saving…" : "Save scenario"}
         </Button>
       </form>
-      {!canSave && <p className="text-xs text-muted-700">Change at least one input to save a scenario.</p>}
+      {!canSave && <p className="text-xs text-ink-2">Change at least one input to save a scenario.</p>}
       {error && (
         <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       )}
       {scenarios.length === 0 ? (
-        <p className="text-sm text-muted-700">Saved scenarios appear here so you can compare them side by side.</p>
+        <p className="text-sm text-ink-2">Saved scenarios appear here so you can compare them side by side.</p>
       ) : (
         <>
-          <p className="text-xs text-muted-700">Tick up to {MAX_COMPARE} scenarios to compare.</p>
-          <ul aria-label="Saved scenarios" className="divide-y divide-frost/70">
+          <p className="text-xs text-ink-2">Tick up to {MAX_COMPARE} scenarios to compare.</p>
+          <ul aria-label="Saved scenarios" className="divide-y divide-line/70">
             {scenarios.map((s) => {
               const checked = selected.includes(s.id);
               return (
@@ -71,14 +71,14 @@ export function ScenarioList({ scenarios, selected, onToggle, onDelete, onSave, 
                     onChange={() => onToggle(s.id)}
                     className="h-4 w-4 accent-primary"
                   />
-                  <label htmlFor={`compare-${s.id}`} className="flex-1 truncate text-sm font-medium text-primary-900" title={s.name}>
+                  <label htmlFor={`compare-${s.id}`} className="flex-1 truncate text-sm font-medium text-ink" title={s.name}>
                     {s.name}
                   </label>
                   <button
                     type="button"
                     aria-label={`Delete scenario ${s.name}`}
                     onClick={() => onDelete(s.id)}
-                    className="rounded-lg p-1.5 text-muted-700 hover:bg-frost-light hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+                    className="rounded-lg p-1.5 text-ink-2 hover:bg-surface-2 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>

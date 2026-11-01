@@ -21,13 +21,13 @@ export function PasswordStrength({ password }: { password: string }) {
         {[1, 2, 3, 4].map((seg) => (
           <div
             key={seg}
-            className={`h-1.5 flex-1 rounded-full transition-colors ${seg <= filled ? BAR_COLORS[score] : "bg-frost"}`}
+            className={`h-1.5 flex-1 rounded-full transition-colors ${seg <= filled ? BAR_COLORS[score] : "bg-surface-3"}`}
           />
         ))}
       </div>
       {password && (
-        <p className="text-xs text-muted-700">
-          Password strength: <span className="font-medium text-primary-800">{LABELS[score]}</span>
+        <p className="text-xs text-ink-2">
+          Password strength: <span className="font-medium text-ink">{LABELS[score]}</span>
         </p>
       )}
     </div>

@@ -26,8 +26,8 @@ export function DonutChart({ spec }: { spec: ChartSpec }) {
         </ResponsiveContainer>
         {spec.centerTotal && (
           <div data-testid="donut-total" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-xs text-muted-700">Total</span>
-            <span title={formatValue(total, spec.unit)} className="text-lg font-semibold tabular-nums text-primary-900">{formatValueCompact(total, spec.unit)}</span>
+            <span className="text-xs text-ink-2">Total</span>
+            <span title={formatValue(total, spec.unit)} className="text-lg font-semibold tabular-nums text-ink">{formatValueCompact(total, spec.unit)}</span>
           </div>
         )}
       </div>
@@ -35,9 +35,9 @@ export function DonutChart({ spec }: { spec: ChartSpec }) {
         {rows.map((r, i) => (
           <li key={`${i}-${r.label}`} className="flex items-center gap-2">
             <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: seriesColor(i), opacity: opacityFor(r.value) }} />
-            <span className="min-w-0 flex-1 truncate text-primary-900" title={r.label}>{r.label}</span>
-            <span title={formatValue(r.value, spec.unit)} className="tabular-nums text-muted-700">{formatValueCompact(r.value, spec.unit)}</span>
-            <span className="w-12 text-right font-medium tabular-nums text-primary-900">{total > 0 ? `${((r.value / total) * 100).toFixed(1)}%` : "—"}</span>
+            <span className="min-w-0 flex-1 truncate text-ink" title={r.label}>{r.label}</span>
+            <span title={formatValue(r.value, spec.unit)} className="tabular-nums text-ink-2">{formatValueCompact(r.value, spec.unit)}</span>
+            <span className="w-12 text-right font-medium tabular-nums text-ink">{total > 0 ? `${((r.value / total) * 100).toFixed(1)}%` : "—"}</span>
           </li>
         ))}
       </ul>

@@ -43,7 +43,7 @@ export default function RegisterPage() {
         <div className="space-y-2">
           <Input label="Password" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           <PasswordStrength password={password} />
-          <p className="text-xs text-muted-700">At least 10 characters, mixing at least two of: lowercase, uppercase, digits, symbols.</p>
+          <p className="text-xs text-ink-2">At least 10 characters, mixing at least two of: lowercase, , digits, symbols.</p>
         </div>
         {error && (
           <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
@@ -54,9 +54,9 @@ export default function RegisterPage() {
           {submitting ? "Creating account..." : "Create account"}
         </Button>
       </form>
-      <p className="text-center text-sm text-muted-700">
+      <p className="text-center text-sm text-ink-2">
         Already have an account?{" "}
-        <Link to="/login" className="font-medium text-primary-700 hover:underline">
+        <Link to="/login" className="font-medium text-primary hover:underline">
           Sign in
         </Link>
       </p>

@@ -42,7 +42,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-primary-900/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onCancel();
       }}
@@ -60,13 +60,13 @@ export function ConfirmDialog({
             if (!busy) onCancel();
           }
         }}
-        className="w-full max-w-md space-y-4 rounded-xl border border-frost bg-white p-6 shadow-lg focus:outline-none"
+        className="w-full max-w-md space-y-4 rounded-xl border border-line bg-surface p-6 shadow-lg focus:outline-none"
       >
-        <h2 id={titleId} className="text-base font-semibold text-primary-900">
+        <h2 id={titleId} className="text-base font-semibold text-ink">
           {title}
         </h2>
         {description && (
-          <p id={descId} className="text-sm text-muted-700">
+          <p id={descId} className="text-sm text-ink-2">
             {description}
           </p>
         )}

@@ -39,20 +39,20 @@ function ForecastTooltip({ active, payload, label, unit, bands, start, labels }:
   const isForecast = start !== null && labels.indexOf(label) >= labels.indexOf(start);
   const value = isForecast ? row.forecast : row.history;
   return (
-    <div className="rounded-lg border border-frost bg-white px-3 py-2 text-xs shadow-md">
-      <p className="mb-1 font-medium text-primary-900">{periodLabelLong(label)}</p>
+    <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-md">
+      <p className="mb-1 font-medium text-ink">{periodLabelLong(label)}</p>
       {num(value) && (
-        <p className="flex justify-between gap-4 text-muted-700">
+        <p className="flex justify-between gap-4 text-ink-2">
           {isForecast ? "Forecast" : "Actual"}
-          <span className="font-medium tabular-nums text-primary-900">{formatWhole(value, unit)}</span>
+          <span className="font-medium tabular-nums text-ink">{formatWhole(value, unit)}</span>
         </p>
       )}
       {isForecast &&
         [...bands].reverse().map((b) =>
           num(row[b.lower]) && num(row[b.upper]) ? (
-            <p key={b.level} className="flex justify-between gap-4 text-muted-700">
+            <p key={b.level} className="flex justify-between gap-4 text-ink-2">
               {b.level}% range
-              <span className="tabular-nums text-primary-900">
+              <span className="tabular-nums text-ink">
                 {formatWhole(row[b.lower] as number, unit)} to {formatWhole(row[b.upper] as number, unit)}
               </span>
             </p>
@@ -121,7 +121,7 @@ export function ForecastChart({ spec }: { spec: ChartSpec }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-700" aria-label="Chart key">
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2" aria-label="Chart key">
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="h-0.5 w-5 bg-primary" />
           Actual

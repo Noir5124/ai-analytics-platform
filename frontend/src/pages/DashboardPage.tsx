@@ -37,12 +37,12 @@ export default function DashboardPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-primary-900">Latest analysis</h1>
-          <p className="text-sm text-muted-700">
+          <h1 className="text-xl font-semibold text-ink">Latest analysis</h1>
+          <p className="text-sm text-ink-2">
             {latest.dataset_name} · {latest.niches.map(nicheLabel).join(" + ")}
           </p>
         </div>
-        <Link to={`/runs/${latest.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:text-primary-900">
+        <Link to={`/runs/${latest.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-ink">
           View full run <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </header>

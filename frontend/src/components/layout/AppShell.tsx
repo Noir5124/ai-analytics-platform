@@ -31,7 +31,7 @@ export function AppShell() {
   }, []);
 
   return (
-    <div className="flex min-h-screen bg-white font-sans text-primary-900">
+    <div className="flex min-h-screen font-sans text-ink">
       <Sidebar collapsed={collapsed} onToggle={toggle} recentRuns={recentRuns} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />

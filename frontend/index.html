@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AI Analytics Platform</title>
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        var r = document.documentElement, c = "system";
+        try { c = localStorage.getItem("fyp-theme") || "system"; } catch (e) {}
+        var dark = c === "dark" || (c !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        r.classList.toggle("dark", dark);
+        r.setAttribute("data-theme", dark ? "dark" : "light");
+        r.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -27,9 +27,9 @@ const RENDERERS: Record<string, (spec: ChartSpec) => ReactElement> = {
 };
 
 const notice = (title: string, message: string) => (
-  <div className="rounded-xl border border-dashed border-frost-dark bg-frost-light/40 p-5 text-sm">
-    <p className="font-medium text-primary-900">{title}</p>
-    <p className="mt-0.5 text-xs text-muted-700">{message}</p>
+  <div className="rounded-xl border border-dashed border-line-strong bg-surface-2/40 p-5 text-sm">
+    <p className="font-medium text-ink">{title}</p>
+    <p className="mt-0.5 text-xs text-ink-2">{message}</p>
   </div>
 );
 

@@ -104,8 +104,8 @@ export default function RolesReviewPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-primary-900">Review column roles</h1>
-        <p className="text-sm text-muted-700">
+        <h1 className="text-xl font-semibold text-ink">Review column roles</h1>
+        <p className="text-sm text-ink-2">
           {dataset.original_name} · {dataset.niches.map(nicheLabel).join(" + ")} · {dataset.row_count.toLocaleString()} rows ×{" "}
           {dataset.col_count} columns
         </p>
@@ -122,18 +122,18 @@ export default function RolesReviewPage() {
       )}
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-primary-900">Data preview (first 20 rows)</h2>
+        <h2 className="text-sm font-semibold text-ink">Data preview (first 20 rows)</h2>
         <DataPreviewTable preview={preview} />
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-primary-900">Detected roles</h2>
-        <p className="text-xs text-muted-700">
+        <h2 className="text-sm font-semibold text-ink">Detected roles</h2>
+        <p className="text-xs text-ink-2">
           Correct any role we got wrong. KPIs are only computed from confidently mapped roles.
         </p>
         <p
           aria-label="Column usage summary"
-          className="rounded-xl border border-frost bg-frost-light px-3 py-2 text-sm font-medium text-primary-800"
+          className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-medium text-ink"
         >
           {usageSummary}
         </p>

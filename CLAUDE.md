@@ -205,18 +205,24 @@ backend/app/
 - Secrets come from `.env` (never committed); provide `.env.example`.
 - Write security-relevant events (login, failed login, upload, delete) to `audit_log`.
 
-## UI theme — "Frosted aura"
+## UI theme — "Frosted aura" (light + dark)
 
-| Token | Hex | Use |
-|---|---|---|
-| primary | `#5C7E8F` | slate-blue: primary actions, active nav, chart primary |
-| muted | `#A2A2A2` | secondary text, borders, disabled states |
-| frost | `#D4DDE2` | surfaces, sidebar, cards background tint |
-| white | `#FFFFFF` | page/card background |
+Full spec: `DESIGN.md` (values), `docs/superpowers/plans/2026-11-01-ui-redesign.md` (decisions).
 
-Define these as Tailwind theme tokens; don't scatter raw hex values in components. Derived
-tints/shades of these are fine; semantic success/warning/danger tones only for visual cues
-(desaturated to match the palette).
+- **Semantic tokens only.** Colours are CSS variables of RGB channels in `frontend/src/index.css`
+  (`:root` light, `:root.dark` dark) exposed in `tailwind.config.ts` as `canvas`, `surface(-2|-3)`, `line(-strong)`,
+  `ink(-2|-3)`, `primary(-hover|-soft)`, `on-primary`, `success|warning|danger(-soft)`, `cat-*`. Components use
+  `bg-surface`, `text-ink`, `border-line`... never raw hex, never `dark:` variants; a theme switch only swaps variables.
+  Legacy `bg-white`, `border-frost`, `text-primary-900`, `text-muted-*` are gone (`src/theme/legacyClasses.test.ts` fails on them).
+- **Dark mode:** `class="dark"` on `<html>` (plus `data-theme` and `color-scheme`). `ThemeProvider`/`useTheme()` own the choice
+  (`system | light | dark`, default follows the OS), remembered in `localStorage` key `fyp-theme` (every access in try/catch);
+  an inline script in `index.html` applies it before first paint. Light `primary` is `#4A697B` (AA); dark `#7FA3B5`.
+- **Background "B2":** `<Canvas />` (fixed, static): 48px grid + 12px sub-grid fading out below 45% of the page, slate and violet
+  top glow. Violet appears only there. **Cards** (`.card`) are translucent with blur, a soft shadow and a 2px category top edge
+  (`--card-edge`); `.card-lift` lifts on hover for interactive cards; `.solid-inset` for tables/plots inside a card; menus,
+  dialogs, palette and drawer are near-opaque. `src/theme/contrast.test.ts` keeps every text pair at 4.5:1 (cat colours 3:1).
+- Chart colours read `--chart-*` / `--cat-*` variables (same names as before); sentence case, no uppercase.
+- Screenshots: `cd e2e && UI_SHOTS=<keys> PW_CHANNEL=chrome npx playwright test ui-shots` writes `.superpowers/ui-<page>-<light|dark>.png`.
 
 **Charts & visual cues:** the backend `charts/` engine picks a suitable chart type from data shape
 (see spec §8.2). KPI cards show delta arrows, sparklines, target status; quality gauge; confidence
@@ -224,7 +230,7 @@ badges; forecast bands; outlier highlights; skeleton loaders and empty states.
 
 **UI references (patterns, not branding):** Linear/Vercel sidebar & typography, Stripe Dashboard
 KPI cards & tables, Mixpanel/Amplitude chart grids, Notion/ChatGPT chat drawer. Inter font, 8-px
-grid, rounded-xl cards, subtle borders, frosted-glass blur only on sidebar and top bar. Clean,
+grid, rounded-xl cards, subtle borders, backdrop blur on cards, sidebar and top bar (not on menus/dialogs). Clean,
 professional look; collapsible left sidebar containing main features and the recent
 analysis-run log.
 

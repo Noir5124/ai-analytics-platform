@@ -57,9 +57,9 @@ export function ScatterChart({ spec }: { spec: ChartSpec }) {
           </RScatterChart>
         </ResponsiveContainer>
       </div>
-      {identity && <p className="mt-1 text-xs text-muted-700">Dashed line: a perfect prediction. Dots closer to it are better.</p>}
+      {identity && <p className="mt-1 text-xs text-ink-2">Dashed line: a perfect prediction. Dots closer to it are better.</p>}
       {fit && (
-        <p className="mt-1 text-xs text-muted-700">
+        <p className="mt-1 text-xs text-ink-2">
           Trend line: r = {formatValue(fit.r, "ratio")} across {formatValue(fit.n, "count")} rows
           {spec.data.length < fit.n && ` (${formatValue(spec.data.length, "count")} sampled points shown)`}
         </p>

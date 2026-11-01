@@ -17,12 +17,12 @@ function ForecastCard({ forecast }: { forecast: ForecastPayload }) {
   if (forecast.interpolated_periods?.length) notes.push(`${forecast.interpolated_periods.length} periods with no data were filled in by straight-line interpolation.`);
   return (
     <div className="space-y-3">
-      <ErrorBoundary fallback={<p className="text-sm text-muted-700">The forecast chart couldn&apos;t be displayed.</p>}>
+      <ErrorBoundary fallback={<p className="text-sm text-ink-2">The forecast chart couldn&apos;t be displayed.</p>}>
         <ChartCard spec={spec}>
           <ForecastChart spec={spec} />
         </ChartCard>
       </ErrorBoundary>
-      <ul className="space-y-1 text-xs text-muted-700">
+      <ul className="space-y-1 text-xs text-ink-2">
         {notes.map((n) => (
           <li key={n}>{n}</li>
         ))}
@@ -64,7 +64,7 @@ export function PredictionsTab({ results, features }: { results: Record<string, 
       )}
       {wantForecast && (
         <section aria-labelledby="forecast-title" className="space-y-3">
-          <h2 id="forecast-title" className="text-base font-semibold text-primary-900">
+          <h2 id="forecast-title" className="text-base font-semibold text-ink">
             Forecast
           </h2>
           {forecast?.status === "ok" ? (

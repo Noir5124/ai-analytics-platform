@@ -58,7 +58,7 @@ describe("QualityDimensions", () => {
     expect(screen.queryByTestId("line-uniqueness")).not.toBeInTheDocument(); // equal: single dot, no line
     expect(screen.getByText("+5.0")).toHaveClass("text-success");
     expect(screen.getByText("−5.0")).toHaveClass("text-danger");
-    expect(screen.getByText("No change")).toHaveClass("text-muted-700");
+    expect(screen.getByText("No change")).toHaveClass("text-ink-2");
     const equalRow = screen.getByLabelText(/^Uniqueness/);
     expect(within(equalRow).getAllByTitle(/^(Before|After):/)).toHaveLength(1);
   });

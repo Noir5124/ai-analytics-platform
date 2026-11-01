@@ -94,7 +94,7 @@ export default function AnalyzePage() {
           onHorizon={(horizon) => patch({ horizon })}
         />
       );
-    if (featureId === "whatif") return <p className="text-xs text-muted-700">Uses the prediction model, or KPI inputs if no model.</p>;
+    if (featureId === "whatif") return <p className="text-xs text-ink-2">Uses the prediction model, or KPI inputs if no model.</p>;
     return null;
   };
 
@@ -125,8 +125,8 @@ export default function AnalyzePage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-primary-900">Select analyses</h1>
-        <p className="text-sm text-muted-700">
+        <h1 className="text-xl font-semibold text-ink">Select analyses</h1>
+        <p className="text-sm text-ink-2">
           {dataset.original_name} · {dataset.niches.map(nicheLabel).join(" + ")}
         </p>
       </header>
@@ -139,7 +139,7 @@ export default function AnalyzePage() {
         </p>
       )}
 
-      {blocked && <p className="text-right text-xs text-muted-700">{blocked}</p>}
+      {blocked && <p className="text-right text-xs text-ink-2">{blocked}</p>}
 
       <div className="flex justify-end gap-2">
         <Link to={`/datasets/${id}/roles`}>

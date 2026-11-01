@@ -52,7 +52,7 @@ export function ConfusionMatrix({ title, labels, counts }: Props) {
           });
         })}
       </svg>
-      <p className="mt-1 text-center text-xs text-muted-700">Rows on the diagonal were predicted correctly. Darker means a larger share of that actual class.</p>
+      <p className="mt-1 text-center text-xs text-ink-2">Rows on the diagonal were predicted correctly. Darker means a larger share of that actual class.</p>
     </div>
   );
 }

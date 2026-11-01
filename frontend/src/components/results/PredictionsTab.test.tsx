@@ -49,7 +49,7 @@ describe("PredictionsTab model card", () => {
     const rows = screen.getAllByTestId(/^model-row-/).map((r) => r.getAttribute("data-testid"));
     expect(rows).toEqual(["model-row-gradient_boosting", "model-row-linear", "model-row-baseline"]);
     const baseline = screen.getByTestId("model-row-baseline");
-    expect(baseline).toHaveClass("text-muted-700");
+    expect(baseline).toHaveClass("text-ink-2");
     expect(within(baseline).getByText("0.00 (± 0.00)")).toBeInTheDocument();
     expect(within(screen.getByTestId("model-row-gradient_boosting")).getByText("In use")).toBeInTheDocument();
   });
@@ -205,7 +205,7 @@ describe("PredictionsTab fit diagnostics", () => {
     lb[1] = { ...lb[1], fit: "no_signal" };
     lb[2] = { ...lb[2], fit: "overfitting", unstable: false };
     renderTab({ ...base, leaderboard: lb });
-    expect(screen.getByText("No signal")).toHaveClass("text-muted-700");
+    expect(screen.getByText("No signal")).toHaveClass("text-ink-2");
     expect(screen.getByText("Overfitting")).toHaveClass("text-warning");
   });
 

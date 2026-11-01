@@ -64,7 +64,7 @@ function ChartGrid({ charts, limit }: { charts: ChartSpec[]; limit?: number }) {
         <button
           type="button"
           onClick={() => setAll(true)}
-          className="text-sm font-medium text-primary-700 hover:text-primary-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+          className="text-sm font-medium text-primary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           Show {hidden} more
         </button>
@@ -98,7 +98,7 @@ export function AnalyticsTab({ results }: { results: Record<string, unknown> }) 
             key={s.id}
             type="button"
             onClick={() => scrollTo(`analytics-${s.id}`)}
-            className="rounded-full border border-frost bg-white px-3 py-1 text-xs font-medium text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
+            className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {s.label}
           </button>
@@ -109,9 +109,9 @@ export function AnalyticsTab({ results }: { results: Record<string, unknown> }) 
         return (
           <section key={s.id} id={`analytics-${s.id}`} aria-labelledby={`analytics-${s.id}-title`} className="scroll-mt-4 space-y-3">
             <div className="space-y-1">
-              <h2 id={`analytics-${s.id}-title`} className="text-base font-semibold text-primary-900">{s.label}</h2>
+              <h2 id={`analytics-${s.id}-title`} className="text-base font-semibold text-ink">{s.label}</h2>
               {lines.map((l) => (
-                <p key={l} className="text-sm text-muted-700">{l}</p>
+                <p key={l} className="text-sm text-ink-2">{l}</p>
               ))}
             </div>
             <ChartGrid charts={s.payload.charts} limit={s.id === "distributions" ? DISTRIBUTION_CHARTS_SHOWN : undefined} />

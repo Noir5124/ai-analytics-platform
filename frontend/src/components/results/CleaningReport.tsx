@@ -7,7 +7,7 @@ function ColumnList({ label, columns }: { label: string; columns: string[] }) {
   if (columns.length === 0) return null;
   return (
     <div aria-label={label} className="space-y-1.5">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-700">{label}</h3>
+      <h3 className="text-xs font-semibold text-ink-2">{label}</h3>
       <div className="flex flex-wrap gap-2">
         {columns.map((c) => (
           <Badge key={c} tone="primary">{c}</Badge>
@@ -26,16 +26,16 @@ export function CleaningReport({ cleaning }: { cleaning: CleaningPayload }) {
     <div className="space-y-6">
       <div aria-label="Cleaning summary" className="flex flex-wrap gap-2">
         {chips.map(([action, rows]) => (
-          <span key={action} className="inline-flex items-center gap-2 rounded-full border border-frost bg-frost-light px-3 py-1 text-xs text-primary-800">
+          <span key={action} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 px-3 py-1 text-xs text-ink">
             {actionLabel(action)}
             <span className="font-semibold tabular-nums">{actionCount(cleaning, action, rows)}</span>
           </span>
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-frost">
+      <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="bg-frost-light text-xs uppercase tracking-wide text-muted-700">
+          <thead className="bg-surface-2 text-xs text-ink-2">
             <tr>
               <th scope="col" className="px-4 py-2 font-medium">Action</th>
               <th scope="col" className="px-4 py-2 font-medium">Column</th>
@@ -43,13 +43,13 @@ export function CleaningReport({ cleaning }: { cleaning: CleaningPayload }) {
               <th scope="col" className="px-4 py-2 font-medium">Detail</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-frost">
+          <tbody className="divide-y divide-line">
             {cleaning.actions.map((a, i) => (
               <tr key={`${a.action}-${a.column ?? ""}-${i}`}>
-                <td className="px-4 py-2 font-medium text-primary-900">{actionLabel(a.action)}</td>
-                <td className="px-4 py-2 text-primary-800">{a.column ?? "All columns"}</td>
+                <td className="px-4 py-2 font-medium text-ink">{actionLabel(a.action)}</td>
+                <td className="px-4 py-2 text-ink">{a.column ?? "All columns"}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{a.rows_affected.toLocaleString()}</td>
-                <td className="px-4 py-2 text-muted-700">{a.detail}</td>
+                <td className="px-4 py-2 text-ink-2">{a.detail}</td>
               </tr>
             ))}
           </tbody>

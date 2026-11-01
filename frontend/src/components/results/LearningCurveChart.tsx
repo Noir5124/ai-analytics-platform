@@ -29,14 +29,14 @@ export function LearningCurveChart({ spec }: { spec: ChartSpec }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      {spec.y && <p className="mt-1 text-xs text-muted-700">{spec.y}</p>}
-      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-700" aria-label="Chart key">
+      {spec.y && <p className="mt-1 text-xs text-ink-2">{spec.y}</p>}
+      <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2" aria-label="Chart key">
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="h-0.5 w-5 bg-primary" />
           Unseen rows
         </li>
         <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="w-5 border-t-2 border-dashed border-muted" />
+          <span aria-hidden="true" className="w-5 border-t-2 border-dashed border-line-strong" />
           Training rows
         </li>
       </ul>
