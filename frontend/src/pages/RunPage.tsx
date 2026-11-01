@@ -1,4 +1,4 @@
-import { AlertTriangle, MessageSquare } from "lucide-react";
+import { AlertTriangle, MessageSquare, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChatDrawer } from "../components/chat/ChatDrawer";
@@ -6,10 +6,20 @@ import { ResultsTabs } from "../components/results/ResultsTabs";
 import { RunProgress } from "../components/runs/RunProgress";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { PageHeader } from "../components/ui/PageHeader";
+import { usePalette } from "../components/palette/PaletteProvider";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { nicheLabel } from "../lib/datasets";
 import { isActive, isFinished, useRun, useRunResults } from "../lib/runs";
+
+const STATUS_LABEL: Record<string, string> = {
+  queued: "Queued",
+  running: "Running",
+  done: "Done",
+  partial: "Finished with some steps missing",
+  failed: "Failed",
+};
 
 export default function RunPage() {
   const { id = "" } = useParams();
@@ -32,6 +42,14 @@ export default function RunPage() {
       { replace: true },
     );
   }, [setParams]);
+  const { registerAssistant, registerTabs } = usePalette();
+  const finished = isFinished(run?.status);
+  useEffect(() => {
+    if (!finished) return;
+    registerAssistant(() => setChatOpen(true));
+    return () => registerAssistant(null);
+  }, [finished, registerAssistant]);
+  useEffect(() => () => registerTabs(null), [registerTabs]);
   const openTab = (tab: string) => {
     // below md the drawer covers the whole screen, so close it first to reveal the tab
     if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches) setChatOpen(false);
@@ -61,19 +79,39 @@ export default function RunPage() {
     );
   }
 
+  const meta = [run.niches.map(nicheLabel).join(" + "), STATUS_LABEL[run.status] ?? run.status, run.finished_at ? `finished ${new Date(run.finished_at).toLocaleString()}` : null]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <header className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-ink">{run.dataset_name}</h1>
-          <p className="text-sm text-ink-2">{run.niches.map(nicheLabel).join(" + ")}</p>
-        </div>
-        {isFinished(run.status) && (
-          <Button variant="secondary" onClick={() => setChatOpen(true)}>
-            <MessageSquare className="h-4 w-4" aria-hidden="true" /> Ask the assistant
-          </Button>
-        )}
-      </header>
+      <PageHeader
+        eyebrow={
+          <nav aria-label="Breadcrumb">
+            <Link to="/datasets" className="hover:text-ink">Datasets</Link> / <span>{run.dataset_name}</span>
+          </nav>
+        }
+        title={run.dataset_name}
+        description={meta}
+        actions={
+          finished && (
+            <>
+              <Link to={`/datasets/${run.dataset_id}/analyze`}>
+                <Button variant="secondary">
+                  <RotateCw className="h-4 w-4" aria-hidden="true" /> Run again
+                </Button>
+              </Link>
+              <Button
+                variant="secondary"
+                className="!border-primary !text-primary"
+                onClick={() => setChatOpen(true)}
+              >
+                <MessageSquare className="h-4 w-4" aria-hidden="true" /> Ask the assistant
+              </Button>
+            </>
+          )
+        }
+      />
 
       {isFinished(run.status) && (
         <ChatDrawer runId={run.id} open={chatOpen} results={results.data} onClose={closeChat} onCite={openTab} />
@@ -99,7 +137,7 @@ export default function RunPage() {
       )}
 
       {run.status === "partial" && (
-        <div role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-ink">
+        <div role="alert" className="rounded-xl bg-warning-soft p-4 text-sm text-ink">
           <p className="mb-1 flex items-center gap-2 font-medium text-warning">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Some steps didn&apos;t complete
           </p>
@@ -115,7 +153,7 @@ export default function RunPage() {
 
       {isFinished(run.status) &&
         (results.data ? (
-          <ResultsTabs results={results.data} features={run.features} datasetId={run.dataset_id} runId={run.id} />
+          <ResultsTabs onTabsChange={registerTabs} results={results.data} features={run.features} datasetId={run.dataset_id} runId={run.id} />
         ) : results.isError ? (
           <EmptyState title="Couldn't load results" description="Please refresh the page to try again." />
         ) : (

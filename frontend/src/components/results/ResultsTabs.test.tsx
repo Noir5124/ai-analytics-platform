@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { QualityIssue, QualityScores } from "../../lib/results";
@@ -65,5 +65,22 @@ describe("ResultsTabs tab set", () => {
     renderAt("kpis", { features: ["data_quality"] });
     expect(screen.getByText("This run didn't include KPIs")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Run again" })).toHaveAttribute("href", "/datasets/d1/analyze");
+  });
+});
+
+describe("ResultsTabs bar", () => {
+  it("is sticky, keeps the tablist role, and reports only the visible tabs", () => {
+    const seen: { id: string; label: string }[][] = [];
+    render(
+      <MemoryRouter initialEntries={["/runs/r1"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <ResultsTabs results={{}} features={["kpis"]} onTabsChange={(t) => seen.push(t)} />
+      </MemoryRouter>,
+    );
+    const list = screen.getByRole("tablist");
+    expect(list.className).toContain("sticky");
+    expect(seen.at(-1)?.map((t) => t.id)).toEqual(["overview", "kpis", "quality", "cleaning"]);
+    const tabs = screen.getAllByRole("tab");
+    fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "KPIs" })).toHaveAttribute("aria-selected", "true");
   });
 });

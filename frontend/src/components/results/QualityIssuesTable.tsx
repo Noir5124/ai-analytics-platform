@@ -16,9 +16,9 @@ export function QualityIssuesTable({
   }
   const sorted = sortIssues(issues);
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
+    <div className="overflow-x-auto solid-inset rounded-xl border border-line">
       <table className="w-full text-left text-sm">
-        <thead className="bg-surface-2 text-xs text-ink-2">
+        <thead className="sticky top-0 bg-surface-2 text-xs text-ink-3">
           <tr>
             <th scope="col" className="px-4 py-2 font-medium">Column</th>
             <th scope="col" className="px-4 py-2 font-medium">Issue</th>

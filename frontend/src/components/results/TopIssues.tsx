@@ -12,7 +12,7 @@ export function TopIssues({ quality, onOpen }: { quality: QualityPayload | null;
   const issues = quality ? sortIssues((quality.after ?? quality.before).issues) : [];
   const top = issues.slice(0, LIMIT);
   return (
-    <Card className="flex h-full flex-col gap-4">
+    <Card accent="quality" className="flex h-full flex-col gap-4">
       <div>
         <h2 className="text-sm font-semibold text-ink">Top issues</h2>
         {failed && <p className="text-xs text-ink-2">From the original data (cleaning failed)</p>}

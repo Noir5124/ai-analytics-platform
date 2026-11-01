@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ANALYTICS_FEATURES, getAnalytics } from "../../lib/charts";
@@ -51,9 +51,10 @@ interface Props {
   datasetId?: string;
   /** Needed by the What-if tab, which talks to the run's simulator. */
   runId?: string;
+  onTabsChange?: (tabs: { id: string; label: string }[]) => void;
 }
 
-export function ResultsTabs({ results, features, datasetId, runId }: Props) {
+export function ResultsTabs({ results, features, datasetId, runId, onTabsChange }: Props) {
   const [params, setParams] = useSearchParams();
   const kpis = getKpis(results);
   const included: Record<TabId, boolean> = {
@@ -66,6 +67,11 @@ export function ResultsTabs({ results, features, datasetId, runId }: Props) {
     analytics: features ? features.some((f) => ANALYTICS_IDS.includes(f)) : ANALYTICS_IDS.some((id) => getAnalytics(results, id) !== null),
   };
   const TABS = ALL_TABS.filter((t) => included[t.id]);
+  const tabKey = TABS.map((t) => t.id).join(",");
+  useEffect(() => {
+    onTabsChange?.(TABS.map((t) => ({ id: t.id, label: t.label })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabKey, onTabsChange]);
   const requested = params.get("tab");
   const active: TabId = ALL_TABS.some((t) => t.id === requested) ? (requested as TabId) : "overview";
   const activeVisible = included[active];
@@ -85,7 +91,7 @@ export function ResultsTabs({ results, features, datasetId, runId }: Props) {
 
   return (
     <div className="space-y-6">
-      <div role="tablist" aria-label="Results" className="flex gap-1 border-b border-line">
+      <div role="tablist" aria-label="Results" className="sticky top-14 z-10 -mx-1 flex gap-1 overflow-x-auto border-b border-line bg-canvas/80 px-1 backdrop-blur">
         {TABS.map((t, i) => {
           const selected = t.id === active;
           return (
@@ -102,7 +108,7 @@ export function ResultsTabs({ results, features, datasetId, runId }: Props) {
               tabIndex={selected || (!activeVisible && i === 0) ? 0 : -1}
               onClick={() => select(t.id)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 selected ? "border-primary text-primary" : "border-transparent text-ink-2 hover:text-ink"
               }`}
             >
@@ -142,7 +148,7 @@ export function ResultsTabs({ results, features, datasetId, runId }: Props) {
         {active === "quality" &&
           (quality ? (
             <div className="space-y-6">
-              <Card>
+              <Card accent="quality">
                 <h2 className="mb-4 text-sm font-semibold text-ink">Quality by dimension</h2>
                 {quality.warnings?.map((w) => (
                   <p key={w} className="mb-3 text-xs text-ink-2">{w}</p>

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunOut } from "../lib/runs";
+import { PaletteProvider, usePalette } from "../components/palette/PaletteProvider";
 import RunPage from "./RunPage";
 
 const state: { run?: RunOut; results?: unknown; isError?: boolean } = {};
@@ -41,13 +42,21 @@ const base: RunOut = {
   ],
 };
 
+function Probe() {
+  const { assistant } = usePalette();
+  return <span data-testid="palette-assistant">{assistant ? "registered" : "none"}</span>;
+}
+
 function renderPage(path = "/runs/r1") {
   return render(
-    <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Routes>
-        <Route path="/runs/:id" element={<RunPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <PaletteProvider>
+      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Probe />
+        <Routes>
+          <Route path="/runs/:id" element={<RunPage />} />
+        </Routes>
+      </MemoryRouter>
+    </PaletteProvider>,
   );
 }
 
@@ -106,6 +115,24 @@ describe("RunPage", () => {
     unmount();
     renderPage("/runs/r1?chat=1");
     expect(screen.getByText("chat-drawer")).toBeInTheDocument();
+  });
+
+  it("puts Run again before Ask the assistant, shows niches and status, and unregisters on unmount", () => {
+    state.results = { cleaning: {} };
+    const { unmount } = renderPage();
+    const run = screen.getByRole("link", { name: /Run again/ });
+    const ask = screen.getByRole("button", { name: /Ask the assistant/ });
+    expect(run).toHaveAttribute("href", "/datasets/d1/analyze");
+    expect(run.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/Finance · Done/)).toBeInTheDocument();
+    expect(screen.getByTestId("palette-assistant")).toHaveTextContent("registered");
+    unmount();
+  });
+
+  it("registers the assistant with the palette only for a finished run", () => {
+    state.run = { ...base, status: "running" };
+    renderPage();
+    expect(screen.getByTestId("palette-assistant")).toHaveTextContent("none");
   });
 
   it("offers no assistant while the run is unfinished", () => {

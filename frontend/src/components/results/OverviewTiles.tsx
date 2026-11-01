@@ -2,14 +2,15 @@ import { Columns3, Eraser, Rows3, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CleaningPayload } from "../../lib/results";
 import { Card } from "../ui/Card";
+import type { CardAccent } from "../ui/Card";
 
 const n = (v: number) => v.toLocaleString();
 const plural = (c: number, one: string, many: string) => `${n(c)} ${c === 1 ? one : many}`;
 
 const TONE = {
   primary: "bg-primary-soft text-primary",
-  success: "bg-success/15 text-success",
-  warning: "bg-warning/15 text-warning",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
 } as const;
 
 function Tile({
@@ -18,15 +19,17 @@ function Tile({
   label,
   value,
   sub,
+  accent,
 }: {
   icon: LucideIcon;
   tone: keyof typeof TONE;
   label: string;
   value: string;
   sub: string;
+  accent: CardAccent;
 }) {
   return (
-    <Card className="flex flex-col justify-between gap-3 !p-5 transition-all hover:border-primary hover:shadow-md">
+    <Card accent={accent} className="flex flex-col justify-between gap-3">
       <div className="flex items-center gap-2.5">
         <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${TONE[tone]}`}>
           <Icon className="h-4 w-4" aria-hidden="true" />
@@ -44,7 +47,7 @@ function Tile({
 export function OverviewTiles({ cleaning }: { cleaning: CleaningPayload | null }) {
   if (!cleaning) {
     return (
-      <Card className="flex h-full items-center justify-center">
+      <Card accent="operations" className="flex h-full items-center justify-center">
         <p className="text-sm text-ink-2">Cleaning results are not available.</p>
       </Card>
     );
@@ -65,6 +68,7 @@ export function OverviewTiles({ cleaning }: { cleaning: CleaningPayload | null }
   return (
     <div className="grid h-full grid-cols-1 gap-4 min-[420px]:grid-cols-2 [&>*]:h-full">
       <Tile
+        accent="operations"
         icon={Rows3}
         tone="primary"
         label="Rows"
@@ -72,14 +76,15 @@ export function OverviewTiles({ cleaning }: { cleaning: CleaningPayload | null }
         sub={dups > 0 ? `−${plural(dups, "duplicate", "duplicates")}` : "No duplicates"}
       />
       <Tile
+        accent="operations"
         icon={Columns3}
         tone="primary"
         label="Columns"
         value={n(cleaning.cols_after)}
         sub={colParts.length > 0 ? colParts.join(" · ") : "No column changes"}
       />
-      <Tile icon={Eraser} tone="success" label="Values filled" value={n(filled)} sub={filledSub} />
-      <Tile icon={TriangleAlert} tone="warning" label="Outliers flagged" value={n(s.flag_outliers ?? 0)} sub="Flagged, never removed" />
+      <Tile accent="operations" icon={Eraser} tone="success" label="Values filled" value={n(filled)} sub={filledSub} />
+      <Tile accent="operations" icon={TriangleAlert} tone="warning" label="Outliers flagged" value={n(s.flag_outliers ?? 0)} sub="Flagged, never removed" />
     </div>
   );
 }

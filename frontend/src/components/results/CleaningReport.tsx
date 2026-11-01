@@ -26,16 +26,16 @@ export function CleaningReport({ cleaning }: { cleaning: CleaningPayload }) {
     <div className="space-y-6">
       <div aria-label="Cleaning summary" className="flex flex-wrap gap-2">
         {chips.map(([action, rows]) => (
-          <span key={action} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 px-3 py-1 text-xs text-ink">
+          <span key={action} className="inline-flex items-center gap-2 rounded-md bg-surface-2 px-3 py-1 text-xs text-ink">
             {actionLabel(action)}
             <span className="font-semibold tabular-nums">{actionCount(cleaning, action, rows)}</span>
           </span>
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <div className="overflow-x-auto solid-inset rounded-xl border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="bg-surface-2 text-xs text-ink-2">
+          <thead className="sticky top-0 bg-surface-2 text-xs text-ink-3">
             <tr>
               <th scope="col" className="px-4 py-2 font-medium">Action</th>
               <th scope="col" className="px-4 py-2 font-medium">Column</th>

@@ -13,7 +13,7 @@ function DeltaChip({ delta }: { delta: number }) {
   }
   const up = rounded > 0;
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${up ? "bg-success/15 text-success" : "bg-danger/15 text-danger"}`}>
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${up ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>
       {up ? "▲ +" : "▼ "}
       {fmt(rounded)} from before
     </span>
@@ -72,7 +72,7 @@ export function ScoreCard({ quality, note }: { quality: QualityPayload | null; n
   const main = failed ? before : (quality.after?.overall ?? null);
 
   return (
-    <Card className="flex h-full flex-col gap-5">
+    <Card accent="quality" className="flex h-full flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h2 className="text-sm font-semibold text-ink">Data quality score</h2>
         {!failed && quality.delta !== null && <DeltaChip delta={quality.delta} />}

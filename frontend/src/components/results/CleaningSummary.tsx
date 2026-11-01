@@ -19,7 +19,7 @@ const linkClass = "mt-auto inline-flex items-center gap-1 self-start text-sm fon
 export function CleaningSummary({ cleaning, onOpen }: { cleaning: CleaningPayload | null; onOpen: () => void }) {
   const steps = cleaning ? cleaningSteps(cleaning) : [];
   return (
-    <Card className="flex h-full flex-col gap-4">
+    <Card accent="operations" className="flex h-full flex-col gap-4">
       <h2 className="text-sm font-semibold text-ink">What cleaning did</h2>
       {!cleaning ? (
         <p className="text-sm text-ink-2">Cleaning results are not available.</p>
@@ -29,7 +29,7 @@ export function CleaningSummary({ cleaning, onOpen }: { cleaning: CleaningPayloa
         <ol className="space-y-2.5">
           {steps.map((s) => (
             <li key={s.action} className="flex items-center gap-3 text-sm">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
                 <Check className="h-3 w-3" aria-hidden="true" />
               </span>
               <span className="flex-1 text-ink">{actionLabel(s.action)}</span>
