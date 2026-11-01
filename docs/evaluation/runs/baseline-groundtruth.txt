@@ -1,0 +1,6 @@
+..x.x......x                                                             [100%]
+=========================== short test summary info ============================
+XFAIL tests/models/test_ground_truth.py::test_counterfactual_changes_a_true_driver_not_noise - counterfactual search offers a second suggestion that pairs a real driver with a noise column (n4): any extra driver set is shown if it reaches the goal, whether or not it matters
+XFAIL tests/models/test_ground_truth.py::test_pure_noise_target_makes_no_claims - on a pure-noise target the model is flagged weak but the driver chart still names one random column as 100% of the importance (stability filtering is the planned fix)
+XFAIL tests/models/test_ground_truth.py::test_forecast_picks_seasonal_model_on_seasonal_series - model choice rests on a 3-period holdout: plain ETS (MAE 4.3) beat the seasonal models (5.1) on a series with a clear yearly cycle, so the forecast is labelled non-seasonal
+9 passed, 3 xfailed in 28.31s

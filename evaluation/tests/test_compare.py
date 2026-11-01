@@ -79,6 +79,15 @@ def test_coverage_check_is_binomial_in_the_number_of_test_rows():
     assert not compare(before, after).accepted
 
 
+def test_coverage_already_outside_before_is_not_blamed_on_the_change():
+    before = base()
+    before[0]["outer"]["coverage"] = 0.86  # time-shifted dataset, off in the accepted run too
+    after = bumped(before, outer=0.05, cv=0.05)
+    assert compare(before, after).accepted
+    after[0]["outer"]["coverage"] = 0.83  # but making it worse is rejected
+    assert not compare(before, after).accepted
+
+
 def test_coverage_inside_the_binomial_interval_is_accepted_even_if_it_fell():
     before = base()
     after = bumped(before, outer=0.05, cv=0.05)

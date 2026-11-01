@@ -1,0 +1,2530 @@
+[
+  {
+    "baseline_mean": -0.001082417093,
+    "best_model": "gradient_boosting",
+    "best_scoring_model": "gradient_boosting",
+    "excluded_features": [
+      {
+        "column": "dteday",
+        "reason": "date column (only the time axis is used)"
+      },
+      {
+        "column": "is_outlier_windspeed",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_cnt",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.8178934007801175,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "hr",
+        "share": 0.6470040074
+      },
+      {
+        "feature": "workingday",
+        "share": 0.1046829583
+      },
+      {
+        "feature": "yr",
+        "share": 0.08819164538
+      },
+      {
+        "feature": "temp",
+        "share": 0.04815792051
+      },
+      {
+        "feature": "hum",
+        "share": 0.03151331657
+      },
+      {
+        "feature": "season",
+        "share": 0.01752310093
+      },
+      {
+        "feature": "mnth",
+        "share": 0.01672386271
+      },
+      {
+        "feature": "atemp",
+        "share": 0.01543432711
+      },
+      {
+        "feature": "weathersit",
+        "share": 0.01415928185
+      },
+      {
+        "feature": "weekday",
+        "share": 0.01396961443
+      }
+    ],
+    "interval": {
+      "avg_width": 167.2665859,
+      "holdout_coverage": 0.889
+    },
+    "key": "bike_sharing",
+    "mae_gain": 0.8178934008,
+    "models": {
+      "baseline": {
+        "mean": -0.001082417093,
+        "std": 0.001161765677,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.9470066837,
+        "std": 0.002994799293,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.9439082014,
+        "std": 0.004369860013,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.3906531499,
+        "std": 0.009394094715,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.7271750686,
+        "std": 0.01024611863,
+        "tied": false
+      }
+    },
+    "n_inputs": 12,
+    "outer": {
+      "auc": null,
+      "baseline_mae": 175.31078344,
+      "baseline_score": -0.10835639828870014,
+      "coverage": 0.8612,
+      "gain": 0.7593436939430822,
+      "mae": 42.18964555461467,
+      "n_test": 2500,
+      "score": 0.9097390728715493
+    },
+    "primary_metric": "r2",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.7719067000350945,
+        "score": 0.9178587314758168,
+        "seconds": 8.45
+      }
+    },
+    "rows_loaded": 17379,
+    "rows_used": 10000,
+    "sampled": true,
+    "score_mean": 0.9439082014,
+    "score_std": 0.004369860013,
+    "seconds": 102.76,
+    "skewed_target": true,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "regression",
+    "tied_with": [
+      "catboost"
+    ],
+    "validation_kind": "kfold",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": -0.0001453522443,
+    "best_model": "gradient_boosting",
+    "best_scoring_model": "gradient_boosting",
+    "excluded_features": [
+      {
+        "column": "lpep_pickup_datetime",
+        "reason": "date column (only the time axis is used)"
+      },
+      {
+        "column": "lpep_dropoff_datetime",
+        "reason": "date column (only the time axis is used)"
+      },
+      {
+        "column": "PULocationID",
+        "reason": "identifier"
+      },
+      {
+        "column": "DOLocationID",
+        "reason": "identifier"
+      },
+      {
+        "column": "is_outlier_tip_amount",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_tolls_amount",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_total_amount",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.5997978158685526,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "tip_amount",
+        "share": 0.7386297017
+      },
+      {
+        "feature": "RatecodeID",
+        "share": 0.1329886291
+      },
+      {
+        "feature": "tolls_amount",
+        "share": 0.06425682807
+      },
+      {
+        "feature": "passenger_count",
+        "share": 0.04417573585
+      },
+      {
+        "feature": "VendorID",
+        "share": 0.01366144608
+      },
+      {
+        "feature": "improvement_surcharge",
+        "share": 0.002605061314
+      },
+      {
+        "feature": "extra",
+        "share": 0.002312876014
+      },
+      {
+        "feature": "mta_tax",
+        "share": 0.001369721928
+      }
+    ],
+    "interval": {
+      "avg_width": 16.44118311,
+      "holdout_coverage": 0.9025
+    },
+    "key": "nyc_taxi",
+    "mae_gain": 0.5997978159,
+    "models": {
+      "baseline": {
+        "mean": -0.0001453522443,
+        "std": 0.0001563125096,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.6541228452,
+        "std": 0.06451190583,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.6515390161,
+        "std": 0.0461139876,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.5108340921,
+        "std": 0.1118591545,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.5091645917,
+        "std": 0.04946869532,
+        "tied": false
+      }
+    },
+    "n_inputs": 10,
+    "outer": {
+      "auc": null,
+      "baseline_mae": 8.0783903664,
+      "baseline_score": -0.0019934287515495086,
+      "coverage": 0.886,
+      "gain": 0.5843836382829743,
+      "mae": 3.357511212613038,
+      "n_test": 2500,
+      "score": 0.6694368015979572
+    },
+    "primary_metric": "r2",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.6137478526598021,
+        "score": 0.6691793279310208,
+        "seconds": 7.87
+      }
+    },
+    "rows_loaded": 581835,
+    "rows_used": 10000,
+    "sampled": true,
+    "score_mean": 0.6515390161,
+    "score_std": 0.0461139876,
+    "seconds": 67.27,
+    "skewed_target": true,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "regression",
+    "tied_with": [
+      "catboost"
+    ],
+    "validation_kind": "kfold",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": -0.003429074113,
+    "best_model": "gradient_boosting",
+    "best_scoring_model": "gradient_boosting",
+    "excluded_features": [
+      {
+        "column": "is_outlier_price",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_bedrooms",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_bathrooms",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_sqft_living",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_sqft_lot",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_grade",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_sqft_above",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_sqft_basement",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_yr_renovated",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_lat",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_long",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_sqft_living15",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_sqft_lot15",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.6984791839893236,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "lat",
+        "share": 0.3721618974
+      },
+      {
+        "feature": "sqft_living",
+        "share": 0.2146000828
+      },
+      {
+        "feature": "grade",
+        "share": 0.1662208053
+      },
+      {
+        "feature": "long",
+        "share": 0.07569703219
+      },
+      {
+        "feature": "waterfront",
+        "share": 0.0391492649
+      },
+      {
+        "feature": "view",
+        "share": 0.03276422014
+      },
+      {
+        "feature": "sqft_lot",
+        "share": 0.02462966171
+      },
+      {
+        "feature": "sqft_living15",
+        "share": 0.020262891
+      },
+      {
+        "feature": "zipcode",
+        "share": 0.01472107802
+      },
+      {
+        "feature": "sqft_above",
+        "share": 0.01382487177
+      }
+    ],
+    "interval": {
+      "avg_width": 277886.6521,
+      "holdout_coverage": 0.8795
+    },
+    "key": "house_sales",
+    "mae_gain": 0.698479184,
+    "models": {
+      "baseline": {
+        "mean": -0.003429074113,
+        "std": 0.00170992591,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.8683067826,
+        "std": 0.01936930818,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.8556684666,
+        "std": 0.01376821498,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.7025381828,
+        "std": 0.01774513435,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.7519097988,
+        "std": 0.03795184313,
+        "tied": false
+      }
+    },
+    "n_inputs": 20,
+    "outer": {
+      "auc": null,
+      "baseline_mae": 227104.97008415996,
+      "baseline_score": -0.00022636454895774705,
+      "coverage": 0.8832,
+      "gain": 0.6754477492020173,
+      "mae": 73707.42920822263,
+      "n_test": 2500,
+      "score": 0.873271948377951
+    },
+    "primary_metric": "r2",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.6910512093914052,
+        "score": 0.8869503614236214,
+        "seconds": 14.56
+      }
+    },
+    "rows_loaded": 21613,
+    "rows_used": 10000,
+    "sampled": true,
+    "score_mean": 0.8556684666,
+    "score_std": 0.01376821498,
+    "seconds": 69.52,
+    "skewed_target": true,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "regression",
+    "tied_with": [
+      "catboost"
+    ],
+    "validation_kind": "time",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": -0.0008181673987,
+    "best_model": "gradient_boosting",
+    "best_scoring_model": "gradient_boosting",
+    "excluded_features": [
+      {
+        "column": "is_outlier_carat",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_depth",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_table",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_price",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_y",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_z",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.8973903862291808,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "y",
+        "share": 0.4483154623
+      },
+      {
+        "feature": "carat",
+        "share": 0.3480858951
+      },
+      {
+        "feature": "clarity",
+        "share": 0.1178845668
+      },
+      {
+        "feature": "color",
+        "share": 0.04894794271
+      },
+      {
+        "feature": "z",
+        "share": 0.02340275185
+      },
+      {
+        "feature": "x",
+        "share": 0.01158721743
+      },
+      {
+        "feature": "depth",
+        "share": 0.0009776805028
+      },
+      {
+        "feature": "cut",
+        "share": 0.0007984833233
+      }
+    ],
+    "interval": {
+      "avg_width": 1280.907103,
+      "holdout_coverage": 0.898
+    },
+    "key": "diamonds",
+    "mae_gain": 0.8973903862,
+    "models": {
+      "baseline": {
+        "mean": -0.0008181673987,
+        "std": 0.0008230805585,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.9757888605,
+        "std": 0.004833153423,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.9744916531,
+        "std": 0.003318498454,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.9220421529,
+        "std": 0.005585671619,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.9491451537,
+        "std": 0.003974544021,
+        "tied": false
+      }
+    },
+    "n_inputs": 9,
+    "outer": {
+      "auc": null,
+      "baseline_mae": 3075.480885705712,
+      "baseline_score": -5.4641627010409977e-05,
+      "coverage": 0.9072,
+      "gain": 0.9040785442212368,
+      "mae": 295.00460377665183,
+      "n_test": 2500,
+      "score": 0.9812557564360783
+    },
+    "primary_metric": "r2",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.9096147558587877,
+        "score": 0.9823949061224342,
+        "seconds": 10.41
+      }
+    },
+    "rows_loaded": 53940,
+    "rows_used": 9997,
+    "sampled": true,
+    "score_mean": 0.9744916531,
+    "score_std": 0.003318498454,
+    "seconds": 87.05,
+    "skewed_target": true,
+    "status": "ok",
+    "suspiciously_good": true,
+    "task": "regression",
+    "tied_with": [
+      "catboost"
+    ],
+    "validation_kind": "kfold",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": -0.002560772075,
+    "best_model": "random_forest",
+    "best_scoring_model": "random_forest",
+    "excluded_features": [
+      {
+        "column": "InvoiceNo",
+        "reason": "identifier"
+      },
+      {
+        "column": "StockCode",
+        "reason": "identifier"
+      },
+      {
+        "column": "Description",
+        "reason": "free text or excluded column"
+      },
+      {
+        "column": "CustomerID",
+        "reason": "identifier"
+      },
+      {
+        "column": "is_outlier_Quantity",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_UnitPrice",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.10805685841942969,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "UnitPrice",
+        "share": 0.6798480422
+      },
+      {
+        "feature": "Country",
+        "share": 0.3109666037
+      },
+      {
+        "feature": "InvoiceDate_month",
+        "share": 0.009185354168
+      }
+    ],
+    "interval": {
+      "avg_width": 19.13538821,
+      "holdout_coverage": 0.8936491935
+    },
+    "key": "online_retail",
+    "mae_gain": 0.1080568584,
+    "models": {
+      "baseline": {
+        "mean": -0.002560772075,
+        "std": 0.001556258623,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.05747648187,
+        "std": 0.04991064622,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.02448040201,
+        "std": 0.04435128908,
+        "tied": true
+      },
+      "linear": {
+        "mean": -0.1463418882,
+        "std": 0.2992680256,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.04112979801,
+        "std": 0.04346367848,
+        "tied": true
+      }
+    },
+    "n_inputs": 4,
+    "outer": {
+      "auc": null,
+      "baseline_mae": 6.252563339382941,
+      "baseline_score": -0.00258976741391459,
+      "coverage": 0.8888,
+      "gain": 0.11702935082880617,
+      "mae": 5.5208299107589625,
+      "n_test": 2500,
+      "score": 0.08067350909157789
+    },
+    "primary_metric": "r2",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.13030824534850238,
+        "score": 0.0630211216349108,
+        "seconds": 5.7
+      }
+    },
+    "rows_loaded": 541909,
+    "rows_used": 9918,
+    "sampled": true,
+    "score_mean": 0.04112979801,
+    "score_std": 0.04346367848,
+    "seconds": 20.91,
+    "skewed_target": true,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "regression",
+    "tied_with": [
+      "gradient_boosting",
+      "catboost"
+    ],
+    "validation_kind": "time",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": -0.00561269583,
+    "best_model": "random_forest",
+    "best_scoring_model": "random_forest",
+    "excluded_features": [
+      {
+        "column": "order_id",
+        "reason": "identifier"
+      },
+      {
+        "column": "ship_date",
+        "reason": "date column (only the time axis is used)"
+      },
+      {
+        "column": "delivery_date",
+        "reason": "date column (only the time axis is used)"
+      },
+      {
+        "column": "product_id",
+        "reason": "identifier"
+      },
+      {
+        "column": "package_weight_kg_was_missing",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "supplier_rating_was_missing",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_quantity",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_unit_price",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_unit_cost",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_revenue",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_shipping_cost",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_lead_time_days",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_distance_km",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_package_weight_kg",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_carbon_emission_kg",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_defect_rate",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.7645538590000515,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "distance_km",
+        "share": 0.4331298125
+      },
+      {
+        "feature": "carbon_emission_kg",
+        "share": 0.2433139051
+      },
+      {
+        "feature": "package_weight_kg",
+        "share": 0.1566656441
+      },
+      {
+        "feature": "delivery_time_days",
+        "share": 0.07795279557
+      },
+      {
+        "feature": "quantity",
+        "share": 0.05030373882
+      },
+      {
+        "feature": "expected_delivery_days",
+        "share": 0.02304770598
+      },
+      {
+        "feature": "transport_mode",
+        "share": 0.00975065752
+      },
+      {
+        "feature": "revenue",
+        "share": 0.003878797552
+      },
+      {
+        "feature": "order_date_dayofweek",
+        "share": 0.0005458832448
+      },
+      {
+        "feature": "defect_rate",
+        "share": 0.0004146762841
+      }
+    ],
+    "interval": {
+      "avg_width": 127.499198,
+      "holdout_coverage": 0.9272030651
+    },
+    "key": "supply_chain_cost",
+    "mae_gain": 0.764553859,
+    "models": {
+      "baseline": {
+        "mean": -0.00561269583,
+        "std": 0.01023729309,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.2960646398,
+        "std": 0.3518926656,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.2978071674,
+        "std": 0.3500822434,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.2264555038,
+        "std": 0.3149209404,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.2985261332,
+        "std": 0.3515051184,
+        "tied": true
+      }
+    },
+    "n_inputs": 30,
+    "outer": {
+      "auc": null,
+      "baseline_mae": 160.00055876469725,
+      "baseline_score": -0.006711571801501615,
+      "coverage": 0.9346733668341709,
+      "gain": 0.8986677172754279,
+      "mae": 16.213221856833815,
+      "n_test": 995,
+      "score": 0.9821776226278548
+    },
+    "primary_metric": "r2",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.8697476027559934,
+        "score": 0.9407377992974986,
+        "seconds": 13.07
+      }
+    },
+    "rows_loaded": 5040,
+    "rows_used": 3914,
+    "sampled": false,
+    "score_mean": 0.2985261332,
+    "score_std": 0.3515051184,
+    "seconds": 84.35,
+    "skewed_target": true,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "regression",
+    "tied_with": [
+      "catboost",
+      "gradient_boosting"
+    ],
+    "validation_kind": "time",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.4887857401,
+    "best_model": "gradient_boosting",
+    "best_scoring_model": "gradient_boosting",
+    "excluded_features": [
+      {
+        "column": "order_id",
+        "reason": "identifier"
+      },
+      {
+        "column": "ship_date",
+        "reason": "date column (only the time axis is used)"
+      },
+      {
+        "column": "delivery_date",
+        "reason": "date column (only the time axis is used)"
+      },
+      {
+        "column": "product_id",
+        "reason": "identifier"
+      },
+      {
+        "column": "package_weight_kg_was_missing",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "supplier_rating_was_missing",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_quantity",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_unit_price",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_unit_cost",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_revenue",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_shipping_cost",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_lead_time_days",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_distance_km",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_package_weight_kg",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_carbon_emission_kg",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_defect_rate",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "expected_delivery_days",
+        "reason": "derived from the target"
+      },
+      {
+        "column": "delivery_time_days",
+        "reason": "derived from the target"
+      },
+      {
+        "column": "order_status",
+        "reason": "derived from the target"
+      }
+    ],
+    "gain": 0.08643391519999999,
+    "imbalanced": true,
+    "importance": [
+      {
+        "feature": "distance_km",
+        "share": 0.4499375118
+      },
+      {
+        "feature": "transport_mode",
+        "share": 0.2646224155
+      },
+      {
+        "feature": "package_weight_kg",
+        "share": 0.09055966788
+      },
+      {
+        "feature": "order_date_dayofweek",
+        "share": 0.05223356142
+      },
+      {
+        "feature": "unit_price",
+        "share": 0.04690153327
+      },
+      {
+        "feature": "revenue",
+        "share": 0.0312909251
+      },
+      {
+        "feature": "carbon_emission_kg",
+        "share": 0.02635220658
+      },
+      {
+        "feature": "defect_rate",
+        "share": 0.01346869289
+      },
+      {
+        "feature": "reorder_point",
+        "share": 0.007213522381
+      },
+      {
+        "feature": "order_date_month",
+        "share": 0.006823970788
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.065,
+      "holdout_coverage": 0.85875
+    },
+    "key": "supply_chain_late",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.4887857401,
+        "std": 0.001973412467,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.5734466342,
+        "std": 0.03472857476,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.5752196553,
+        "std": 0.01717418494,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.4765452305,
+        "std": 0.02530304052,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.4886290725,
+        "std": 0.001928759174,
+        "tied": false
+      }
+    },
+    "n_inputs": 27,
+    "outer": {
+      "auc": 0.8065147786510015,
+      "baseline_mae": null,
+      "baseline_score": 0.49013657056145676,
+      "coverage": 0.8888888888888888,
+      "gain": 0.06565401642955326,
+      "mae": null,
+      "n_test": 1008,
+      "score": 0.55579058699101
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.13918049075156558,
+        "score": 0.6293170613130223,
+        "seconds": 12.8
+      }
+    },
+    "rows_loaded": 5040,
+    "rows_used": 3998,
+    "sampled": false,
+    "score_mean": 0.5752196553,
+    "score_std": 0.01717418494,
+    "seconds": 28.58,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "classification",
+    "tied_with": [
+      "catboost"
+    ],
+    "validation_kind": "time",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.4319408923,
+    "best_model": "random_forest",
+    "best_scoring_model": "random_forest",
+    "excluded_features": [
+      {
+        "column": "workclass_was_missing",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "occupation_was_missing",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_age",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_fnlwgt",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_education-num",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_capital-gain",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_capital-loss",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_hours-per-week",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.3450854617,
+    "imbalanced": true,
+    "importance": [
+      {
+        "feature": "marital-status",
+        "share": 0.3232237781
+      },
+      {
+        "feature": "capital-gain",
+        "share": 0.1937834953
+      },
+      {
+        "feature": "education-num",
+        "share": 0.1596601876
+      },
+      {
+        "feature": "occupation",
+        "share": 0.08963992799
+      },
+      {
+        "feature": "relationship",
+        "share": 0.07318375245
+      },
+      {
+        "feature": "age",
+        "share": 0.07270507576
+      },
+      {
+        "feature": "hours-per-week",
+        "share": 0.0394292516
+      },
+      {
+        "feature": "race",
+        "share": 0.02573961009
+      },
+      {
+        "feature": "fnlwgt",
+        "share": 0.01271356643
+      },
+      {
+        "feature": "education",
+        "share": 0.009921354743
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.205602801,
+      "holdout_coverage": 0.9179589795
+    },
+    "key": "adult",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.4319408923,
+        "std": 5.551115123e-17,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.7849610458,
+        "std": 0.00964698697,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.7787748286,
+        "std": 0.009564225768,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.773081364,
+        "std": 0.008755193423,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.777026354,
+        "std": 0.009565802072,
+        "tied": true
+      }
+    },
+    "n_inputs": 14,
+    "outer": {
+      "auc": 0.9061867973889501,
+      "baseline_mae": null,
+      "baseline_score": 0.4319472847080209,
+      "coverage": 0.8952,
+      "gain": 0.34086378613614376,
+      "mae": null,
+      "n_test": 2500,
+      "score": 0.7728110708441647
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.3633295328363185,
+        "score": 0.7952768175443394,
+        "seconds": 13.48
+      }
+    },
+    "rows_loaded": 48842,
+    "rows_used": 9995,
+    "sampled": true,
+    "score_mean": 0.777026354,
+    "score_std": 0.009565802072,
+    "seconds": 122.18,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "classification",
+    "tied_with": [
+      "catboost",
+      "gradient_boosting"
+    ],
+    "validation_kind": "stratified",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.4560590544,
+    "best_model": "random_forest",
+    "best_scoring_model": "random_forest",
+    "excluded_features": [
+      {
+        "column": "EmployeeCount",
+        "reason": "constant"
+      },
+      {
+        "column": "EmployeeNumber",
+        "reason": "identifier"
+      },
+      {
+        "column": "Over18",
+        "reason": "constant"
+      },
+      {
+        "column": "StandardHours",
+        "reason": "constant"
+      },
+      {
+        "column": "is_outlier_MonthlyIncome",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_TotalWorkingYears",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_YearsAtCompany",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_YearsInCurrentRole",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_YearsSinceLastPromotion",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_YearsWithCurrManager",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.22492582889999996,
+    "imbalanced": true,
+    "importance": [
+      {
+        "feature": "OverTime",
+        "share": 0.6591356263
+      },
+      {
+        "feature": "JobLevel",
+        "share": 0.1224851488
+      },
+      {
+        "feature": "Department",
+        "share": 0.09409554238
+      },
+      {
+        "feature": "TrainingTimesLastYear",
+        "share": 0.03639206196
+      },
+      {
+        "feature": "DailyRate",
+        "share": 0.02496975839
+      },
+      {
+        "feature": "BusinessTravel",
+        "share": 0.01888803449
+      },
+      {
+        "feature": "EducationField",
+        "share": 0.01461378665
+      },
+      {
+        "feature": "DistanceFromHome",
+        "share": 0.01083431181
+      },
+      {
+        "feature": "EnvironmentSatisfaction",
+        "share": 0.007306893325
+      },
+      {
+        "feature": "HourlyRate",
+        "share": 0.007157598742
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.072033898,
+      "holdout_coverage": 0.8898305085
+    },
+    "key": "hr_attrition",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.4560590544,
+        "std": 8.107185527e-05,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.706728725,
+        "std": 0.03881425809,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.6738232041,
+        "std": 0.02505861411,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.6474921268,
+        "std": 0.03689821507,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.6809848833,
+        "std": 0.03413356129,
+        "tied": true
+      }
+    },
+    "n_inputs": 30,
+    "outer": {
+      "auc": 0.8108364200189508,
+      "baseline_mae": null,
+      "baseline_score": 0.4565619223659889,
+      "coverage": 0.9081632653061225,
+      "gain": 0.2934380776340111,
+      "mae": null,
+      "n_test": 294,
+      "score": 0.75
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.323029914368705,
+        "score": 0.7795918367346939,
+        "seconds": 4.89
+      }
+    },
+    "rows_loaded": 1470,
+    "rows_used": 1176,
+    "sampled": false,
+    "score_mean": 0.6809848833,
+    "score_std": 0.03413356129,
+    "seconds": 64.64,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "classification",
+    "tied_with": [
+      "catboost",
+      "gradient_boosting"
+    ],
+    "validation_kind": "stratified",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.4369861554,
+    "best_model": "random_forest",
+    "best_scoring_model": "random_forest",
+    "excluded_features": [
+      {
+        "column": "is_outlier_x1",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x5",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x6",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x7",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x8",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x12",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x13",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x14",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x15",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x16",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x17",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x18",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x19",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x20",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x21",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x22",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_x23",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.2685601253,
+    "imbalanced": true,
+    "importance": [
+      {
+        "feature": "x6",
+        "share": 0.8851957187
+      },
+      {
+        "feature": "x1",
+        "share": 0.02832030176
+      },
+      {
+        "feature": "x4",
+        "share": 0.02499246452
+      },
+      {
+        "feature": "x20",
+        "share": 0.01643443938
+      },
+      {
+        "feature": "x12",
+        "share": 0.01511090891
+      },
+      {
+        "feature": "x9",
+        "share": 0.01366107912
+      },
+      {
+        "feature": "x23",
+        "share": 0.01357463783
+      },
+      {
+        "feature": "x2",
+        "share": 0.002710449831
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.2965,
+      "holdout_coverage": 0.901
+    },
+    "key": "credit_default",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.4369861554,
+        "std": 6.02800645e-05,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.6879018821,
+        "std": 0.01112362732,
+        "tied": false
+      },
+      "gradient_boosting": {
+        "mean": 0.6849408954,
+        "std": 0.01552741219,
+        "tied": false
+      },
+      "linear": {
+        "mean": 0.6234592213,
+        "std": 0.008764238781,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.7055462807,
+        "std": 0.007623172414,
+        "tied": false
+      }
+    },
+    "n_inputs": 23,
+    "outer": {
+      "auc": 0.7784996318114874,
+      "baseline_mae": null,
+      "baseline_score": 0.4369369369369369,
+      "coverage": 0.9056,
+      "gain": 0.2781189372011519,
+      "mae": null,
+      "n_test": 2500,
+      "score": 0.7150558741380888
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.2541227305125192,
+        "score": 0.6910596674494561,
+        "seconds": 19.4
+      }
+    },
+    "rows_loaded": 30000,
+    "rows_used": 9998,
+    "sampled": true,
+    "score_mean": 0.7055462807,
+    "score_std": 0.007623172414,
+    "seconds": 97.82,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "classification",
+    "tied_with": [],
+    "validation_kind": "stratified",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.4117647059,
+    "best_model": "linear",
+    "best_scoring_model": "linear",
+    "excluded_features": [
+      {
+        "column": "is_outlier_duration",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_credit_amount",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_age",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.2819071876,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "checking_status",
+        "share": 0.3092465996
+      },
+      {
+        "feature": "savings_status",
+        "share": 0.1914098926
+      },
+      {
+        "feature": "duration",
+        "share": 0.1182391609
+      },
+      {
+        "feature": "other_parties",
+        "share": 0.06757564287
+      },
+      {
+        "feature": "purpose",
+        "share": 0.06375196295
+      },
+      {
+        "feature": "installment_commitment",
+        "share": 0.05416590926
+      },
+      {
+        "feature": "employment",
+        "share": 0.04993296173
+      },
+      {
+        "feature": "other_payment_plans",
+        "share": 0.04403637365
+      },
+      {
+        "feature": "personal_status",
+        "share": 0.03825226978
+      },
+      {
+        "feature": "foreign_worker",
+        "share": 0.03198313201
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.38125,
+      "holdout_coverage": 0.90625
+    },
+    "key": "german_credit",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.4117647059,
+        "std": 0.0,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.6592545816,
+        "std": 0.05401400054,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.6522554921,
+        "std": 0.03539487795,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.6936718935,
+        "std": 0.0502910889,
+        "tied": true
+      },
+      "random_forest": {
+        "mean": 0.6369840561,
+        "std": 0.05677636697,
+        "tied": false
+      }
+    },
+    "n_inputs": 20,
+    "outer": {
+      "auc": 0.7795238095238096,
+      "baseline_mae": null,
+      "baseline_score": 0.4117647058823529,
+      "coverage": 0.915,
+      "gain": 0.2286524102629185,
+      "mae": null,
+      "n_test": 200,
+      "score": 0.6404171161452714
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.268235294117647,
+        "score": 0.6799999999999999,
+        "seconds": 3.08
+      }
+    },
+    "rows_loaded": 1000,
+    "rows_used": 800,
+    "sampled": false,
+    "score_mean": 0.6936718935,
+    "score_std": 0.0502910889,
+    "seconds": 45.48,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "classification",
+    "tied_with": [
+      "catboost",
+      "gradient_boosting"
+    ],
+    "validation_kind": "stratified",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.4690171418,
+    "best_model": "random_forest",
+    "best_scoring_model": "random_forest",
+    "excluded_features": [
+      {
+        "column": "is_outlier_age",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_balance",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_duration",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_campaign",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_pdays",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_previous",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.27800312380000003,
+    "imbalanced": true,
+    "importance": [
+      {
+        "feature": "duration",
+        "share": 0.6183538744
+      },
+      {
+        "feature": "month",
+        "share": 0.1101030775
+      },
+      {
+        "feature": "housing",
+        "share": 0.07799031502
+      },
+      {
+        "feature": "poutcome",
+        "share": 0.07695235514
+      },
+      {
+        "feature": "contact",
+        "share": 0.0711153869
+      },
+      {
+        "feature": "balance",
+        "share": 0.01985083257
+      },
+      {
+        "feature": "age",
+        "share": 0.01812194627
+      },
+      {
+        "feature": "loan",
+        "share": 0.005066775741
+      },
+      {
+        "feature": "default",
+        "share": 0.00111827233
+      },
+      {
+        "feature": "campaign",
+        "share": 0.000769633154
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.0615,
+      "holdout_coverage": 0.91
+    },
+    "key": "bank_marketing",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.4690171418,
+        "std": 6.90652647e-05,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.7403866298,
+        "std": 0.016937604,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.7249131085,
+        "std": 0.01582357795,
+        "tied": false
+      },
+      "linear": {
+        "mean": 0.7207254179,
+        "std": 0.01436533457,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.7470202656,
+        "std": 0.0167091606,
+        "tied": true
+      }
+    },
+    "n_inputs": 16,
+    "outer": {
+      "auc": 0.9254470046654755,
+      "baseline_mae": null,
+      "baseline_score": 0.4689889549702634,
+      "coverage": 0.9108,
+      "gain": 0.3000948744780009,
+      "mae": null,
+      "n_test": 2500,
+      "score": 0.7690838294482643
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.3057467269925619,
+        "score": 0.7747356819628253,
+        "seconds": 13.66
+      }
+    },
+    "rows_loaded": 45211,
+    "rows_used": 10000,
+    "sampled": true,
+    "score_mean": 0.7470202656,
+    "score_std": 0.0167091606,
+    "seconds": 78.59,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "classification",
+    "tied_with": [
+      "catboost"
+    ],
+    "validation_kind": "stratified",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.4237670097,
+    "best_model": "random_forest",
+    "best_scoring_model": "random_forest",
+    "excluded_features": [],
+    "gain": 0.30975954750000007,
+    "imbalanced": true,
+    "importance": [
+      {
+        "feature": "Contract",
+        "share": 0.3261407669
+      },
+      {
+        "feature": "InternetService",
+        "share": 0.2164469174
+      },
+      {
+        "feature": "tenure",
+        "share": 0.1666659108
+      },
+      {
+        "feature": "MonthlyCharges",
+        "share": 0.07985487917
+      },
+      {
+        "feature": "TotalCharges",
+        "share": 0.07225173736
+      },
+      {
+        "feature": "PaymentMethod",
+        "share": 0.0533525266
+      },
+      {
+        "feature": "gender",
+        "share": 0.02688350361
+      },
+      {
+        "feature": "PaperlessBilling",
+        "share": 0.02588348384
+      },
+      {
+        "feature": "DeviceProtection",
+        "share": 0.01527804549
+      },
+      {
+        "feature": "MultipleLines",
+        "share": 0.01360835833
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.289145907,
+      "holdout_coverage": 0.8959074733
+    },
+    "key": "telco_churn",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.4237670097,
+        "std": 0.0001447371615,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.7196734386,
+        "std": 0.007489194714,
+        "tied": false
+      },
+      "gradient_boosting": {
+        "mean": 0.7220540776,
+        "std": 0.01785112178,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.7175806968,
+        "std": 0.008297524643,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.7335265572,
+        "std": 0.01196800151,
+        "tied": true
+      }
+    },
+    "n_inputs": 19,
+    "outer": {
+      "auc": 0.8460487225193107,
+      "baseline_mae": null,
+      "baseline_score": 0.4234860883797054,
+      "coverage": 0.9013484740951029,
+      "gain": 0.31246976317502456,
+      "mae": null,
+      "n_test": 1409,
+      "score": 0.73595585155473
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.29366561510893047,
+        "score": 0.7171517034886359,
+        "seconds": 9.47
+      }
+    },
+    "rows_loaded": 7043,
+    "rows_used": 5620,
+    "sampled": false,
+    "score_mean": 0.7335265572,
+    "score_std": 0.01196800151,
+    "seconds": 72.65,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "classification",
+    "tied_with": [
+      "gradient_boosting"
+    ],
+    "validation_kind": "stratified",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.4729879829,
+    "best_model": "gradient_boosting",
+    "best_scoring_model": "gradient_boosting",
+    "excluded_features": [
+      {
+        "column": "encounter_id",
+        "reason": "identifier"
+      },
+      {
+        "column": "discharge_disposition_id",
+        "reason": "identifier"
+      },
+      {
+        "column": "diag_3",
+        "reason": "too many distinct values"
+      },
+      {
+        "column": "acetohexamide",
+        "reason": "constant"
+      },
+      {
+        "column": "troglitazone",
+        "reason": "constant"
+      },
+      {
+        "column": "examide",
+        "reason": "constant"
+      },
+      {
+        "column": "citoglipton",
+        "reason": "constant"
+      },
+      {
+        "column": "glimepiride-pioglitazone",
+        "reason": "constant"
+      },
+      {
+        "column": "metformin-rosiglitazone",
+        "reason": "constant"
+      },
+      {
+        "column": "metformin-pioglitazone",
+        "reason": "constant"
+      },
+      {
+        "column": "is_outlier_patient_nbr",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_admission_source_id",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_time_in_hospital",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_num_lab_procedures",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_num_medications",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_number_outpatient",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_number_emergency",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_number_inpatient",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_diag_1",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_diag_2",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_number_diagnoses",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.04852836280000006,
+    "imbalanced": true,
+    "importance": [
+      {
+        "feature": "number_inpatient",
+        "share": 0.6815200058
+      },
+      {
+        "feature": "admission_source_id",
+        "share": 0.06581976458
+      },
+      {
+        "feature": "time_in_hospital",
+        "share": 0.04542455714
+      },
+      {
+        "feature": "pioglitazone",
+        "share": 0.04079772697
+      },
+      {
+        "feature": "number_diagnoses",
+        "share": 0.03942710373
+      },
+      {
+        "feature": "metformin",
+        "share": 0.03124774618
+      },
+      {
+        "feature": "num_medications",
+        "share": 0.02819077839
+      },
+      {
+        "feature": "admission_type_id",
+        "share": 0.01830026896
+      },
+      {
+        "feature": "num_procedures",
+        "share": 0.01500513487
+      },
+      {
+        "feature": "number_outpatient",
+        "share": 0.0137697882
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.682730924,
+      "holdout_coverage": 0.8985943775
+    },
+    "key": "hospital_readmission",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.4729879829,
+        "std": 5.578027277e-05,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.5323253244,
+        "std": 0.01588532947,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.5215163457,
+        "std": 0.01386772895,
+        "tied": true
+      },
+      "linear": {
+        "mean": 0.4970046962,
+        "std": 0.004859366636,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.4935141864,
+        "std": 0.005821697863,
+        "tied": false
+      }
+    },
+    "n_inputs": 37,
+    "outer": {
+      "auc": 0.6475126784107179,
+      "baseline_mae": null,
+      "baseline_score": 0.46961787429526,
+      "coverage": 0.8952755905511811,
+      "gain": 0.057662067387158567,
+      "mae": null,
+      "n_test": 2540,
+      "score": 0.5272799416824185
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.08639335858876646,
+        "score": 0.5560112328840264,
+        "seconds": 16.04
+      }
+    },
+    "rows_loaded": 101766,
+    "rows_used": 9960,
+    "sampled": true,
+    "score_mean": 0.5215163457,
+    "score_std": 0.01386772895,
+    "seconds": 88.66,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "classification",
+    "tied_with": [
+      "catboost"
+    ],
+    "validation_kind": "stratified",
+    "weak_model": true
+  },
+  {
+    "baseline_mean": -0.001325270746,
+    "best_model": "catboost",
+    "best_scoring_model": "catboost",
+    "excluded_features": [
+      {
+        "column": "is_outlier_MedInc",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_AveRooms",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_AveBedrms",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_Population",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_AveOccup",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_MedHouseVal",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.834597663546,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "Latitude",
+        "share": 0.375188425
+      },
+      {
+        "feature": "Longitude",
+        "share": 0.3131373585
+      },
+      {
+        "feature": "MedInc",
+        "share": 0.2170252846
+      },
+      {
+        "feature": "AveOccup",
+        "share": 0.0612474714
+      },
+      {
+        "feature": "HouseAge",
+        "share": 0.0164308162
+      },
+      {
+        "feature": "AveRooms",
+        "share": 0.01163799078
+      },
+      {
+        "feature": "Population",
+        "share": 0.003210518213
+      },
+      {
+        "feature": "AveBedrms",
+        "share": 0.00212213526
+      }
+    ],
+    "interval": {
+      "avg_width": 1.407906512,
+      "holdout_coverage": 0.8995
+    },
+    "key": "california_housing",
+    "mae_gain": 0.6537548714,
+    "models": {
+      "baseline": {
+        "mean": -0.001325270746,
+        "std": 0.001117461208,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.8332723928,
+        "std": 0.006207101924,
+        "tied": false
+      },
+      "gradient_boosting": {
+        "mean": 0.8230713828,
+        "std": 0.008744564517,
+        "tied": false
+      },
+      "linear": {
+        "mean": 0.6105673284,
+        "std": 0.00517120233,
+        "tied": false
+      },
+      "random_forest": {
+        "mean": 0.7691889239,
+        "std": 0.01166633477,
+        "tied": false
+      }
+    },
+    "n_inputs": 8,
+    "outer": {
+      "auc": null,
+      "baseline_mae": 0.90800915238,
+      "baseline_score": -0.00014179813032999533,
+      "coverage": 0.8976,
+      "gain": 0.8160771219334378,
+      "mae": 0.3230765712261875,
+      "n_test": 2500,
+      "score": 0.8159353238031078
+    },
+    "primary_metric": "r2",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.8281922582056898,
+        "score": 0.8280504600753598,
+        "seconds": 9.66
+      }
+    },
+    "rows_loaded": 20640,
+    "rows_used": 10000,
+    "sampled": true,
+    "score_mean": 0.8332723928,
+    "score_std": 0.006207101924,
+    "seconds": 186.14,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": false,
+    "task": "regression",
+    "tied_with": [],
+    "validation_kind": "kfold",
+    "weak_model": false
+  },
+  {
+    "baseline_mean": 0.3851351351,
+    "best_model": "linear",
+    "best_scoring_model": "linear",
+    "excluded_features": [
+      {
+        "column": "is_outlier_mean radius",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean texture",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean perimeter",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean area",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean smoothness",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean compactness",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean concavity",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean concave points",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean symmetry",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_mean fractal dimension",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_radius error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_texture error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_perimeter error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_area error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_smoothness error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_compactness error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_concavity error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_concave points error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_symmetry error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_fractal dimension error",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst radius",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst texture",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst perimeter",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst area",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst smoothness",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst compactness",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst concavity",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst symmetry",
+        "reason": "added by cleaning"
+      },
+      {
+        "column": "is_outlier_worst fractal dimension",
+        "reason": "added by cleaning"
+      }
+    ],
+    "gain": 0.5959680447,
+    "imbalanced": false,
+    "importance": [
+      {
+        "feature": "radius error",
+        "share": 0.1874061657
+      },
+      {
+        "feature": "area error",
+        "share": 0.1731780759
+      },
+      {
+        "feature": "compactness error",
+        "share": 0.09698143533
+      },
+      {
+        "feature": "mean concave points",
+        "share": 0.07932977699
+      },
+      {
+        "feature": "worst concave points",
+        "share": 0.0652036807
+      },
+      {
+        "feature": "worst radius",
+        "share": 0.06324013312
+      },
+      {
+        "feature": "worst area",
+        "share": 0.06324013312
+      },
+      {
+        "feature": "perimeter error",
+        "share": 0.06307585258
+      },
+      {
+        "feature": "worst smoothness",
+        "share": 0.04769920069
+      },
+      {
+        "feature": "worst perimeter",
+        "share": 0.04751980012
+      }
+    ],
+    "interval": {
+      "avg_set_size": 1.0,
+      "holdout_coverage": 0.989010989
+    },
+    "key": "breast_cancer",
+    "mae_gain": null,
+    "models": {
+      "baseline": {
+        "mean": 0.3851351351,
+        "std": 0.0,
+        "tied": false
+      },
+      "catboost": {
+        "mean": 0.9694521764,
+        "std": 0.02046731229,
+        "tied": true
+      },
+      "gradient_boosting": {
+        "mean": 0.9553430197,
+        "std": 0.02149382784,
+        "tied": false
+      },
+      "linear": {
+        "mean": 0.9811031798,
+        "std": 0.01417261518,
+        "tied": true
+      },
+      "random_forest": {
+        "mean": 0.9621819269,
+        "std": 0.01752291142,
+        "tied": false
+      }
+    },
+    "n_inputs": 30,
+    "outer": {
+      "auc": 0.9927248677248677,
+      "baseline_mae": null,
+      "baseline_score": 0.3870967741935484,
+      "coverage": 0.9649122807017544,
+      "gain": 0.5748143517670262,
+      "mae": null,
+      "n_test": 114,
+      "score": 0.9619111259605746
+    },
+    "primary_metric": "f1_macro",
+    "reason": null,
+    "references": {
+      "lightgbm": {
+        "gain": 0.5563556067588326,
+        "score": 0.9434523809523809,
+        "seconds": 2.0
+      }
+    },
+    "rows_loaded": 569,
+    "rows_used": 455,
+    "sampled": false,
+    "score_mean": 0.9811031798,
+    "score_std": 0.01417261518,
+    "seconds": 154.99,
+    "skewed_target": false,
+    "status": "ok",
+    "suspiciously_good": true,
+    "task": "classification",
+    "tied_with": [
+      "catboost"
+    ],
+    "validation_kind": "stratified",
+    "weak_model": false
+  }
+]

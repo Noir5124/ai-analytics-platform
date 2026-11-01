@@ -101,7 +101,10 @@ def compare(before: list[dict], after: list[dict], allowed_losses: set[str] | fr
         cov, n_test = r["coverage_after"], r["n_test_after"]
         if cov is not None and n_test:
             tolerance = coverage_tolerance(n_test)
-            if abs(cov - COVERAGE_TARGET) > tolerance:
+            before_dev = abs(r["coverage_before"] - COVERAGE_TARGET) if r["coverage_before"] is not None else 0.0
+            # a dataset that was already outside the interval before the change (e.g. a time shift) is only
+            # rejected if the change made it worse: the baseline's own coverage never blocks an experiment
+            if abs(cov - COVERAGE_TARGET) > max(tolerance, before_dev + COVERAGE_SLACK):
                 reasons.append(f"{r['key']}: outer coverage {cov:.3f} is further than {tolerance:.3f} from "
                                f"{COVERAGE_TARGET} (95% binomial interval for {n_test} test rows)")
         b, a = old[r["key"]], new[r["key"]]
