@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AnalyzePage from "./AnalyzePage";
@@ -67,6 +67,29 @@ describe("AnalyzePage predictive options", () => {
     renderPage();
     const metric = await screen.findByLabelText("What to forecast");
     await waitFor(() => expect(Array.from((metric as HTMLSelectElement).options).map((o) => o.value)).toEqual(["", "total_revenue", "revenue"]));
+  });
+
+  it("shows the selection count in the sticky bar, with the hint as the disabled button title", async () => {
+    api.getTargets.mockResolvedValue([]);
+    renderPage();
+    await screen.findByRole("checkbox", { name: /^Prediction/ });
+    const bar = screen.getByRole("region", { name: "Actions" });
+    expect(bar).toHaveTextContent("1 analysis selected");
+    expect(within(bar).getByRole("button", { name: "Run analysis" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Prediction/ }));
+    expect(bar).toHaveTextContent("2 analyses selected");
+    await screen.findByText(/No column in this dataset can be predicted/);
+    expect(within(bar).getByRole("button", { name: "Run analysis" })).toBeDisabled();
+    expect(within(bar).getByRole("button", { name: "Run analysis" })).toHaveAttribute("title", "Choose a column to predict.");
+  });
+
+  it("Select all and Clear sit in the checklist header", async () => {
+    renderPage();
+    await screen.findByRole("checkbox", { name: /^Prediction/ });
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByRole("region", { name: "Actions" })).toHaveTextContent("0 analyses selected");
+    fireEvent.click(screen.getByRole("button", { name: "Select all available" }));
+    expect(screen.getByRole("region", { name: "Actions" })).toHaveTextContent("2 analyses selected");
   });
 
   it("keeps Run disabled while prediction is selected and no target is set", async () => {

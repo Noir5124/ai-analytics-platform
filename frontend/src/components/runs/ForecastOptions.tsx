@@ -21,14 +21,14 @@ export function ForecastOptions({ metrics, metric, horizon, granularity, onMetri
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="space-y-1.5">
-        <label htmlFor={metricId} className="block text-xs font-medium text-ink">
+        <label htmlFor={metricId} className="block text-[13px] font-medium text-ink-2">
           What to forecast
         </label>
         <select
           id={metricId}
           value={metric}
           onChange={(e) => onMetric(e.target.value)}
-          className="block w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+          className="block h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-3 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <option value="">Automatic (recommended)</option>
           {metrics.map((m) => (
@@ -39,9 +39,9 @@ export function ForecastOptions({ metrics, metric, horizon, granularity, onMetri
         </select>
       </div>
       <div className="space-y-1.5">
-        <label htmlFor={horizonId} className="flex items-baseline justify-between text-xs font-medium text-ink">
+        <label htmlFor={horizonId} className="flex items-baseline justify-between text-[13px] font-medium text-ink-2">
           <span>How far ahead</span>
-          <span data-testid="horizon-label" className="font-semibold text-primary">
+          <span data-testid="horizon-label" className="font-medium text-primary">
             {horizonLabel(horizon, granularity)}
           </span>
         </label>

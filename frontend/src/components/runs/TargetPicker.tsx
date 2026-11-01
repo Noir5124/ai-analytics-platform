@@ -11,7 +11,7 @@ interface Props {
 export function TargetPicker({ targets, value, onChange }: Props) {
   const id = useId();
   if (targets === null) return <p className="text-xs text-ink-2">Loading columns you can predict…</p>;
-  if (targets.length === 0) return <p className="text-xs font-medium text-warning">No column in this dataset can be predicted.</p>;
+  if (targets.length === 0) return <p className="text-xs text-ink-2">No column in this dataset can be predicted.</p>;
   const recommended = targets.filter(isRecommendedTarget);
   const other = targets.filter((t) => !isRecommendedTarget(t));
   const current = targets.find((t) => t.column === value);
@@ -22,14 +22,14 @@ export function TargetPicker({ targets, value, onChange }: Props) {
   );
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium text-ink">
+      <label htmlFor={id} className="block text-[13px] font-medium text-ink-2">
         Column to predict
       </label>
       <select
         id={id}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
-        className="block w-full rounded-xl border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+        className="block h-9 w-full rounded-lg border border-line-strong bg-surface-2 px-3 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
       >
         <option value="" disabled>
           Choose a column…

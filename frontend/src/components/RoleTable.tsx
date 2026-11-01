@@ -41,7 +41,7 @@ function RoleSelect({
       aria-label={`Role for ${name}`}
       value={col.role ?? ""}
       onChange={(e) => onChange(name, e.target.value === "" ? null : e.target.value)}
-      className="rounded-lg border border-line-strong bg-surface px-2 py-1 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
+      className="h-9 rounded-lg border border-line-strong bg-surface-2 px-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary"
     >
       <option value="">— No role —</option>
       {col.role && !offered && <option value={col.role}>{roleLabel(col.role)}</option>}
@@ -68,15 +68,15 @@ function replacedColumn(name: string, col: ColumnProfile, columns: Record<string
 export function RoleTable({ columns, onChange }: RoleTableProps) {
   const entries = Object.entries(columns);
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
+    <div className="solid-inset max-h-[70vh] overflow-auto rounded-xl border border-line">
       <table className="min-w-full text-left text-sm">
-        <thead className="bg-surface-2 text-xs text-ink">
+        <thead className="sticky top-0 z-[1] bg-surface-2 text-xs text-ink-3">
           <tr>
-            <th className="px-3 py-2 font-semibold">Column</th>
-            <th className="px-3 py-2 font-semibold">Type</th>
-            <th className="px-3 py-2 font-semibold">Detected role</th>
-            <th className="px-3 py-2 font-semibold">Confidence</th>
-            <th className="px-3 py-2 font-semibold">Sample values</th>
+            <th className="px-3 py-2 font-medium">Column</th>
+            <th className="px-3 py-2 font-medium">Type</th>
+            <th className="px-3 py-2 font-medium">Detected role</th>
+            <th className="px-3 py-2 font-medium">Confidence</th>
+            <th className="px-3 py-2 font-medium">Sample values</th>
           </tr>
         </thead>
         {USAGE_SECTIONS.map((section) => {
@@ -84,7 +84,7 @@ export function RoleTable({ columns, onChange }: RoleTableProps) {
           if (rows.length === 0) return null;
           return (
             <tbody key={section.usage} aria-label={section.title}>
-              <tr className="border-t border-line bg-surface-2/60">
+              <tr className="border-t border-line bg-surface-2">
                 <td colSpan={5} className="px-3 py-2">
                   <h3 className="text-sm font-semibold text-ink">
                     {section.title} <span className="font-normal text-ink-2">({rows.length})</span>
@@ -93,7 +93,7 @@ export function RoleTable({ columns, onChange }: RoleTableProps) {
                 </td>
               </tr>
               {rows.map(([name, col]) => (
-                <tr key={name} className="border-t border-line">
+                <tr key={name} className="h-11 border-t border-line hover:bg-surface-2">
                     <td className="whitespace-nowrap px-3 py-2 font-medium text-ink">{name}</td>
                     <td className="px-3 py-2 text-ink-2">{col.type}</td>
                     <td className="px-3 py-2">

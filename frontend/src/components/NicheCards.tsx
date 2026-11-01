@@ -55,11 +55,11 @@ export function NicheCards({ value, onChange }: NicheCardsProps) {
               role="checkbox"
               aria-checked={selected}
               onClick={() => toggle(n.id)}
-              className={`relative flex items-start gap-3 rounded-xl border bg-surface p-4 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                selected ? "border-primary ring-2 ring-primary" : "border-line"
+              className={`relative flex items-start gap-3 rounded-xl border bg-surface p-4 text-left shadow-card transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                selected ? "border-primary bg-primary-soft ring-1 ring-primary" : "border-line hover:border-line-strong"
               }`}
             >
-              <span className="rounded-lg bg-surface-2 p-2 text-primary">
+              <span className="rounded-lg bg-primary-soft p-2 text-primary">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">

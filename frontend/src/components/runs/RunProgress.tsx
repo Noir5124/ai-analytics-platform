@@ -7,13 +7,13 @@ function StageIcon({ stage }: { stage: StageOut }) {
   switch (stage.status) {
     case "done":
       return (
-        <span role="img" aria-label={label} className={`${base} bg-success text-on-primary`}>
+        <span role="img" aria-label={label} className={`${base} bg-success-soft text-success`}>
           <Check className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       );
     case "failed":
       return (
-        <span role="img" aria-label={label} className={`${base} bg-danger text-on-primary`}>
+        <span role="img" aria-label={label} className={`${base} bg-danger-soft text-danger`}>
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       );

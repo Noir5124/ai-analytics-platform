@@ -5,6 +5,9 @@ import { RoleSuggestions } from "../components/RoleSuggestions";
 import { RoleTable, USAGE_SECTIONS } from "../components/RoleTable";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { PageHeader } from "../components/ui/PageHeader";
+import { StickyBar } from "../components/ui/StickyBar";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
@@ -19,6 +22,20 @@ const CAPABILITY_LABELS: [keyof Capabilities, string][] = [
   ["has_segments", "Segments"],
   ["min_rows_for_ml", "Enough rows for ML"],
 ];
+
+function RoleChangeBar({ count, saving, onDiscard, onSave }: { count: number; saving: boolean; onDiscard(): void; onSave(): void }) {
+  return (
+    <StickyBar>
+      <p className="flex-1 text-sm font-medium text-ink">{count === 1 ? "1 change" : `${count} changes`}</p>
+      <Button variant="quiet" onClick={onDiscard} disabled={saving}>
+        Discard
+      </Button>
+      <Button variant="secondary" onClick={onSave} disabled={saving}>
+        {saving ? "Saving…" : "Save roles"}
+      </Button>
+    </StickyBar>
+  );
+}
 
 export default function RolesReviewPage() {
   const { id = "" } = useParams();
@@ -103,13 +120,21 @@ export default function RolesReviewPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-ink">Review column roles</h1>
-        <p className="text-sm text-ink-2">
-          {dataset.original_name} · {dataset.niches.map(nicheLabel).join(" + ")} · {dataset.row_count.toLocaleString()} rows ×{" "}
-          {dataset.col_count} columns
-        </p>
-      </header>
+      <PageHeader
+        eyebrow={<Link to="/datasets" className="hover:text-ink">Datasets</Link>}
+        title="Review column roles"
+        description={`${dataset.original_name} · ${dataset.niches.map(nicheLabel).join(" + ")} · ${dataset.row_count.toLocaleString()} rows × ${dataset.col_count} columns`}
+        actions={
+          <>
+            <Button variant="secondary" onClick={save} disabled={!dirty || saving}>
+              {saving ? "Saving…" : "Save roles"}
+            </Button>
+            <Link to={`/datasets/${id}/analyze`}>
+              <Button>Continue</Button>
+            </Link>
+          </>
+        }
+      />
 
       {caps && (
         <div className="flex flex-wrap gap-2" aria-label="Dataset capabilities">
@@ -121,40 +146,34 @@ export default function RolesReviewPage() {
         </div>
       )}
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-ink">Data preview (first 20 rows)</h2>
+      <Card className="space-y-3">
+        <h2 className="text-base font-semibold text-ink">Data preview (first 20 rows)</h2>
         <DataPreviewTable preview={preview} />
-      </section>
+      </Card>
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-ink">Detected roles</h2>
-        <p className="text-xs text-ink-2">
-          Correct any role we got wrong. KPIs are only computed from confidently mapped roles.
-        </p>
-        <p
-          aria-label="Column usage summary"
-          className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-medium text-ink"
-        >
-          {usageSummary}
-        </p>
+      <Card className="space-y-4">
         <RoleSuggestions
           datasetId={id}
+          header={
+            <>
+              <h2 className="text-base font-semibold text-ink">Detected roles</h2>
+              <p className="text-[13px] text-ink-2">
+                Correct any role we got wrong. KPIs are only computed from confidently mapped roles.
+              </p>
+            </>
+          }
           onAccept={(col, role) => setOverrides((o) => ({ ...o, [col]: role }))}
           heldBy={(col, role) =>
             isMultiRole(role) ? undefined : Object.keys(columns).find((n) => n !== col && columns[n].role === role)
           }
         />
+        <p aria-label="Column usage summary" className="text-[13px] font-medium text-ink-2">
+          {usageSummary}
+        </p>
         <RoleTable columns={columns} onChange={(col, role) => setOverrides((o) => ({ ...o, [col]: role }))} />
-      </section>
+      </Card>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={save} disabled={!dirty || saving}>
-          {saving ? "Saving…" : "Save roles"}
-        </Button>
-        <Link to={`/datasets/${id}/analyze`}>
-          <Button>Continue</Button>
-        </Link>
-      </div>
+      {dirty && <RoleChangeBar count={Object.keys(overrides).length} saving={saving} onDiscard={() => setOverrides({})} onSave={save} />}
     </div>
   );
 }

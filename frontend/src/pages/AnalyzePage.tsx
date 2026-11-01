@@ -1,9 +1,12 @@
+import { ChevronLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { FeatureChecklist } from "../components/runs/FeatureChecklist";
+import { FeatureChecklist, isSelectable } from "../components/runs/FeatureChecklist";
 import { ForecastOptions } from "../components/runs/ForecastOptions";
 import { TargetPicker } from "../components/runs/TargetPicker";
 import { Button } from "../components/ui/Button";
+import { PageHeader } from "../components/ui/PageHeader";
+import { StickyBar } from "../components/ui/StickyBar";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { getDataset, nicheLabel } from "../lib/datasets";
@@ -80,6 +83,7 @@ export default function AnalyzePage() {
 
   const patch = (p: Partial<OptionState>) => setOptions((o) => ({ ...o, ...p }));
   const blocked = missingOption(selected, options);
+  const count = features ? features.filter((f) => isSelectable(f) && selected.includes(f.id)).length : 0;
 
   const renderOptions = (featureId: string) => {
     if (featureId === "prediction") return <TargetPicker targets={targets} value={options.target} onChange={(target) => patch({ target })} />;
@@ -124,31 +128,39 @@ export default function AnalyzePage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-ink">Select analyses</h1>
-        <p className="text-sm text-ink-2">
-          {dataset.original_name} · {dataset.niches.map(nicheLabel).join(" + ")}
-        </p>
-      </header>
+      <PageHeader
+        eyebrow={
+          <Link to={`/datasets/${id}/roles`} className="inline-flex items-center gap-1 hover:text-ink">
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Column roles
+          </Link>
+        }
+        title="Select analyses"
+        description={`${dataset.original_name} · ${dataset.niches.map(nicheLabel).join(" + ")}`}
+      />
 
       <FeatureChecklist features={features} selected={selected} onChange={setSelected} renderOptions={renderOptions} />
 
       {error && (
-        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+        <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-[13px] text-danger">
           {error}
         </p>
       )}
 
-      {blocked && <p className="text-right text-xs text-ink-2">{blocked}</p>}
-
-      <div className="flex justify-end gap-2">
+      <StickyBar>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-ink">
+            {count} {count === 1 ? "analysis" : "analyses"} selected
+          </p>
+          {blocked && <p className="text-xs text-ink-2">{blocked}</p>}
+        </div>
         <Link to={`/datasets/${id}/roles`}>
-          <Button variant="secondary">Back</Button>
+          <Button variant="quiet">Back</Button>
         </Link>
-        <Button onClick={run} disabled={selected.length === 0 || submitting || blocked !== null}>
+        <Button onClick={run} disabled={selected.length === 0 || submitting || blocked !== null} title={blocked ?? undefined}>
           {submitting ? "Starting…" : "Run analysis"}
         </Button>
-      </div>
+      </StickyBar>
     </div>
   );
 }

@@ -28,13 +28,18 @@ export function FeatureChecklist({ features, selected, onChange, renderOptions }
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-ink">Choose analyses</h2>
-        <Button variant="ghost" onClick={() => onChange(selectable)} disabled={selectable.length === 0}>
-          Select all available
-        </Button>
+        <h2 className="text-base font-semibold text-ink">Choose analyses</h2>
+        <div className="flex items-center gap-1">
+          <Button variant="quiet" aria-label="Select all available" onClick={() => onChange(selectable)} disabled={selectable.length === 0}>
+            Select all
+          </Button>
+          <Button variant="quiet" onClick={() => onChange([])} disabled={selected.length === 0}>
+            Clear
+          </Button>
+        </div>
       </div>
 
-      <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2/60 p-4">
+      <label className="flex items-start gap-3 rounded-xl border border-line bg-surface-2 p-4">
         <input type="checkbox" checked disabled readOnly aria-describedby="cleaning-note" className="mt-1 h-4 w-4 accent-primary" />
         <span className="flex-1">
           <span className="flex items-center gap-2 text-sm font-medium text-ink">
@@ -53,7 +58,7 @@ export function FeatureChecklist({ features, selected, onChange, renderOptions }
         if (items.length === 0) return null;
         return (
           <fieldset key={group.id}>
-            <legend className="mb-2 text-xs font-semibold text-ink-2">{group.label}</legend>
+            <legend className="mb-2 text-[13px] font-medium text-ink-2">{group.label}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {items.map((f) => {
                 const enabled = isSelectable(f);
@@ -66,10 +71,10 @@ export function FeatureChecklist({ features, selected, onChange, renderOptions }
                     key={f.id}
                     className={`rounded-xl border p-4 transition-colors ${options ? "sm:col-span-2" : ""} ${
                       !enabled
-                        ? "border-line bg-surface-2/50 opacity-75"
+                        ? "border-line bg-surface-2"
                         : checked
-                          ? "border-primary bg-primary-soft"
-                          : "border-line bg-surface hover:border-primary"
+                          ? "border-primary bg-surface shadow-[inset_0_2px_0_rgb(var(--c-primary))]"
+                          : "border-line bg-surface hover:border-line-strong hover:bg-surface-2"
                     }`}
                   >
                     <label className={`flex items-start gap-3 ${enabled ? "cursor-pointer" : "cursor-not-allowed"}`}>
@@ -88,7 +93,7 @@ export function FeatureChecklist({ features, selected, onChange, renderOptions }
                         </span>
                         <span className="block text-xs text-ink-2">{f.description}</span>
                         {note && (
-                          <span id={noteId} className={`block text-xs ${f.supported ? "text-ink-3" : "font-medium text-warning"}`}>
+                          <span id={noteId} className="block text-xs text-ink-3">
                             {note}
                           </span>
                         )}

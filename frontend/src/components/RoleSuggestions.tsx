@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { getChatStatus } from "../lib/chat";
 import { suggestRoles } from "../lib/datasets";
 import type { RoleSuggestion } from "../lib/datasets";
@@ -11,9 +12,11 @@ interface Props {
   onAccept: (column: string, role: string) => void;
   /** The other column that already holds this single-column role (counting unsaved picks), if any. */
   heldBy?: (column: string, role: string) => string | undefined;
+  /** Section title and help text; the "Suggest roles" action sits right-aligned beside it. */
+  header?: ReactNode;
 }
 
-export function RoleSuggestions({ datasetId, onAccept, heldBy }: Props) {
+export function RoleSuggestions({ datasetId, onAccept, heldBy, header }: Props) {
   const [configured, setConfigured] = useState(false);
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<RoleSuggestion[] | null>(null);
@@ -28,8 +31,6 @@ export function RoleSuggestions({ datasetId, onAccept, heldBy }: Props) {
       live = false;
     };
   }, []);
-
-  if (!configured) return null;
 
   const run = async () => {
     setBusy(true);
@@ -47,10 +48,17 @@ export function RoleSuggestions({ datasetId, onAccept, heldBy }: Props) {
     setRows((r) => (r ?? []).filter((x) => x.column !== column));
 
   return (
-    <div className="space-y-2">
-      <Button variant="secondary" onClick={run} disabled={busy}>
-        {busy ? "Thinking…" : "Suggest roles with AI"}
-      </Button>
+    <div className="space-y-3">
+      {(header || configured) && (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">{header}</div>
+          {configured && (
+            <Button variant="secondary" onClick={run} disabled={busy}>
+              {busy ? "Thinking…" : "Suggest roles with AI"}
+            </Button>
+          )}
+        </div>
+      )}
       {error && (
         <p className="text-xs text-danger">
           Couldn&apos;t get suggestions. Please try again.
@@ -64,7 +72,7 @@ export function RoleSuggestions({ datasetId, onAccept, heldBy }: Props) {
       {rows && rows.length > 0 && (
         <ul
           aria-label="Suggested roles"
-          className="divide-y divide-line rounded-xl border border-line bg-surface"
+          className="solid-inset divide-y divide-line rounded-xl border border-line"
         >
           {rows.map((s) => {
             const holder = heldBy?.(s.column, s.role);
