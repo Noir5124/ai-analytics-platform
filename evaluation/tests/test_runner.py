@@ -3,6 +3,7 @@ import json
 import math
 
 import pandas as pd
+import pytest
 
 from evaluation.runner import run_one
 from evaluation.tests.helpers import REPO, make_spec
@@ -44,3 +45,14 @@ def test_run_one_records_error_without_data_values():
     spec = make_spec(niches=["supply_chain"], target="no_such_column", task="regression", max_rows=1500)
     rec = run_one(spec, raw, with_references=False)
     assert rec["status"] in ("error", "skipped") and rec["reason"]
+
+
+def test_run_one_fills_lightgbm_reference_on_the_same_split():
+    pytest.importorskip("lightgbm")
+    raw = _supply_chain()
+    spec = make_spec(key="supply_chain_cost", niches=["supply_chain", "sales_retail"], target="shipping_cost",
+                     task="regression", max_rows=1200, time_column="order_date")
+    rec = run_one(spec, raw, with_references=True)
+    assert rec["status"] == "ok", rec.get("reason")
+    ref = rec["references"]["lightgbm"]
+    assert set(ref) == {"score", "gain", "seconds"} and math.isfinite(ref["gain"])

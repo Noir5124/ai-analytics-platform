@@ -43,7 +43,7 @@ def test_outer_split_by_group_keeps_entities_apart():
 
 def _fit(df, spec):
     train_raw, test_raw = split_outer(df, spec)
-    payload, pipeline, columns, train_y = prepare_stage(spec, train_raw)
+    payload, pipeline, columns, train_y, _ = prepare_stage(spec, train_raw)
     return payload, pipeline, columns, train_y, test_raw
 
 
@@ -55,7 +55,7 @@ def test_outer_score_uses_train_profile_only():
     test_raw.iloc[0, test_raw.columns.get_loc("region")] = "never_seen_region"
     test_raw.iloc[1, test_raw.columns.get_loc("price")] = None
     test_raw.iloc[2, test_raw.columns.get_loc("region")] = ""
-    payload, pipeline, columns, train_y = prepare_stage(spec, train_raw)
+    payload, pipeline, columns, train_y, _ = prepare_stage(spec, train_raw)
     out = score_outer(payload, pipeline, test_raw, columns, spec, train_y=train_y)
     assert np.isfinite(out["score"]) and np.isfinite(out["gain"]) and out["n_test"] == len(test_raw)
     assert out["gain"] > 0.2  # real signal in a, b
@@ -66,7 +66,7 @@ def test_planted_target_copy_is_excluded_and_does_not_inflate_outer_score():
     df["y_copy"] = df["y"]
     spec = make_spec()
     train_raw, test_raw = split_outer(df, spec)
-    payload, pipeline, columns, train_y = prepare_stage(spec, train_raw)
+    payload, pipeline, columns, train_y, _ = prepare_stage(spec, train_raw)
     assert "y_copy" in {e["column"] for e in payload["excluded_features"]}
     out = score_outer(payload, pipeline, test_raw, columns, spec, train_y=train_y)
     assert out["gain"] < 0.9
