@@ -2,6 +2,8 @@ import { useCallback, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { useRecentRuns } from "../../lib/runs";
 import { Sidebar } from "./Sidebar";
+import { CommandPalette } from "../palette/CommandPalette";
+import { PaletteProvider } from "../palette/PaletteProvider";
 import { TopBar } from "./TopBar";
 
 const STORAGE_KEY = "sidebar:collapsed";
@@ -31,14 +33,17 @@ export function AppShell() {
   }, []);
 
   return (
-    <div className="flex min-h-screen font-sans text-ink">
-      <Sidebar collapsed={collapsed} onToggle={toggle} recentRuns={recentRuns} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar />
-        <main className="flex-1 p-6">
-          <Outlet />
-        </main>
+    <PaletteProvider>
+      <div className="flex min-h-screen font-sans text-ink">
+        <Sidebar collapsed={collapsed} onToggle={toggle} recentRuns={recentRuns} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <TopBar />
+          <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 md:px-8">
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+      <CommandPalette />
+    </PaletteProvider>
   );
 }

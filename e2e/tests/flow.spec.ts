@@ -6,6 +6,10 @@ const SALES_SAMPLE = path.resolve(__dirname, "../../samples/sales_retail.csv");
 
 test("register -> upload -> roles -> run -> results -> delete", async ({ page }) => {
   const email = `e2e-${Date.now()}@example.com`;
+  // force the "not configured" state whatever LLM_PROVIDER is in .env
+  await page.route("**/api/chat/status", (r) =>
+    r.fulfill({ json: { configured: false, provider: null, model: null, reason: "No assistant provider is configured." } }),
+  );
 
   await page.goto("/register");
   await page.getByLabel("Full name").fill("E2E Tester");
@@ -29,10 +33,10 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
 
   // sidebar collapse persists across reload (also proves session survives reload)
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await expect(page.getByText("Recent Runs")).toBeHidden();
+  await expect(page.getByText("Recent runs")).toBeHidden();
   await page.reload();
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-  await expect(page.getByText("Recent Runs")).toBeHidden();
+  await expect(page.getByText("Recent runs")).toBeHidden();
   await expect(page).toHaveURL(/\/roles$/);
 
   // feature checklist -> run -> results
@@ -76,7 +80,7 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
   for (const section of selected) {
     const heading = page.getByRole("heading", { name: section, exact: true });
     await expect(heading).toBeVisible();
-    await expect(page.locator("section[aria-labelledby]").filter({ has: heading }).locator("section[aria-label]").first()).toBeVisible();
+    await expect(page.locator("section[aria-labelledby]").filter({ has: heading }).locator('section[aria-label], [role="region"][aria-label]').first()).toBeVisible();
   }
 
   await page.getByRole("tab", { name: "Data Quality" }).click();
@@ -86,12 +90,12 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
   await page.getByRole("tab", { name: "Cleaning Report" }).click();
   await expect(page.getByRole("table").locator("tbody tr").first()).toBeVisible();
 
-  // the assistant is not configured in E2E (LLM_PROVIDER unset): the drawer explains how to set it up
+  // force the "not configured" state whatever LLM_PROVIDER is in .env: the drawer explains how to set it up
   await page.getByRole("button", { name: /Ask the assistant/ }).click();
   await expect(page.getByText("The assistant isn't set up yet.")).toBeVisible();
   await page.keyboard.press("Escape");
 
-  const recent = page.getByRole("region", { name: "Recent Runs" });
+  const recent = page.getByRole("region", { name: "Recent runs" });
   await expect(recent.getByRole("link", { name: /delivery_logistics/ })).toBeVisible();
   await expect(recent.getByLabel("Status: done")).toBeVisible();
 
@@ -101,7 +105,8 @@ test("register -> upload -> roles -> run -> results -> delete", async ({ page })
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No datasets yet")).toBeVisible();
 
-  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/datasets");
   await expect(page).toHaveURL(/\/login$/);
@@ -172,4 +177,24 @@ test("predict revenue -> forecast -> what-if -> save a scenario", async ({ page 
   await page.getByRole("button", { name: /^Delete sales_retail/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No datasets yet")).toBeVisible();
+});
+
+test("command palette: Ctrl+K opens it and Enter jumps to a page", async ({ page }) => {
+  await page.goto("/register");
+  await page.getByLabel("Full name").fill("E2E Palette");
+  await page.getByLabel("Email").fill(`e2e-pal-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("Str0ng-Passw0rd!x");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/new$/);
+
+  await page.keyboard.press("Control+K");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.type("datasets");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/datasets$/);
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });

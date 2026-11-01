@@ -3,15 +3,12 @@ import {
   BarChart3,
   Database,
   LayoutDashboard,
-  LogOut,
   MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
-  ShieldCheck,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useAuth } from "../../auth/AuthProvider";
 import { nicheLabel, relativeTime } from "../../lib/datasets";
 import { isFinished } from "../../lib/runs";
 import type { RunSummary } from "../../lib/runs";
@@ -25,16 +22,17 @@ interface SidebarProps {
 }
 
 const NAV: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: "/new", label: "New Analysis", icon: PlusCircle },
-  { to: "/datasets", label: "Datasets", icon: Database },
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/datasets", label: "Datasets", icon: Database },
 ];
 
 const ITEM_BASE =
-  "flex items-center gap-3 rounded-xl py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+  "relative flex h-9 items-center gap-3 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 function itemClass(collapsed: boolean, active: boolean): string {
-  const state = active ? "bg-primary text-on-primary" : "text-ink hover:bg-surface-2";
+  const state = active
+    ? "bg-primary-soft text-primary before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+    : "text-ink-2 hover:bg-surface-2 hover:text-ink";
   return `${ITEM_BASE} ${collapsed ? "justify-center px-0" : "px-3"} ${state}`;
 }
 
@@ -61,7 +59,7 @@ function ChatItem({ run, collapsed }: { run: RunSummary | undefined; collapsed: 
       title="Run an analysis first"
       aria-label={collapsed ? "Chat (run an analysis first)" : undefined}
       onClick={(e) => e.preventDefault()}
-      className={`w-full cursor-not-allowed text-ink-3 ${itemClass(collapsed, false).replace("text-ink hover:bg-surface-2", "")}`}
+      className={`w-full cursor-not-allowed text-ink-3 ${itemClass(collapsed, false).replace("text-ink-2 hover:bg-surface-2 hover:text-ink", "")}`}
     >
       <MessageSquare className="h-5 w-5 shrink-0" aria-hidden="true" />
       {!collapsed && <span className="truncate">Chat</span>}
@@ -70,14 +68,13 @@ function ChatItem({ run, collapsed }: { run: RunSummary | undefined; collapsed: 
 }
 
 export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) {
-  const { logout } = useAuth();
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
 
   return (
     <aside
-      className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-line-strong bg-surface-3/60 backdrop-blur transition-[width] duration-200 ${
-        collapsed ? "w-[72px]" : "w-64"
+      className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-line bg-surface/75 backdrop-blur-md transition-[width] duration-200 ${
+        collapsed ? "w-16" : "w-[248px]"
       }`}
     >
       <div className={`flex h-14 items-center ${collapsed ? "justify-center" : "justify-between px-4"}`}>
@@ -95,13 +92,27 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
           aria-label={toggleLabel}
           aria-expanded={!collapsed}
           title={toggleLabel}
-          className="rounded-xl p-2 text-primary transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="rounded-lg p-2 text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <ToggleIcon className="h-5 w-5" aria-hidden="true" />
+          <ToggleIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
 
-      <nav aria-label="Main" className="space-y-1 px-3 pt-2">
+      <div className="px-3 pt-1">
+        <Link
+          to="/new"
+          title="New analysis"
+          aria-label={collapsed ? "New analysis" : undefined}
+          className={`flex h-9 items-center justify-center gap-2 rounded-lg bg-primary text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+            collapsed ? "px-0" : "px-3"
+          }`}
+        >
+          <PlusCircle className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          {!collapsed && <span>New analysis</span>}
+        </Link>
+      </div>
+
+      <nav aria-label="Main" className="space-y-1 px-3 pt-4">
         {NAV.map((item) => (
           <NavItem key={item.to} {...item} collapsed={collapsed} />
         ))}
@@ -111,8 +122,8 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-6">
         {!collapsed && (
           <section aria-labelledby="recent-runs-heading">
-            <h2 id="recent-runs-heading" className="mb-2 px-3 text-xs font-semibold text-ink-2">
-              Recent Runs
+            <h2 id="recent-runs-heading" className="mb-2 px-3 text-xs font-medium text-ink-3">
+              Recent runs
             </h2>
             {recentRuns.length === 0 ? (
               <EmptyState title="No analyses yet" description="Completed runs will show up here." />
@@ -123,8 +134,10 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
                     <NavLink
                       to={`/runs/${run.id}`}
                       className={({ isActive }) =>
-                        `flex items-start gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                          isActive ? "bg-primary text-on-primary" : "text-ink hover:bg-surface-2"
+                        `relative flex items-start gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                          isActive
+                            ? "bg-primary-soft text-primary before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                            : "text-ink hover:bg-surface-2"
                         }`
                       }
                     >
@@ -150,19 +163,6 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
         )}
       </div>
 
-      <div className="space-y-1 border-t border-line-strong px-3 py-3">
-        <NavItem to="/settings" label="Settings & Privacy" icon={ShieldCheck} collapsed={collapsed} />
-        <button
-          type="button"
-          onClick={() => void logout()}
-          title="Log out"
-          aria-label={collapsed ? "Log out" : undefined}
-          className={`w-full ${itemClass(collapsed, false)}`}
-        >
-          <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
-          {!collapsed && <span>Log out</span>}
-        </button>
-      </div>
     </aside>
   );
 }

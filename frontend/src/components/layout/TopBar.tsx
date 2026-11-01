@@ -1,74 +1,32 @@
-import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
-import { ChevronDown, LogOut } from "lucide-react";
-import { useAuth } from "../../auth/AuthProvider";
+import { Search } from "lucide-react";
+import { usePalette } from "../palette/PaletteProvider";
+import { AccountMenu } from "./AccountMenu";
+import { Breadcrumbs } from "./Breadcrumbs";
+import { ThemeToggle } from "./ThemeToggle";
 
-const TITLES: Record<string, string> = {
-  "/new": "New Analysis",
-  "/datasets": "Datasets",
-  "/dashboard": "Dashboard",
-  "/settings": "Settings & Privacy",
-};
+function shortcutHint(): string {
+  const mac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
+  return mac ? "Cmd K" : "Ctrl K";
+}
 
 export function TopBar() {
-  const { user, logout } = useAuth();
-  const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const title = TITLES[pathname] ?? "AI Analytics Platform";
-  const initial = (user?.full_name || user?.email || "?").charAt(0).toUpperCase();
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
+  const { setOpen } = usePalette();
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-line-strong bg-surface/70 px-6 backdrop-blur">
-      <h1 className="text-base font-semibold tracking-tight text-ink">{title}</h1>
-      <div ref={menuRef} className="relative">
+    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-line bg-surface/75 px-4 backdrop-blur-md md:px-8">
+      <Breadcrumbs />
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm text-ink transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          onClick={() => setOpen(true)}
+          aria-label="Search or jump to"
+          className="flex h-9 items-center gap-2 rounded-lg border border-line-strong bg-surface-2 px-3 text-sm text-ink-3 transition-colors hover:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas md:w-56"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-medium text-on-primary" aria-hidden="true">
-            {initial}
-          </span>
-          <span className="hidden max-w-[10rem] truncate font-medium sm:block">{user?.full_name}</span>
-          <ChevronDown className="h-4 w-4 text-ink-3" aria-hidden="true" />
+          <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="hidden flex-1 text-left md:block">Search or jump to</span>
+          <kbd className="hidden rounded border border-line bg-surface px-1.5 text-xs text-ink-3 md:block">{shortcutHint()}</kbd>
         </button>
-        {open && (
-          <div role="menu" className="absolute right-0 mt-2 w-64 rounded-xl border border-line bg-surface p-2 shadow-lg">
-            <div className="px-3 py-2">
-              <p className="truncate text-sm font-medium text-ink">{user?.full_name}</p>
-              <p className="truncate text-xs text-ink-2">{user?.email}</p>
-            </div>
-            <div className="my-1 border-t border-line" />
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => void logout()}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Log out
-            </button>
-          </div>
-        )}
+        <ThemeToggle />
+        <AccountMenu />
       </div>
     </header>
   );

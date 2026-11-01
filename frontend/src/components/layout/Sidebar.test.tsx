@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "./AppShell";
+import { ThemeProvider } from "../../theme/ThemeProvider";
 import { Sidebar } from "./Sidebar";
 import type { RunSummary } from "../../lib/runs";
 
@@ -25,11 +26,13 @@ const future = { v7_startTransition: true, v7_relativeSplatPath: true } as const
 
 function renderShell(path = "/datasets") {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]} future={future}>
-        <AppShell />
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <ThemeProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[path]} future={future}>
+          <AppShell />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
   );
 }
 
@@ -40,14 +43,14 @@ describe("Sidebar", () => {
 
   it("collapses on toggle, hides labels, keeps icon titles and persists state", () => {
     renderShell();
-    expect(screen.getByText("New Analysis")).toBeInTheDocument();
+    expect(screen.getByText("New analysis")).toBeInTheDocument();
     const toggle = screen.getByRole("button", { name: /collapse sidebar/i });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.click(toggle);
 
-    expect(screen.queryByText("New Analysis")).not.toBeInTheDocument();
-    expect(screen.getByTitle("New Analysis")).toBeInTheDocument();
+    expect(screen.queryByText("New analysis")).not.toBeInTheDocument();
+    expect(screen.getByTitle("New analysis")).toBeInTheDocument();
     expect(screen.getByTitle("Datasets")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /expand sidebar/i })).toHaveAttribute("aria-expanded", "false");
     expect(localStorage.getItem("sidebar:collapsed")).toBe("true");
@@ -56,22 +59,30 @@ describe("Sidebar", () => {
   it("restores the collapsed state from localStorage", () => {
     localStorage.setItem("sidebar:collapsed", "true");
     renderShell();
-    expect(screen.queryByText("New Analysis")).not.toBeInTheDocument();
+    expect(screen.queryByText("New analysis")).not.toBeInTheDocument();
   });
 
   it("marks the active route with aria-current=page", () => {
     renderShell("/datasets");
     expect(screen.getByRole("link", { name: "Datasets" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "New Analysis" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "New analysis" })).not.toHaveAttribute("aria-current");
   });
 
-  it("shows the Recent Runs empty state when expanded", () => {
+  it("keeps Log out out of the sidebar and puts it in the account menu", () => {
+    renderShell();
+    const sidebar = screen.getByRole("complementary");
+    expect(within(sidebar).queryByText("Log out")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+    expect(screen.getByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
+  });
+
+  it("shows the Recent runs empty state when expanded", () => {
     render(
       <MemoryRouter future={future}>
         <Sidebar collapsed={false} onToggle={() => undefined} />
       </MemoryRouter>,
     );
-    expect(screen.getByText("Recent Runs")).toBeInTheDocument();
+    expect(screen.getByText("Recent runs")).toBeInTheDocument();
     expect(screen.getByText("No analyses yet")).toBeInTheDocument();
   });
 
