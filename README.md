@@ -1,4 +1,4 @@
-# AI Analytics Platform (FYP)
+# Horizon: AI Analytics Platform (FYP)
 
 Sign in, upload a business dataset, pick its niche, and get computed, grounded analytics.
 Design spec (source of truth): `docs/superpowers/specs/2026-10-20-ai-analytics-platform-design.md`.

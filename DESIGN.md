@@ -1,4 +1,4 @@
-# DESIGN.md: AI Analytics Platform
+# DESIGN.md: Horizon
 
 The app is a working tool for people reading business data, not a marketing page. It should feel calm,
 precise and technical, close to Linear, Vercel and Stripe Dashboard, and readable over long sessions.

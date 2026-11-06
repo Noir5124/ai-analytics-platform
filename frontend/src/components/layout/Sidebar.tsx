@@ -83,7 +83,7 @@ export function Sidebar({ collapsed, onToggle, recentRuns = [] }: SidebarProps) 
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-on-primary">
               <BarChart3 className="h-4 w-4" aria-hidden="true" />
             </span>
-            AI Analytics
+            Horizon
           </Link>
         )}
         <button

@@ -26,7 +26,7 @@ async def lifespan(_: FastAPI):
 
 def create_app(use_lifespan: bool = True) -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="AI Analytics Platform", lifespan=lifespan if use_lifespan else None)
+    app = FastAPI(title="Horizon API", lifespan=lifespan if use_lifespan else None)
     app.add_middleware(UploadSizeLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(

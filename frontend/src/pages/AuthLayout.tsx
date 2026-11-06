@@ -15,7 +15,7 @@ function Logo() {
       <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary">
         <BarChart3 className="h-5 w-5" aria-hidden="true" />
       </div>
-      <p className="text-sm font-semibold text-ink">AI Analytics Platform</p>
+      <p className="text-sm font-semibold text-ink">Horizon</p>
     </div>
   );
 }

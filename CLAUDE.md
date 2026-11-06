@@ -1,4 +1,4 @@
-# CLAUDE.md — AI Analytics Platform (FYP)
+# CLAUDE.md — Horizon (AI Analytics Platform, FYP)
 
 Final Year Project: a web platform where a user signs in, uploads a business dataset, picks its niche,
 selects analysis features from a checklist, and gets cleaned data, quality report, KPIs, dashboards,

@@ -38,7 +38,7 @@ export function Breadcrumbs() {
       crumbs.push({ label: ROUTE_LABELS[part] ?? part, to });
     }
   });
-  if (crumbs.length === 0) crumbs.push({ label: "AI Analytics", to: "/" });
+  if (crumbs.length === 0) crumbs.push({ label: "Horizon", to: "/" });
 
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
